@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { memo, useEffect, useState } from "react";
 import { AppWindow, Cog, Shield } from "lucide-react";
 import { commands, type ProcessKind } from "../../lib/bindings";
 import { inDesktopApp } from "../../lib/ipc";
@@ -25,7 +25,7 @@ function fetchIcon(path: string): Promise<string | null> {
 }
 
 /** The program's own icon when it has one (asked for only while the row is on screen). */
-export function AppIcon({ path, kind }: { path: string | null | undefined; kind: ProcessKind }) {
+export const AppIcon = memo(function AppIcon({ path, kind }: { path: string | null | undefined; kind: ProcessKind }) {
   const [url, setUrl] = useState<string | null>(() => (path ? (cache.get(path) ?? null) : null));
 
   useEffect(() => {
@@ -42,4 +42,4 @@ export function AppIcon({ path, kind }: { path: string | null | undefined; kind:
   if (url) return <img src={url} alt="" width={20} height={20} className="size-5 shrink-0" />;
   const Fallback = kind === "system" ? Shield : kind === "foreground" ? AppWindow : Cog;
   return <Fallback aria-hidden className="size-5 shrink-0 text-text-faint" />;
-}
+});

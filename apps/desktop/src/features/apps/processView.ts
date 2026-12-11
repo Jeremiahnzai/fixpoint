@@ -85,13 +85,18 @@ export function memoryText(tenthMib: number): string {
   return mib >= 1024 ? `${(mib / 1024).toFixed(1)} GB` : `${mib.toFixed(1)} MB`;
 }
 
+// Built once: constructing an Intl formatter per call cost ~1 ms each and dominated row renders.
+const TIME = new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit" });
+const WEEKDAY = new Intl.DateTimeFormat(undefined, { weekday: "short" });
+const SHORT_DATE = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short" });
+
 /** "09:41" today, "Mon 09:41" this week, else a short date. */
 export function startedText(unixS: number | null | undefined, now = Date.now()): string | null {
   if (!unixS) return null;
   const d = new Date(unixS * 1000);
   const ageDays = (now - d.getTime()) / 86_400_000;
-  const time = d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+  const time = TIME.format(d);
   if (new Date(now).toDateString() === d.toDateString()) return time;
-  if (ageDays < 7) return `${d.toLocaleDateString(undefined, { weekday: "short" })} ${time}`;
-  return d.toLocaleDateString(undefined, { day: "numeric", month: "short" });
+  if (ageDays < 7) return `${WEEKDAY.format(d)} ${time}`;
+  return SHORT_DATE.format(d);
 }

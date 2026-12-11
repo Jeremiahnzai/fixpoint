@@ -1,4 +1,4 @@
-import { memo, type CSSProperties } from "react";
+import { memo } from "react";
 import type { ProcessInfo, ProcessKind } from "../../lib/bindings";
 import { NOT_AVAILABLE_LABEL, unavailableReason, valueOf } from "../../lib/availability";
 import { cx } from "../../lib/cx";
@@ -27,11 +27,12 @@ function Missing({ reason }: { reason: string }) {
 interface ProcessRowProps {
   p: ProcessInfo;
   index: number;
-  style: CSSProperties;
+  /** Top offset in px inside the virtual list. A number, so `memo` can skip unchanged rows. */
+  top: number;
   onEnd: (p: ProcessInfo) => void;
 }
 
-export const ProcessRow = memo(function ProcessRow({ p, index, style, onEnd }: ProcessRowProps) {
+export const ProcessRow = memo(function ProcessRow({ p, index, top, onEnd }: ProcessRowProps) {
   const system = p.kind === "system";
   const publisher = valueOf(p.publisher);
   const started = startedText(p.startedUnixS);
@@ -40,7 +41,7 @@ export const ProcessRow = memo(function ProcessRow({ p, index, style, onEnd }: P
     <div
       role="row"
       aria-rowindex={index + 2}
-      style={style}
+      style={{ height: ROW_HEIGHT, transform: `translateY(${top}px)` }}
       className={cx(ROW_GRID, "absolute inset-x-0 top-0 border-b border-border/60 text-sm", system && "text-text-faint")}
     >
       <div role="cell" className="flex min-w-0 items-center gap-2">

@@ -91,7 +91,7 @@ export function ProcessTable({ rows, sortKey, sortDir, onSort, onEnd }: ProcessT
                 key={item.key}
                 p={p}
                 index={item.index}
-                style={{ height: ROW_HEIGHT, transform: `translateY(${item.start}px)` }}
+                top={item.start}
                 onEnd={onEnd}
               />
             );

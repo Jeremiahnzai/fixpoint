@@ -21,7 +21,7 @@ const base: ProcessInfo = {
 function show(p: ProcessInfo, onEnd = vi.fn()) {
   render(
     <div role="table">
-      <ProcessRow p={p} index={0} style={{}} onEnd={onEnd} />
+      <ProcessRow p={p} index={0} top={0} onEnd={onEnd} />
     </div>,
   );
   return onEnd;

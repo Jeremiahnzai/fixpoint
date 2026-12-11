@@ -47,7 +47,7 @@ impl Platform for LinuxPlatform {
     }
 
     fn sampler(&self) -> Box<dyn MetricsSampler> {
-        Box::new(SysinfoSampler::new("/", None, battery_now, NetFilter::Lazy(physical_names)))
+        Box::new(SysinfoSampler::new("/", None, battery_now, None, NetFilter::Lazy(physical_names)))
     }
 }
 

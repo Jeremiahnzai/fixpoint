@@ -74,9 +74,10 @@ struct NetAdapterRow {
     ndis_physical_medium: Option<u32>,
     media_connect_state: Option<u32>,
     speed: Option<WmiU64>,
+    interface_index: Option<u32>,
 }
 
-const NET_QUERY: &str = "SELECT Name, InterfaceDescription, NdisPhysicalMedium, MediaConnectState, Speed \
+const NET_QUERY: &str = "SELECT Name, InterfaceDescription, NdisPhysicalMedium, MediaConnectState, Speed, InterfaceIndex \
      FROM MSFT_NetAdapter WHERE HardwareInterface = TRUE";
 
 fn connect(namespace: &str) -> Result<WMIConnection, String> {
@@ -214,6 +215,14 @@ fn network_adapters() -> Availability<Vec<NetworkAdapter>> {
 pub(crate) fn hardware_adapter_names() -> Option<Vec<String>> {
     let names: Vec<String> = query_adapters().ok()?.into_iter().filter_map(|r| r.name).collect();
     (!names.is_empty()).then_some(names)
+}
+
+/// Interface indexes of physical adapters, for `GetIfEntry2`.
+pub(crate) fn hardware_adapter_indices() -> Option<Vec<u32>> {
+    let mut indices: Vec<u32> = query_adapters().ok()?.into_iter().filter_map(|r| r.interface_index).collect();
+    indices.sort_unstable();
+    indices.dedup();
+    (!indices.is_empty()).then_some(indices)
 }
 
 #[cfg(test)]

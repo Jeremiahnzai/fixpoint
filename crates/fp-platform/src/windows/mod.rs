@@ -1,7 +1,9 @@
-//! Windows adapter: sysinfo for memory/disk/network, the "% Processor Utility" counter
-//! for CPU (what Task Manager shows), `GetSystemPowerStatus` for live battery state and
-//! WMI for static facts (model, OS edition, battery capacity, network adapters).
+//! Windows adapter: sysinfo for memory and disk, the "% Processor Utility" counter for
+//! CPU (what Task Manager shows), `GetIfEntry2` on hardware adapters for network,
+//! `GetSystemPowerStatus` for live battery state and WMI for static facts (model, OS
+//! edition, battery capacity, network adapters).
 
+mod net;
 mod pdh;
 mod power;
 mod wmi_info;
@@ -43,6 +45,7 @@ impl Platform for WindowsPlatform {
             format!("{drive}\\"),
             Some(Box::new(pdh::ProcessorUtility::default())),
             power::battery_now,
+            Some(Box::new(net::HardwareCounters::default())),
             NetFilter::Lazy(wmi_info::hardware_adapter_names),
         ))
     }

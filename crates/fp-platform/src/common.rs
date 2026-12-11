@@ -20,7 +20,22 @@ pub(crate) trait CpuSource: Send {
     fn read(&mut self) -> Option<f64>;
 }
 
-/// Which network interfaces to sum for throughput.
+/// Result of one network counter read.
+pub(crate) enum NetDelta {
+    /// Bytes (received, transmitted) since the previous read.
+    Bytes(u64, u64),
+    /// First read: nothing to compare against yet.
+    Baseline,
+    /// The source couldn't read anything; the caller falls back to sysinfo.
+    Failed,
+}
+
+/// An OS-native network byte counter, preferred over sysinfo when it works.
+pub(crate) trait NetSource: Send {
+    fn deltas(&mut self) -> NetDelta;
+}
+
+/// Which network interfaces to sum for throughput (sysinfo path).
 pub(crate) enum NetFilter {
     /// Resolved lazily on the sampler thread (may query WMI or sysfs).
     Lazy(fn() -> Option<Vec<String>>),
@@ -31,12 +46,52 @@ pub(crate) enum NetFilter {
 pub(crate) struct SysinfoSampler {
     sys: Option<System>,
     disks: Option<Disks>,
-    networks: Option<Networks>,
     system_mount: String,
     cpu_source: Option<Box<dyn CpuSource>>,
     battery: fn() -> Availability<BatteryReading>,
-    net_filter: NetFilter,
+    net_native: Option<Box<dyn NetSource>>,
+    net_fallback: SysinfoNet,
     last_net: Option<Instant>,
+}
+
+/// Network deltas from sysinfo. Created on first use, so it costs nothing while a native
+/// source works (on Windows its refresh walks every interface and re-reads all addresses).
+pub(crate) struct SysinfoNet {
+    networks: Option<Networks>,
+    filter: NetFilter,
+}
+
+impl SysinfoNet {
+    fn deltas(&mut self) -> NetDelta {
+        if let NetFilter::Lazy(resolve) = self.filter {
+            self.filter = NetFilter::Names(resolve());
+        }
+        let Some(networks) = self.networks.as_mut() else {
+            self.networks = Networks::new_with_refreshed_list().ok();
+            return if self.networks.is_some() { NetDelta::Baseline } else { NetDelta::Failed };
+        };
+        networks.refresh(true);
+        let names = match &self.filter {
+            NetFilter::Names(n) => n.as_deref(),
+            NetFilter::Lazy(_) => None,
+        };
+        let (mut rx, mut tx) = (0u64, 0u64);
+        for (name, data) in networks.iter() {
+            let name = name.to_string_lossy();
+            let included = match names {
+                Some(list) => list.iter().any(|n| *n == name),
+                None => {
+                    data.operational_state() == InterfaceOperationalState::Up
+                        && !is_loopback(&name)
+                }
+            };
+            if included {
+                rx = rx.saturating_add(data.received());
+                tx = tx.saturating_add(data.transmitted());
+            }
+        }
+        NetDelta::Bytes(rx, tx)
+    }
 }
 
 impl SysinfoSampler {
@@ -44,27 +99,38 @@ impl SysinfoSampler {
         system_mount: impl Into<String>,
         cpu_source: Option<Box<dyn CpuSource>>,
         battery: fn() -> Availability<BatteryReading>,
+        net_native: Option<Box<dyn NetSource>>,
         net_filter: NetFilter,
     ) -> Self {
         Self {
             sys: None,
             disks: None,
-            networks: None,
             system_mount: system_mount.into(),
             cpu_source,
             battery,
-            net_filter,
+            net_native,
+            net_fallback: SysinfoNet { networks: None, filter: net_filter },
             last_net: None,
         }
     }
 
+    fn net_deltas(&mut self) -> NetDelta {
+        match self.net_native.as_mut().map(|s| s.deltas()) {
+            Some(NetDelta::Failed) | None => self.net_fallback.deltas(),
+            Some(d) => d,
+        }
+    }
+
     fn cpu(&mut self) -> Availability<f64> {
-        let fallback = self.sys.as_mut().map(|sys| {
-            sys.refresh_cpu_usage();
-            f64::from(sys.global_cpu_usage())
-        });
+        // sysinfo is refreshed only when the native counter fails, not on every tick.
         let native = self.cpu_source.as_mut().and_then(|s| s.read());
-        match native.or(fallback) {
+        let value = native.or_else(|| {
+            self.sys.as_mut().map(|sys| {
+                sys.refresh_cpu_usage();
+                f64::from(sys.global_cpu_usage())
+            })
+        });
+        match value {
             Some(v) if v.is_finite() => Availability::Value(v.clamp(0.0, 100.0)),
             _ => Availability::Error("CPU usage couldn't be read".into()),
         }
@@ -107,44 +173,20 @@ impl SysinfoSampler {
     }
 
     fn network(&mut self) -> Availability<NetworkThroughput> {
-        if let NetFilter::Lazy(resolve) = self.net_filter {
-            self.net_filter = NetFilter::Names(resolve());
-        }
-        let Some(networks) = self.networks.as_mut() else {
-            return Availability::Error("Network information couldn't be initialised".into());
-        };
-        networks.refresh(true);
+        let deltas = self.net_deltas();
         let now = Instant::now();
         let elapsed = self
             .last_net
             .replace(now)
             .map(|t| now.duration_since(t).as_secs_f64());
-        let Some(secs) = elapsed.filter(|s| *s > 0.05) else {
-            return Availability::Error("Waiting for a second reading".into());
-        };
-        let names = match &self.net_filter {
-            NetFilter::Names(n) => n.as_deref(),
-            NetFilter::Lazy(_) => None,
-        };
-        let (mut rx, mut tx) = (0u64, 0u64);
-        for (name, data) in networks.iter() {
-            let name = name.to_string_lossy();
-            let included = match names {
-                Some(list) => list.iter().any(|n| *n == name),
-                None => {
-                    data.operational_state() == InterfaceOperationalState::Up
-                        && !is_loopback(&name)
-                }
-            };
-            if included {
-                rx = rx.saturating_add(data.received());
-                tx = tx.saturating_add(data.transmitted());
-            }
+        match (deltas, elapsed) {
+            (NetDelta::Bytes(rx, tx), Some(secs)) if secs > 0.05 => Availability::Value(NetworkThroughput {
+                rx_bytes_per_s: rx as f64 / secs,
+                tx_bytes_per_s: tx as f64 / secs,
+            }),
+            (NetDelta::Failed, _) => Availability::Error("Network counters couldn't be read".into()),
+            _ => Availability::Error("Waiting for a second reading".into()),
         }
-        Availability::Value(NetworkThroughput {
-            rx_bytes_per_s: rx as f64 / secs,
-            tx_bytes_per_s: tx as f64 / secs,
-        })
     }
 }
 
@@ -172,15 +214,10 @@ impl MetricsSampler for SysinfoSampler {
                 Disks::new_with_refreshed_list_specifics(DiskRefreshKind::nothing().with_storage())
                     .ok();
         }
-        if self.networks.is_none() {
-            self.networks = Networks::new_with_refreshed_list().ok();
-        }
         if let Some(sys) = self.sys.as_mut() {
             sys.refresh_cpu_usage();
         }
-        if let Some(n) = self.networks.as_mut() {
-            n.refresh(true);
-        }
+        let _baseline = self.net_deltas();
         self.last_net = Some(Instant::now());
         if let Some(src) = self.cpu_source.as_mut() {
             src.prime();
@@ -307,6 +344,7 @@ mod tests {
             if cfg!(windows) { "C:\\" } else { "/" },
             None,
             no_battery,
+            None,
             NetFilter::Names(None),
         );
         s.prime();

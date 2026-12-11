@@ -36,6 +36,6 @@ impl Platform for OtherPlatform {
     }
 
     fn sampler(&self) -> Box<dyn MetricsSampler> {
-        Box::new(SysinfoSampler::new("/", None, battery_now, NetFilter::Names(None)))
+        Box::new(SysinfoSampler::new("/", None, battery_now, None, NetFilter::Names(None)))
     }
 }

@@ -63,6 +63,21 @@ jobs:
             apps/desktop/src/lib/bindings.ts
             Cargo.lock
 
+  rust-linux:
+    name: Rust core crates on Linux (clippy, test)
+    runs-on: ubuntu-latest
+    env:
+      CORE: -p fp-model -p fp-platform -p fp-engine -p fp-repair -p fp-drivers -p fp-report -p fp-helper
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+      # The Tauri shell needs WebKitGTK; the core crates don't, so they're checked on their own.
+      - run: cargo clippy $CORE --all-targets -- -D warnings
+      - run: cargo test $CORE
+
   bundle:
     name: Windows installer (NSIS) + size budget
     needs: frontend

@@ -5,16 +5,38 @@
 //! TypeScript bindings (`apps/desktop/src/lib/bindings.ts`).
 
 mod commands;
+mod live;
 
+use std::sync::atomic::AtomicBool;
+use std::sync::Arc;
+use std::time::Duration;
+
+use fp_engine::LiveSampler;
+use fp_platform::Platform;
 use tauri_specta::{collect_commands, Builder};
 
 /// Where the generated bindings are written, relative to this crate.
 pub const BINDINGS_PATH: &str = "../src/lib/bindings.ts";
 
+/// Live views sample at 1 Hz (§6.1).
+const LIVE_INTERVAL: Duration = Duration::from_secs(1);
+
+pub struct AppState {
+    pub platform: Arc<dyn Platform>,
+    pub live: LiveSampler,
+    pub minimized: AtomicBool,
+}
+
 /// The single source of truth for the IPC surface.
 pub fn specta_builder() -> Builder<tauri::Wry> {
     Builder::<tauri::Wry>::new()
-        .commands(collect_commands![commands::app_info, commands::startup_elapsed_ms])
+        .commands(collect_commands![
+            commands::app_info,
+            commands::startup_elapsed_ms,
+            commands::device_info,
+            commands::subscribe_live,
+            commands::unsubscribe_live,
+        ])
         // Model types the UI already renders, exported ahead of the commands that use them.
         .typ::<fp_model::Finding>()
         .typ::<fp_model::Grade>()
@@ -36,6 +58,19 @@ pub fn export_bindings(path: &std::path::Path) {
         .expect("failed to export TypeScript bindings");
 }
 
+/// `fixpoint --snapshot`: print device facts and one live sample as JSON, then exit.
+/// Read-only; used to compare FixPoint's readings with Task Manager (M2 DoD).
+pub fn snapshot_json() -> String {
+    let platform = fp_platform::native();
+    let mut sampler = platform.sampler();
+    sampler.prime();
+    std::thread::sleep(LIVE_INTERVAL);
+    let sample = sampler.sample();
+    let info = platform.device_info();
+    let doc = serde_json::json!({ "deviceInfo": info, "sample": sample });
+    serde_json::to_string_pretty(&doc).unwrap_or_else(|e| format!("{{\"error\":\"{e}\"}}"))
+}
+
 pub fn run() {
     commands::PROCESS_START.get_or_init(std::time::Instant::now);
     let builder = specta_builder();
@@ -43,8 +78,13 @@ pub fn run() {
     #[cfg(debug_assertions)]
     export_bindings(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(BINDINGS_PATH));
 
+    let platform = fp_platform::native();
+    let live = LiveSampler::new(platform.sampler(), LIVE_INTERVAL);
+
     tauri::Builder::default()
+        .manage(AppState { platform, live, minimized: AtomicBool::new(false) })
         .invoke_handler(builder.invoke_handler())
+        .on_window_event(live::on_window_event)
         .run(tauri::generate_context!())
         .expect("error while running FixPoint");
 }
@@ -57,6 +97,8 @@ mod tests {
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(super::BINDINGS_PATH);
         super::export_bindings(&path);
         let text = std::fs::read_to_string(&path).expect("bindings were written");
-        assert!(text.contains("appInfo"), "app_info command must be exported");
+        for command in ["appInfo", "deviceInfo", "subscribeLive", "unsubscribeLive"] {
+            assert!(text.contains(command), "{command} must be exported");
+        }
     }
 }

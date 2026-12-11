@@ -8,3 +8,8 @@ publish.workspace = true
 
 [dependencies]
 fp-model.workspace = true
+sysinfo = { version = "0.40", default-features = false, features = ["system", "disk", "network"] }
+
+[target.'cfg(windows)'.dependencies]
+wmi = { version = "0.18", default-features = false }
+serde.workspace = true

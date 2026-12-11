@@ -24,5 +24,7 @@ tauri-specta = { version = "=2.0.0-rc.30", features = ["derive", "typescript"] }
 specta.workspace = true
 specta-typescript = "0.0.16"
 serde.workspace = true
+serde_json.workspace = true
 fp-model.workspace = true
 fp-platform.workspace = true
+fp-engine.workspace = true

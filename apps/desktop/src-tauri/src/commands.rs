@@ -1,8 +1,13 @@
-use std::sync::OnceLock;
+use std::sync::{Arc, OnceLock};
 use std::time::Instant;
 
-use fp_model::{AppInfo, BuildKind, PrivilegeMode};
+use fp_model::{AppInfo, BuildKind, DeviceInfo, LiveMessage, PrivilegeMode};
 use fp_platform::{Native, SystemIdentity};
+use tauri::ipc::Channel;
+use tauri::{AppHandle, Manager, State};
+
+use crate::live::ChannelSink;
+use crate::AppState;
 
 /// Set as the first thing in `run()`, used to measure cold start (§8 budget: ≤ 1.5 s).
 pub static PROCESS_START: OnceLock<Instant> = OnceLock::new();
@@ -39,6 +44,29 @@ pub fn startup_elapsed_ms() -> Option<u32> {
         let _ = std::fs::write(path, ms.to_string());
     }
     ms
+}
+
+/// Device, OS, CPU, battery-health and network-adapter facts. Runs off the main thread
+/// because WMI queries can take a few hundred milliseconds.
+#[tauri::command]
+pub async fn device_info(app: AppHandle) -> DeviceInfo {
+    let platform = Arc::clone(&app.state::<AppState>().platform);
+    tauri::async_runtime::spawn_blocking(move || platform.device_info())
+        .await
+        .unwrap_or_else(|e| DeviceInfo::all_error(&format!("Gathering device facts failed: {e}")))
+}
+
+/// Start receiving live samples: first the recent history, then one sample per second.
+/// Returns a subscription id for `unsubscribe_live`.
+#[tauri::command]
+pub fn subscribe_live(state: State<'_, AppState>, on_message: Channel<LiveMessage>) -> u32 {
+    state.live.subscribe(Box::new(ChannelSink(on_message)))
+}
+
+/// Stop a subscription. With no subscribers left the sampler thread exits.
+#[tauri::command]
+pub fn unsubscribe_live(state: State<'_, AppState>, id: u32) {
+    state.live.unsubscribe(id);
 }
 
 #[cfg(test)]

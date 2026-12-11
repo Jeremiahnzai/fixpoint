@@ -6,12 +6,17 @@
 mod availability;
 mod device;
 mod finding;
+mod live;
 mod repair;
 mod system;
 
 pub use availability::Availability;
 pub use device::DeviceState;
 pub use finding::{ActionKind, Category, Evidence, Finding, Grade, Severity};
+pub use live::{
+    BatteryHealth, BatteryReading, DeviceInfo, LiveMessage, MemoryReading, MetricsSample,
+    NetworkAdapter, NetworkKind, NetworkThroughput, PowerSource, StorageReading,
+};
 pub use repair::{
     Check, Outcome, RepairPlan, RepairPlanId, RestartNeed, Risk, RollbackMethod, Step,
     VerificationSpec,

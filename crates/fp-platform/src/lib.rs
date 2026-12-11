@@ -5,6 +5,7 @@
 //! `Availability<T>`: an adapter says why a value is missing instead of returning 0 (H8).
 
 mod common;
+#[cfg(any(windows, test))]
 mod encode;
 pub mod mock;
 mod processes;

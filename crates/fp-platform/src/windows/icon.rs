@@ -169,8 +169,8 @@ fn icon_pixels(info: &IconInfo) -> Option<(u32, u32, Vec<u8>)> {
     // SAFETY: created above.
     unsafe { DeleteDC(hdc) };
     let mut px = color?;
-    let has_alpha = px.chunks_exact(4).any(|p| p[3] != 0);
-    for (i, p) in px.chunks_exact_mut(4).enumerate() {
+    let has_alpha = px.as_chunks::<4>().0.iter().any(|p| p[3] != 0);
+    for (i, p) in px.as_chunks_mut::<4>().0.iter_mut().enumerate() {
         p.swap(0, 2); // BGRA → RGBA
         if !has_alpha {
             // Old icons have no alpha: the AND mask is white where transparent.

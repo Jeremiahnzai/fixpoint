@@ -59,7 +59,7 @@ export const ProcessRow = memo(function ProcessRow({ p, index, top, onEnd }: Pro
         </span>
       </div>
       <div role="cell" className="text-right tabular-nums">
-        {memoryText(p.memoryTenthMib)}
+        {p.memoryTenthMib > 0 ? memoryText(p.memoryTenthMib) : <Missing reason="Memory isn't reported for this process" />}
       </div>
       <div role="cell" className="tabular-nums">
         {started ?? <Missing reason="Start time not reported" />}

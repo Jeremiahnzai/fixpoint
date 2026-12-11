@@ -49,4 +49,10 @@ describe("ProcessRow", () => {
     expect(screen.getByText("Not available: No version info")).toBeTruthy();
     expect(screen.getByText("Not available: Start time not reported")).toBeTruthy();
   });
+
+  it("an unreported memory figure is a dash, not 0 MB", () => {
+    show({ ...base, memoryTenthMib: 0 });
+    expect(screen.getByText("Not available: Memory isn't reported for this process")).toBeTruthy();
+    expect(screen.queryByText(/0\.0 MB/)).toBeNull();
+  });
 });

@@ -46,6 +46,7 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             commands::unsubscribe_live,
             commands::subscribe_processes,
             commands::unsubscribe_processes,
+            commands::reset_streams,
             commands::end_process,
             commands::app_icon,
             usage_cmds::usage_status,
@@ -113,7 +114,6 @@ pub fn run() {
         .manage(state)
         .invoke_handler(builder.invoke_handler())
         .on_window_event(live::on_window_event)
-        .on_page_load(live::on_page_load)
         .setup(|app| {
             if let Ok(dir) = app.path().app_local_data_dir() {
                 app.state::<AppState>().usage.set_dir(dir.join("usage"));

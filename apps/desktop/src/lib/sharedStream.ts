@@ -1,5 +1,14 @@
 import { Channel } from "@tauri-apps/api/core";
+import { commands } from "./bindings";
 import { inDesktopApp } from "./ipc";
+
+/**
+ * Once per page load, before the first subscription: drop subscriptions left by a previous
+ * page (F5 or a renderer restart). Their channels can't receive, but sends to them still
+ * succeed, so the backend would keep those streams running.
+ */
+let reset: Promise<unknown> | null = null;
+const streamsReady = () => (reset ??= commands.resetStreams().catch(() => undefined));
 
 interface StreamHandlers<M> {
   subscribe: (channel: Channel<M>) => Promise<number>;
@@ -35,7 +44,8 @@ export function sharedStream<M>(h: StreamHandlers<M>) {
     channel.onmessage = (msg) => {
       if (gen === generation) h.onMessage(msg);
     };
-    h.subscribe(channel)
+    streamsReady()
+      .then(() => h.subscribe(channel))
       .then((id) => {
         if (gen !== generation || consumers === 0) {
           void h.unsubscribe(id);

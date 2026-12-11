@@ -31,6 +31,11 @@ export const commands = {
 	subscribeProcesses: (onMessage: Channel<ProcessMessage_Serialize>, options?: InvokeOptions) => __TAURI_INVOKE<number>("subscribe_processes", { onMessage }, options),
 	unsubscribeProcesses: (id: number, options?: InvokeOptions) => __TAURI_INVOKE<void>("unsubscribe_processes", { id }, options),
 	/**
+	 * Drop every stream subscription. The page calls this once at startup, before subscribing:
+	 * a reloaded page's old channels can't receive, but sends to them still succeed.
+	 */
+	resetStreams: (options?: InvokeOptions) => __TAURI_INVOKE<void>("reset_streams", undefined, options),
+	/**
 	 * End a process the user confirmed in the UI. The backend re-checks everything: the pid
 	 * must still be the process that started at `started_unix_s`, and it must be one FixPoint
 	 * allows ending (never system processes or FixPoint itself). Then it checks the result.

@@ -20,6 +20,7 @@ describe("endTaskPlan", () => {
     const plan = endTaskPlan(notepad);
     expect(plan.title).toBe("End Notepad?");
     expect(plan.sideEffects.join(" ")).toMatch(/unsaved work in Notepad is lost/);
+    expect(plan.steps.map((s) => s.title).join(" ")).toMatch(/isn't asked to save/);
     expect(plan.needsElevation).toBe(false);
     expect(plan.risk).toBe("medium");
   });

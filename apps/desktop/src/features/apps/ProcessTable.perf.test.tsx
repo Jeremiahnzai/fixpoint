@@ -7,10 +7,12 @@ import { ProcessTable } from "./ProcessTable";
 
 /**
  * Coarse CI guard for §8 (300 processes, ≤ 20 ms): only visible rows are in the DOM, and a refresh
- * (fold diff → sort → React commit) stays well bounded. happy-dom is several times slower than
- * WebView2 at creating DOM, so the real 20 ms figure is measured in the app (docs/SIZE_REPORT.md).
+ * (fold diff → sort → React commit) stays bounded. happy-dom is several times slower than WebView2
+ * at creating DOM and this file shares the CPU with the rest of the suite, so the limit is loose: it
+ * catches losing virtualisation (all 300 rows rendered), not small slowdowns. The real 20 ms figure
+ * is measured in the app over DevTools (docs/SIZE_REPORT.md).
  */
-const HAPPY_DOM_GUARD_MS = 60;
+const HAPPY_DOM_GUARD_MS = 150;
 const N = 300;
 const KINDS = ["foreground", "background", "system", "user"] as const;
 

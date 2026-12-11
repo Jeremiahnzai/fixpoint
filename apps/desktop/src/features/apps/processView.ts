@@ -26,17 +26,24 @@ const KIND_ORDER: Record<ProcessKind, number> = { foreground: 0, user: 1, backgr
 export const displayName = (p: ProcessInfo): string => p.description ?? p.name;
 
 export function matchesFilter(p: ProcessInfo, filter: KindFilter, query: string): boolean {
+  return matchesNormalized(p, filter, query.trim().toLowerCase());
+}
+
+function matchesNormalized(p: ProcessInfo, filter: KindFilter, q: string): boolean {
   if (!FILTER_KINDS[filter].includes(p.kind)) return false;
-  const q = query.trim().toLowerCase();
   if (!q) return true;
   const publisher = valueOf(p.publisher) ?? "";
   return [p.name, p.description ?? "", publisher, String(p.pid)].some((s) => s.toLowerCase().includes(q));
 }
 
+// One collator for every comparison. `localeCompare` with options builds a new one per call,
+// and with most processes tied at 0.0 % CPU nearly every comparison falls through to the name.
+const COLLATOR = new Intl.Collator(undefined, { sensitivity: "base" });
+
 function compare(a: ProcessInfo, b: ProcessInfo, key: SortKey): number {
   switch (key) {
     case "name":
-      return displayName(a).localeCompare(displayName(b), undefined, { sensitivity: "base" });
+      return COLLATOR.compare(displayName(a), displayName(b));
     case "kind":
       return KIND_ORDER[a.kind] - KIND_ORDER[b.kind];
     case "cpu":
@@ -46,7 +53,7 @@ function compare(a: ProcessInfo, b: ProcessInfo, key: SortKey): number {
     case "started":
       return (a.startedUnixS ?? 0) - (b.startedUnixS ?? 0);
     case "publisher":
-      return (valueOf(a.publisher) ?? "￿").localeCompare(valueOf(b.publisher) ?? "￿");
+      return COLLATOR.compare(valueOf(a.publisher) ?? "￿", valueOf(b.publisher) ?? "￿");
   }
 }
 
@@ -59,8 +66,9 @@ export function visibleRows(
   dir: SortDir,
 ): ProcessInfo[] {
   const sign = dir === "asc" ? 1 : -1;
+  const q = query.trim().toLowerCase();
   return [...rows]
-    .filter((p) => matchesFilter(p, filter, query))
+    .filter((p) => matchesNormalized(p, filter, q))
     .sort((a, b) => sign * compare(a, b, key) || compare(a, b, "name") || a.pid - b.pid);
 }
 

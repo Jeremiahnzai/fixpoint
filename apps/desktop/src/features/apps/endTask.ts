@@ -12,7 +12,7 @@ export function endTaskPlan(p: ProcessInfo): RepairPlan {
     prerequisites: [],
     steps: [
       { id: "check", title: `Check that ${name} is still the same program (process ${p.pid})`, cancelSafe: true },
-      { id: "close", title: `Ask ${name} to close, then stop it if it doesn't`, cancelSafe: false },
+      { id: "close", title: `End ${name}. It isn't asked to save first`, cancelSafe: false },
     ],
     sideEffects: [`Any unsaved work in ${name} is lost.`],
     restart: "none",

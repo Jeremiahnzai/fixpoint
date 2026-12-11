@@ -17,8 +17,8 @@ const COLUMNS: { key: SortKey | null; label: string; align?: "right" }[] = [
   { key: null, label: "Action" },
 ];
 
-/** Last render times (ms) of the table after a stream update, for the §8 budget check. */
-function useRenderTiming(rows: readonly ProcessInfo[]) {
+/** Message arrival → table committed (ms), per stream update, for the §8 budget check. */
+function useRenderTiming() {
   const receivedAt = useProcesses((s) => s.receivedAt);
   useLayoutEffect(() => {
     if (!receivedAt) return;
@@ -26,7 +26,7 @@ function useRenderTiming(rows: readonly ProcessInfo[]) {
     const log = (w.__fpProcessRenderMs ??= []);
     log.push(performance.now() - receivedAt);
     if (log.length > 120) log.shift();
-  }, [receivedAt, rows]);
+  }, [receivedAt]);
 }
 
 interface ProcessTableProps {
@@ -48,7 +48,7 @@ export function ProcessTable({ rows, sortKey, sortDir, onSort, onEnd }: ProcessT
     overscan: 8,
     getItemKey: (i) => rows[i]?.pid ?? i,
   });
-  useRenderTiming(rows);
+  useRenderTiming();
 
   return (
     <div role="table" aria-label="Running processes" aria-rowcount={rows.length + 1} className="flex min-h-0 flex-1 flex-col">

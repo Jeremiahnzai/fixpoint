@@ -1,0 +1,10 @@
+[package]
+name = "fp-report"
+description = "HTML / Markdown / text report export with redaction."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+fp-model.workspace = true

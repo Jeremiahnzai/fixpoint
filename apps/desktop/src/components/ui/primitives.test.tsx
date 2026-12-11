@@ -1,0 +1,87 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { Search } from "lucide-react";
+import { Button } from "./Button";
+import { EmptyState, ErrorState } from "./EmptyState";
+import { ProgressRow, formatElapsed } from "./ProgressRow";
+import { RiskTag } from "./RiskTag";
+import { Sparkline } from "./Sparkline";
+import { StatusBadge } from "./StatusBadge";
+
+afterEach(cleanup);
+
+describe("Button", () => {
+  it("is disabled and explains why when given a reason", () => {
+    const onClick = vi.fn();
+    render(<Button onClick={onClick} disabledReason="Not in this build">Scan</Button>);
+    const btn = screen.getByRole("button", { name: /Scan/ });
+    expect(btn.hasAttribute("disabled")).toBe(true);
+    expect(btn.textContent).toContain("Not in this build");
+    fireEvent.click(btn);
+    expect(onClick).not.toHaveBeenCalled();
+  });
+});
+
+describe("StatusBadge / RiskTag", () => {
+  it("always carries a text label", () => {
+    render(<StatusBadge tone="crit" label="Critical" />);
+    expect(screen.getByText("Critical")).toBeTruthy();
+  });
+
+  it("marks high risk with text and a lock icon", () => {
+    const { container } = render(<RiskTag risk="high" />);
+    expect(screen.getByText("High risk")).toBeTruthy();
+    expect(container.querySelector("svg")).not.toBeNull();
+  });
+});
+
+describe("EmptyState / ErrorState", () => {
+  it("renders one sentence and one action", () => {
+    const onClick = vi.fn();
+    render(<EmptyState icon={Search} message="Nothing yet." action={{ label: "Scan", onClick }} />);
+    fireEvent.click(screen.getByRole("button", { name: "Scan" }));
+    expect(onClick).toHaveBeenCalledOnce();
+  });
+
+  it("announces errors and offers a retry", () => {
+    const onRetry = vi.fn();
+    render(<ErrorState message="Couldn't read." onRetry={onRetry} />);
+    expect(screen.getByRole("alert").textContent).toContain("Couldn't read.");
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(onRetry).toHaveBeenCalledOnce();
+  });
+});
+
+describe("ProgressRow", () => {
+  it("shows percent when determinate", () => {
+    render(<ProgressRow stage="Sampling" percent={42.4} elapsedS={4} counter="3 findings so far" />);
+    expect(screen.getByText(/42%/)).toBeTruthy();
+    expect(screen.getByRole("progressbar").getAttribute("aria-valuenow")).toBe("42.4");
+    expect(screen.getByText("3 findings so far").getAttribute("aria-live")).toBe("polite");
+  });
+
+  it("omits percent when indeterminate", () => {
+    render(<ProgressRow stage="Checking" percent={null} elapsedS={75} />);
+    expect(screen.queryByText(/%/)).toBeNull();
+    expect(screen.getByRole("progressbar").getAttribute("aria-valuenow")).toBeNull();
+  });
+
+  it("formats elapsed time", () => {
+    expect(formatElapsed(4.2)).toBe("4s");
+    expect(formatElapsed(75)).toBe("1m 15s");
+  });
+});
+
+describe("Sparkline", () => {
+  it("draws nothing for fewer than two samples", () => {
+    const { container } = render(<Sparkline values={[5]} />);
+    expect(container.querySelector("svg")).toBeNull();
+  });
+
+  it("draws a 1.5px stroke and an 8% area", () => {
+    const { container } = render(<Sparkline values={[1, 5, 3]} />);
+    const [area, line] = container.querySelectorAll("path");
+    expect(area?.getAttribute("fill-opacity")).toBe("0.08");
+    expect(line?.getAttribute("stroke-width")).toBe("1.5");
+  });
+});

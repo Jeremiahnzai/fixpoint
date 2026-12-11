@@ -1,0 +1,14 @@
+{
+  "name": "fixpoint",
+  "private": true,
+  "packageManager": "pnpm@12.29.0",
+  "scripts": {
+    "dev": "pnpm --filter @fixpoint/desktop dev",
+    "build": "pnpm --filter @fixpoint/desktop build",
+    "typecheck": "pnpm --filter @fixpoint/desktop typecheck",
+    "lint": "pnpm --filter @fixpoint/desktop lint",
+    "test": "pnpm --filter @fixpoint/desktop test",
+    "size:bundle": "pnpm --filter @fixpoint/desktop size:bundle",
+    "tauri": "pnpm --filter @fixpoint/desktop tauri"
+  }
+}

@@ -1,0 +1,14 @@
+[package]
+name = "fp-model"
+description = "Shared FixPoint data model (spec §5). Serde + Specta so the UI types are generated, never hand-written."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde.workspace = true
+specta.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true

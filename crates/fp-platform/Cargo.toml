@@ -1,0 +1,10 @@
+[package]
+name = "fp-platform"
+description = "Platform adapter traits (Windows, Linux, macOS) plus a mock for headless tests."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+fp-model.workspace = true

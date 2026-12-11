@@ -1,0 +1,10 @@
+[package]
+name = "fp-drivers"
+description = "Driver source registry, trust gate and download manager."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+fp-model.workspace = true

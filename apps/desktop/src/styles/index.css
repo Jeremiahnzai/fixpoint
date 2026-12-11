@@ -1,0 +1,84 @@
+@import "tailwindcss";
+@import "./tokens.css";
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-sans);
+    font-size: var(--text-sm);
+    line-height: var(--text-sm--line-height);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* §7.2: every number is tabular so live values never jitter. */
+  body,
+  input,
+  button {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* §7.6: visible 2px accent focus ring for keyboard users. */
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background: var(--accent-soft);
+  }
+}
+
+@layer utilities {
+  .transition-quick {
+    transition-property: opacity, transform;
+    transition-duration: var(--dur-1);
+    transition-timing-function: var(--ease);
+  }
+
+  .transition-soft {
+    transition-property: opacity, transform;
+    transition-duration: var(--dur-2);
+    transition-timing-function: var(--ease);
+  }
+}
+
+@keyframes fp-indeterminate {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(250%);
+  }
+}
+
+@keyframes fp-pulse {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+.fp-indeterminate {
+  animation: fp-indeterminate 1.4s var(--ease) infinite;
+}
+
+.fp-skeleton {
+  animation: fp-pulse 1.6s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

@@ -1,0 +1,19 @@
+//! Shared FixPoint data model (spec §5).
+//!
+//! Every type derives `serde` and `specta` so the TypeScript bindings in
+//! `apps/desktop/src/lib/bindings.ts` are generated from this one source.
+
+mod availability;
+mod device;
+mod finding;
+mod repair;
+mod system;
+
+pub use availability::Availability;
+pub use device::DeviceState;
+pub use finding::{ActionKind, Category, Evidence, Finding, Grade, Severity};
+pub use repair::{
+    Check, Outcome, RepairPlan, RepairPlanId, RestartNeed, Risk, RollbackMethod, Step,
+    VerificationSpec,
+};
+pub use system::{AppInfo, BuildKind, Capability, CapabilityLevel, Os, PrivilegeMode};

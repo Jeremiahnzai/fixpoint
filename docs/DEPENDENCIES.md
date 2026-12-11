@@ -1,0 +1,43 @@
+# Dependencies
+
+Every dependency gets one line: what it costs, its licence, and why it's here (spec §0).
+Sizes for UI packages are approximate gzip contributions to the shipped JS; the measured totals live in [SIZE_REPORT.md](SIZE_REPORT.md).
+
+## Shipped in the app — JavaScript
+
+| Package | Size (gzip, approx.) | Licence | Why |
+|---|---|---|---|
+| react, react-dom 19 | ≈ 60 KB | MIT | UI runtime (spec §3). |
+| @tauri-apps/api 2 | ≈ 2 KB | MIT / Apache-2.0 | `invoke` and `Channel` for IPC with the Rust core. |
+| zustand 5 | ≈ 1 KB | MIT | UI state (spec §3). No react-query, no redux. |
+| @radix-ui/react-tooltip | ≈ 12 KB | MIT | Accessible tooltips, including reasons on disabled buttons. Initial chunk. |
+| @radix-ui/react-dialog | ≈ 10 KB | MIT | `ConfirmSheet`: focus trap, Esc, aria. Loaded only by pages that use it. |
+| @radix-ui/react-tabs | ≈ 3 KB | MIT | Apps page tabs (Running / Screen time). |
+| @radix-ui/react-switch | ≈ 2 KB | MIT | Settings and redaction toggles. |
+| @radix-ui/react-progress | ≈ 1 KB | MIT | `ProgressRow` with correct progressbar semantics. |
+| lucide-react | ≈ 0.3 KB per icon | ISC | Icons, named imports only so only used icons ship. |
+
+## Shipped in the app — Rust
+
+| Crate | Licence | Why |
+|---|---|---|
+| tauri 2 | MIT / Apache-2.0 | Desktop shell using the system WebView (spec §3). |
+| tauri-specta 2.0.0-rc.30 | MIT | Generates TypeScript bindings for commands and types from Rust. Pinned exactly because it is a release candidate. |
+| specta 2.0.0-rc.29, specta-typescript 0.0.16 | MIT | Type reflection behind tauri-specta. Pinned exactly (release candidates). |
+| serde, serde_json | MIT / Apache-2.0 | Serialisation of the model across IPC, and the helper's JSON-lines protocol. |
+
+## Build and test only (not shipped)
+
+| Package | Licence | Why |
+|---|---|---|
+| tauri-build 2 (Rust) | MIT / Apache-2.0 | Build script: Windows resources, capabilities, context. |
+| @tauri-apps/cli 2 | MIT / Apache-2.0 | `tauri build`, `tauri icon`. |
+| vite 8, @vitejs/plugin-react | MIT | Bundler and dev server. |
+| tailwindcss 4, @tailwindcss/vite | MIT | Styling with CSS-variable tokens (spec §3, §7). |
+| typescript 6.0 | Apache-2.0 | Strict type checking. 6.0, not 7, because typescript-eslint supports < 6.1. |
+| eslint 10, @eslint/js, typescript-eslint, eslint-plugin-react-hooks, globals | MIT | Linting. |
+| vitest 5, @testing-library/react, @testing-library/dom, @testing-library/user-event | MIT | Unit and component tests (spec §3). |
+| happy-dom 21 | MIT | DOM for Vitest. Chosen over jsdom 31, which needs Node ≥ 22.22. |
+| @types/react, @types/react-dom, @types/node | MIT | Type definitions. |
+
+Not used, on purpose: no component megalibrary, no chart library (charts are hand-made SVG), no bundled fonts, no colour library (the contrast test does its own OKLCH maths in `src/lib/color.ts`).

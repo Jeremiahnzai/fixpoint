@@ -1,0 +1,13 @@
+node_modules/
+dist/
+target/
+coverage/
+*.log
+*.local
+.vite/
+apps/desktop/src-tauri/gen/schemas/
+.DS_Store
+Thumbs.db
+
+# Local project brief (kept private)
+Master_Prompt.md

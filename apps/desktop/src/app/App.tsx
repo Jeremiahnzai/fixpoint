@@ -1,0 +1,25 @@
+import { useEffect } from "react";
+import { loadStartupMs } from "../lib/ipc";
+import { Shell } from "./Shell";
+import { useSystem } from "./stores/system";
+import { useStartup } from "./stores/startup";
+import { useThemeSync } from "./theme";
+
+export function App() {
+  useThemeSync();
+
+  useEffect(() => {
+    void useSystem.getState().load();
+    // Cold-start measurement: process start → first painted frame (§8 budget ≤ 1.5 s).
+    const raf = requestAnimationFrame(() => {
+      setTimeout(() => {
+        loadStartupMs()
+          .then((ms) => useStartup.setState({ firstPaintMs: ms }))
+          .catch(() => useStartup.setState({ firstPaintMs: null }));
+      }, 0);
+    });
+    return () => cancelAnimationFrame(raf);
+  }, []);
+
+  return <Shell />;
+}

@@ -1,0 +1,5 @@
+packages:
+  - apps/*
+minimumReleaseAgeExclude:
+  - jsdom@31.2.0
+  - lucide-react@1.90.0

@@ -1,0 +1,10 @@
+[package]
+name = "fp-helper"
+description = "Tiny elevated helper: accepts one allowlisted action ID with typed JSON parameters, then exits."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde_json.workspace = true

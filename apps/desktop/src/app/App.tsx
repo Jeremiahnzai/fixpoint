@@ -4,9 +4,11 @@ import { Shell } from "./Shell";
 import { useSystem } from "./stores/system";
 import { useStartup } from "./stores/startup";
 import { useThemeSync } from "./theme";
+import { useUsageSync } from "../features/screentime/usageStore";
 
 export function App() {
   useThemeSync();
+  useUsageSync();
 
   useEffect(() => {
     void useSystem.getState().load();

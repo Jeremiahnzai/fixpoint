@@ -13,6 +13,7 @@ Sizes for UI packages are approximate gzip contributions to the shipped JS; the 
 | @radix-ui/react-tooltip | ≈ 12 KB | MIT | Accessible tooltips, including reasons on disabled buttons. Initial chunk. |
 | @radix-ui/react-dialog | ≈ 10 KB | MIT | `ConfirmSheet`: focus trap, Esc, aria. Loaded only by pages that use it. |
 | @radix-ui/react-tabs | ≈ 3 KB | MIT | Apps page tabs (Running / Screen time). |
+| @tanstack/react-virtual 3.14 | ≈ 5 KB | MIT | Virtualised Running-apps table (§8: only visible rows are in the DOM). |
 | @radix-ui/react-switch | ≈ 2 KB | MIT | Settings and redaction toggles. |
 | @radix-ui/react-progress | ≈ 1 KB | MIT | `ProgressRow` with correct progressbar semantics. |
 | lucide-react | ≈ 0.3 KB per icon | ISC | Icons, named imports only so only used icons ship. |

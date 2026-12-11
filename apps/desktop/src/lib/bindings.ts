@@ -27,6 +27,23 @@ export const commands = {
 	subscribeLive: (onMessage: Channel<LiveMessage_Serialize>, options?: InvokeOptions) => __TAURI_INVOKE<number>("subscribe_live", { onMessage }, options),
 	/** Stop a subscription. With no subscribers left the sampler thread exits. */
 	unsubscribeLive: (id: number, options?: InvokeOptions) => __TAURI_INVOKE<void>("unsubscribe_live", { id }, options),
+	/** Start receiving the process list: a snapshot, then changes once per second. */
+	subscribeProcesses: (onMessage: Channel<ProcessMessage_Serialize>, options?: InvokeOptions) => __TAURI_INVOKE<number>("subscribe_processes", { onMessage }, options),
+	unsubscribeProcesses: (id: number, options?: InvokeOptions) => __TAURI_INVOKE<void>("unsubscribe_processes", { id }, options),
+	/**
+	 * End a process the user confirmed in the UI. The backend re-checks everything: the pid
+	 * must still be the process that started at `started_unix_s`, and it must be one FixPoint
+	 * allows ending (never system processes or FixPoint itself). Then it checks the result.
+	 */
+	endProcess: (pid: number, startedUnixS: number | null, options?: InvokeOptions) => __TAURI_INVOKE<EndOutcome>("end_process", { pid, startedUnixS }, options),
+	/** An executable's icon as a PNG data URL, or `None`. Asked for only for visible rows. */
+	appIcon: (exePath: string, options?: InvokeOptions) => __TAURI_INVOKE<string | null>("app_icon", { exePath }, options),
+	usageStatus: (options?: InvokeOptions) => __TAURI_INVOKE<UsageStatus>("usage_status", undefined, options),
+	/** Apply the user's screen-time settings. May read or prune daily files: blocking thread. */
+	usageConfigure: (config: UsageConfig, options?: InvokeOptions) => __TAURI_INVOKE<UsageStatus>("usage_configure", { config }, options),
+	usageSummary: (range: UsageRange, options?: InvokeOptions) => __TAURI_INVOKE<UsageSummary>("usage_summary", { range }, options),
+	/** Delete all recorded screen time, in memory and on disk. */
+	usageClear: (options?: InvokeOptions) => __TAURI_INVOKE<void>("usage_clear", undefined, options),
 };
 
 /** Built-in Tauri events */
@@ -75,6 +92,12 @@ export type AppInfo = {
 	arch: string,
 	privilege: PrivilegeMode,
 	build: BuildKind,
+};
+
+/**  Foreground time for one executable. */
+export type AppUsage = {
+	exe: string,
+	seconds: number,
 };
 
 /**  Every UI reading is wrapped in this, so `0` can never stand in for "unknown" (H8). */
@@ -176,6 +199,22 @@ export type DeviceInfo_Serialize = {
 
 /**  Device classification (§5). `UnableToVerify` is an honest answer, not a failure. */
 export type DeviceState = { kind: "ok" } | { kind: "driverMissing" } | { kind: "driverError"; code: number } | { kind: "disabled" } | { kind: "possiblyOutdated" } | { kind: "updateAvailable" } | { kind: "unableToVerify" } | { kind: "possibleHardwareFault" };
+
+/**  What happened after "End task". Checked afterwards, never assumed (H7). */
+export type EndOutcome = 
+/**  The process is gone. */
+{ kind: "ended" } | 
+/**  It had already exited, or its pid now belongs to a different process. */
+{ kind: "notRunning" } | 
+/**  FixPoint won't end it (system process, part of the OS, FixPoint itself). */
+{ kind: "refused"; reason: string } | 
+/**  The OS refused, e.g. because it runs as administrator. */
+{ kind: "accessDenied" } | 
+/**  The request was sent but it's still running a few seconds later. */
+{ kind: "stillRunning" };
+
+/**  Whether FixPoint offers "End task" for a process, and if not, why. */
+export type EndPolicy = { kind: "allowed" } | { kind: "blocked"; reason: string };
 
 /**  One piece of evidence behind a finding. A finding without evidence is not a finding. */
 export type Evidence = Evidence_Serialize | Evidence_Deserialize;
@@ -319,6 +358,83 @@ export type PrivilegeMode =
 /**  No repair path is available in this build; the app only reads. */
 "readOnly";
 
+/**  One row of the Running table. Integers only, so rows compare exactly when diffing. */
+export type ProcessInfo = ProcessInfo_Serialize | ProcessInfo_Deserialize;
+
+/**  One row of the Running table. Integers only, so rows compare exactly when diffing. */
+export type ProcessInfo_Deserialize = {
+	pid: number,
+	/**  Executable file name, e.g. `chrome.exe`. */
+	name: string,
+	/**  Friendly name from the file's version information ("Google Chrome"), if any. */
+	description?: string | null,
+	/**  Executable path, used only to look up its icon. `None` when the OS won't say. */
+	exePath?: string | null,
+	kind: ProcessKind,
+	/**  Share of the whole machine's CPU, in tenths of a percent (0–1000), like Task Manager. */
+	cpuTenths: number,
+	/**  Memory (working set) in tenths of a MiB. */
+	memoryTenthMib: number,
+	/**  Start time in seconds since the Unix epoch. */
+	startedUnixS?: number | null,
+	/**  Company name as written in the file's version information. Not a verified signature. */
+	publisher: Availability<string>,
+	end: EndPolicy,
+};
+
+/**  One row of the Running table. Integers only, so rows compare exactly when diffing. */
+export type ProcessInfo_Serialize = {
+	pid: number,
+	/**  Executable file name, e.g. `chrome.exe`. */
+	name: string,
+	/**  Friendly name from the file's version information ("Google Chrome"), if any. */
+	description: string | null,
+	/**  Executable path, used only to look up its icon. `None` when the OS won't say. */
+	exePath: string | null,
+	kind: ProcessKind,
+	/**  Share of the whole machine's CPU, in tenths of a percent (0–1000), like Task Manager. */
+	cpuTenths: number,
+	/**  Memory (working set) in tenths of a MiB. */
+	memoryTenthMib: number,
+	/**  Start time in seconds since the Unix epoch. */
+	startedUnixS: number | null,
+	/**  Company name as written in the file's version information. Not a verified signature. */
+	publisher: Availability<string>,
+	end: EndPolicy,
+};
+
+/**  How a process is classified in the Running table. */
+export type ProcessKind = 
+/**  Has a visible app window (what Task Manager lists under "Apps"). */
+"foreground" | 
+/**  A process of the signed-in user without a visible window. */
+"background" | 
+/**  Part of the operating system, or another account's. FixPoint never ends these. */
+"system" | 
+/**  The user's process, but this OS can't tell whether it has a window (Linux, others). */
+"user";
+
+/**  Process stream messages (one `Channel`, at most 1 per second). */
+export type ProcessMessage = ProcessMessage_Serialize | ProcessMessage_Deserialize;
+
+/**  Process stream messages (one `Channel`, at most 1 per second). */
+export type ProcessMessage_Deserialize = 
+/**  Sent first to each subscriber. `complete` is false until the first list was read. */
+{ kind: "snapshot"; processes: ProcessInfo_Deserialize[]; complete: boolean } | 
+/**  Changes since the previous message: new or changed rows, and pids that exited. */
+{ kind: "diff"; upserts: ProcessInfo_Deserialize[]; removed: number[] } | 
+/**  The list couldn't be read this time; the previous rows stay as they were. */
+{ kind: "error"; message: string };
+
+/**  Process stream messages (one `Channel`, at most 1 per second). */
+export type ProcessMessage_Serialize = 
+/**  Sent first to each subscriber. `complete` is false until the first list was read. */
+{ kind: "snapshot"; processes: ProcessInfo_Serialize[]; complete: boolean } | 
+/**  Changes since the previous message: new or changed rows, and pids that exited. */
+{ kind: "diff"; upserts: ProcessInfo_Serialize[]; removed: number[] } | 
+/**  The list couldn't be read this time; the previous rows stay as they were. */
+{ kind: "error"; message: string };
+
 export type RepairPlan = {
 	id: RepairPlanId,
 	title: string,
@@ -356,6 +472,38 @@ export type StorageReading = {
 	mount: string,
 	totalBytes: number | null,
 	availableBytes: number | null,
+};
+
+/**  Whether foreground tracking can work in this session. */
+export type TrackingSupport = { kind: "supported" } | { kind: "unsupported"; reason: string };
+
+export type UsageConfig = {
+	/**  Off by default. Nothing is recorded unless the user turns this on. */
+	enabled: boolean,
+	/**  Keep a small daily summary file on this device. Off: memory only, gone on exit. */
+	persist: boolean,
+	/**  Days of summaries to keep: 7, 14 or 30. */
+	retentionDays: number,
+};
+
+export type UsageRange = "today" | 
+/**  The last 7 days, today included. */
+"week";
+
+export type UsageStatus = {
+	support: TrackingSupport,
+	config: UsageConfig,
+	/**  True while foreground time is actually being recorded. */
+	active: boolean,
+};
+
+export type UsageSummary = {
+	range: UsageRange,
+	/**  Most used first. */
+	apps: AppUsage[],
+	totalSeconds: number,
+	/**  Days in the range that have any data. */
+	daysWithData: number,
 };
 
 /**  Which diagnostic to re-run after the repair, and what a pass looks like (H7). */

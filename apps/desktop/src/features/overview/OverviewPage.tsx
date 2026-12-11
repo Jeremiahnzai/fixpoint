@@ -2,8 +2,9 @@ import { DeviceHeader } from "./DeviceHeader";
 import { HealthSummary } from "./HealthSummary";
 import { MetricsRow } from "./MetricsRow";
 import { IssuesRow } from "./IssuesRow";
+import { UsageRow } from "./UsageRow";
 
-/** Overview (§7.5). Row 5 (usage) appears only when screen-time tracking is on, which this build can't do. */
+/** Overview (§7.5). Row 5 (usage) appears only when screen-time tracking is on. */
 export default function OverviewPage() {
   return (
     <div className="flex flex-col gap-6">
@@ -11,6 +12,7 @@ export default function OverviewPage() {
       <HealthSummary />
       <MetricsRow />
       <IssuesRow />
+      <UsageRow />
     </div>
   );
 }

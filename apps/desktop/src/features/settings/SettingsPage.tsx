@@ -4,6 +4,7 @@ import { SwitchField } from "../../components/ui/Switch";
 import { useSettings } from "../../app/stores/settings";
 import { AboutSection } from "./AboutSection";
 import { ThemePicker } from "./ThemePicker";
+import { ScreenTimeSettings } from "../screentime/ScreenTimeSettings";
 
 export default function SettingsPage() {
   const plainLanguage = useSettings((s) => s.plainLanguage);
@@ -20,14 +21,7 @@ export default function SettingsPage() {
           onCheckedChange={setPlainLanguage}
         />
       </Card>
-      <Card title="Screen time">
-        <SwitchField
-          label="Track foreground app time"
-          description="Off by default. Records app names and durations only."
-          checked={false}
-          disabledReason={NOT_YET.tracking}
-        />
-      </Card>
+      <ScreenTimeSettings />
       <Card title="Logs">
         <SwitchField
           label="Keep a session log"

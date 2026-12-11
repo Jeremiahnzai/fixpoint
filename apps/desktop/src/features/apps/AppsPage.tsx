@@ -1,9 +1,6 @@
 import * as Tabs from "@radix-ui/react-tabs";
-import { AppWindow } from "lucide-react";
-import { NOT_YET } from "../../lib/notYet";
-import { Card } from "../../components/ui/Card";
-import { EmptyState } from "../../components/ui/EmptyState";
-import { ScreenTimeOptIn } from "./ScreenTimeOptIn";
+import { ScreenTimeTab } from "../screentime/ScreenTimeTab";
+import { RunningTab } from "./RunningTab";
 
 const TAB =
   "h-8 rounded-sm px-3 text-sm text-text-muted hover:text-text data-[state=active]:bg-surface-2 data-[state=active]:font-medium data-[state=active]:text-text";
@@ -20,12 +17,10 @@ export default function AppsPage() {
         </Tabs.Trigger>
       </Tabs.List>
       <Tabs.Content value="running" className="focus:outline-none">
-        <Card title="Running apps">
-          <EmptyState icon={AppWindow} message={NOT_YET.processes} />
-        </Card>
+        <RunningTab />
       </Tabs.Content>
       <Tabs.Content value="screen-time" className="focus:outline-none">
-        <ScreenTimeOptIn />
+        <ScreenTimeTab />
       </Tabs.Content>
     </Tabs.Root>
   );

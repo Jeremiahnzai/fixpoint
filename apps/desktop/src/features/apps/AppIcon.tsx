@@ -1,0 +1,45 @@
+import { useEffect, useState } from "react";
+import { AppWindow, Cog, Shield } from "lucide-react";
+import { commands, type ProcessKind } from "../../lib/bindings";
+import { inDesktopApp } from "../../lib/ipc";
+
+/** Icons by executable path; `null` = the file has none. Bounded so it can't grow forever. */
+const cache = new Map<string, string | null>();
+const pending = new Map<string, Promise<string | null>>();
+const CACHE_MAX = 600;
+
+function fetchIcon(path: string): Promise<string | null> {
+  const inFlight = pending.get(path);
+  if (inFlight) return inFlight;
+  const request = commands
+    .appIcon(path)
+    .catch(() => null)
+    .then((url) => {
+      if (cache.size >= CACHE_MAX) cache.clear();
+      cache.set(path, url);
+      pending.delete(path);
+      return url;
+    });
+  pending.set(path, request);
+  return request;
+}
+
+/** The program's own icon when it has one (asked for only while the row is on screen). */
+export function AppIcon({ path, kind }: { path: string | null | undefined; kind: ProcessKind }) {
+  const [url, setUrl] = useState<string | null>(() => (path ? (cache.get(path) ?? null) : null));
+
+  useEffect(() => {
+    if (!path || cache.has(path) || !inDesktopApp()) return;
+    let current = true;
+    void fetchIcon(path).then((u) => {
+      if (current) setUrl(u);
+    });
+    return () => {
+      current = false;
+    };
+  }, [path]);
+
+  if (url) return <img src={url} alt="" width={20} height={20} className="size-5 shrink-0" />;
+  const Fallback = kind === "system" ? Shield : kind === "foreground" ? AppWindow : Cog;
+  return <Fallback aria-hidden className="size-5 shrink-0 text-text-faint" />;
+}

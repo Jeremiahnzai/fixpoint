@@ -1,6 +1,6 @@
 import type { Evidence } from "../../lib/bindings";
 
-const dash = (v: string | number | null) => (v === null || v === "" ? "—" : String(v));
+const dash = (v: string | number | null | undefined) => (v === null || v === undefined || v === "" ? "—" : String(v));
 
 export function EvidenceTable({ id, evidence, hidden }: { id: string; evidence: readonly Evidence[]; hidden?: boolean }) {
   return (
@@ -22,7 +22,7 @@ export function EvidenceTable({ id, evidence, hidden }: { id: string; evidence: 
               <td className="px-3 py-1.5">{e.signal}</td>
               <td className="px-3 py-1.5">{e.observed}</td>
               <td className="px-3 py-1.5 text-text-muted">{dash(e.threshold)}</td>
-              <td className="px-3 py-1.5 text-text-muted">{e.durationS === null ? "—" : `${e.durationS} s`}</td>
+              <td className="px-3 py-1.5 text-text-muted">{e.durationS === null || e.durationS === undefined ? "—" : `${e.durationS} s`}</td>
               <td className="px-3 py-1.5 text-text-muted">{e.source}</td>
             </tr>
           ))}

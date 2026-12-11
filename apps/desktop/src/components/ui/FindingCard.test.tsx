@@ -32,6 +32,11 @@ describe("FindingCard", () => {
     expect(screen.getByText("High confidence · 2 signals")).toBeTruthy();
   });
 
+  it("says Unknown confidence instead of inventing one when confidence is missing", () => {
+    render(<FindingCard finding={{ ...finding, confidence: null }} plainLanguage={false} />);
+    expect(screen.getByText("Unknown confidence · 2 signals")).toBeTruthy();
+  });
+
   it("plain-language mode hides technical detail and IDs", () => {
     render(<FindingCard finding={finding} plainLanguage />);
     expect(screen.queryByText(/cpu_total/)).toBeNull();

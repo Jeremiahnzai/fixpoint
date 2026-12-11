@@ -22,9 +22,9 @@ jobs:
     name: Frontend (typecheck, lint, test, build, bundle budget)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: pnpm
@@ -40,7 +40,7 @@ jobs:
     name: Rust (check, clippy, test, bindings)
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy
@@ -56,7 +56,7 @@ jobs:
         run: git diff --exit-code -- apps/desktop/src/lib/bindings.ts
       - name: Upload generated bindings and lockfile
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: generated-rust-files
           path: |
@@ -68,9 +68,9 @@ jobs:
     needs: frontend
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: pnpm
@@ -94,7 +94,7 @@ jobs:
           $report | ConvertTo-Json | Set-Content size-report.json
           "### Windows sizes`n| Item | Size |`n|---|---|`n| Installer ($($installer.Name)) | $installerMB MB |`n| fixpoint.exe | $exeMB MB |" >> $env:GITHUB_STEP_SUMMARY
           if ($installerMB -gt [double]$env:INSTALLER_BUDGET_MB) { Write-Error "Installer $installerMB MB exceeds $env:INSTALLER_BUDGET_MB MB"; exit 1 }
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: fixpoint-windows-x64
           path: |

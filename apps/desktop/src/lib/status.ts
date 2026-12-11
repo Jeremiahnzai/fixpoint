@@ -34,7 +34,9 @@ export const SEVERITY_TONE: Record<Severity, Tone> = {
   critical: "crit",
 };
 
-export function confidenceLabel(c: number): "High" | "Medium" | "Low" {
+/** `null` arrives when the engine's value isn't a finite number (serde writes NaN as null). */
+export function confidenceLabel(c: number | null): "High" | "Medium" | "Low" | "Unknown" {
+  if (c === null || !Number.isFinite(c)) return "Unknown";
   if (c >= 0.75) return "High";
   if (c >= 0.45) return "Medium";
   return "Low";

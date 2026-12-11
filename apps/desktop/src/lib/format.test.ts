@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bitRate, duration, gb, linkSpeed, percent } from "./format";
+import { bitRate, duration, gb, linkSpeed, percent, shortCpuName } from "./format";
 
 describe("format", () => {
   it("formats binary gigabytes like Windows", () => {
@@ -29,5 +29,11 @@ describe("format", () => {
 
   it("formats percent", () => {
     expect(percent(63.6)).toBe("64%");
+  });
+
+  it("shortens CPU names", () => {
+    expect(shortCpuName("Intel(R) Core(TM) i7-8650U CPU @ 1.90GHz")).toBe("Intel Core i7-8650U");
+    expect(shortCpuName("AMD Ryzen 7 5800H with Radeon Graphics")).toBe("AMD Ryzen 7 5800H with Radeon Graphics");
+    expect(shortCpuName("Apple M2")).toBe("Apple M2");
   });
 });

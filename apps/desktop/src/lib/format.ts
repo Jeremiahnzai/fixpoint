@@ -40,3 +40,13 @@ export function duration(seconds: number): string {
 export function percent(n: number): string {
   return `${Math.round(n)}%`;
 }
+
+/** "Intel(R) Core(TM) i7-8650U CPU @ 1.90GHz" → "Intel Core i7-8650U", for tight spaces. */
+export function shortCpuName(name: string): string {
+  return name
+    .replace(/\((R|TM|tm)\)/g, "")
+    .replace(/@.*$/, "")
+    .replace(/\b(CPU|Processor)\b/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}

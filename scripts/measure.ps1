@@ -27,6 +27,16 @@ function Get-AppProcesses([int] $appPid) {
   @(Get-Process -Id $appPid) + @($web | ForEach-Object { Get-Process -Id $_.ProcessId -ErrorAction SilentlyContinue })
 }
 
+# Task Manager's "Memory" column is the private working set; PrivateMemorySize64 is the
+# private commit, which also counts reserved pages that aren't resident.
+function Get-PrivateWorkingSetMB([int[]] $ids) {
+  # "Process V2" instances are named "<name>:<pid>" (Windows 10 1709+), so PIDs map exactly.
+  $samples = (Get-Counter '\Process V2(*)\Working Set - Private' -ErrorAction SilentlyContinue).CounterSamples
+  $sum = 0
+  foreach ($c in $samples) { if ($c.InstanceName -match ':(\d+)$' -and $ids -contains [int]$Matches[1]) { $sum += $c.CookedValue } }
+  [math]::Round($sum / 1MB, 1)
+}
+
 function Measure-Window([int] $appPid, [int] $seconds) {
   $cores = [Environment]::ProcessorCount
   $before = @{}; Get-AppProcesses $appPid | ForEach-Object { $before[$_.Id] = $_.TotalProcessorTime.TotalMilliseconds }
@@ -39,6 +49,7 @@ function Measure-Window([int] $appPid, [int] $seconds) {
     CpuPercent   = [math]::Round(100 * $cpuMs / ($sw.Elapsed.TotalMilliseconds * $cores), 2)
     WorkingSetMB = [math]::Round(($procs | Measure-Object WorkingSet64 -Sum).Sum / 1MB, 1)
     PrivateMB    = [math]::Round(($procs | Measure-Object PrivateMemorySize64 -Sum).Sum / 1MB, 1)
+    PrivateWsMB  = Get-PrivateWorkingSetMB @($procs | ForEach-Object Id)
     Processes    = $procs.Count
   }
 }
@@ -70,6 +81,7 @@ Remove-Item $log -ErrorAction SilentlyContinue
   IdleCpuMinimisedPct   = $minimised.CpuPercent
   IdleWorkingSetMB      = $visible.WorkingSetMB
   IdlePrivateMB         = $visible.PrivateMB
+  IdlePrivateWsMB       = $visible.PrivateWsMB   # what Task Manager's Memory column shows
   ProcessesCounted      = $visible.Processes
   LogicalCores          = [Environment]::ProcessorCount
 } | Format-List

@@ -1,6 +1,7 @@
 import type { Availability } from "../../lib/bindings";
 import { notSupported, numberField, valueOf } from "../../lib/availability";
-import { duration, gb, percent } from "../../lib/format";
+import { duration, gb, percent, shortCpuName } from "../../lib/format";
+import { levelTone } from "../../lib/status";
 import { MetricCard } from "../../components/ui/MetricCard";
 import { shownInfo, useDevice } from "./deviceStore";
 import { useLive, useLiveSubscription } from "./liveStore";
@@ -45,7 +46,7 @@ export function MetricsRow() {
         format={(n) => String(Math.round(n))}
         history={live.cpu}
         historyMax={100}
-        subline={cpuName ?? undefined}
+        subline={cpuName ? shortCpuName(cpuName) : undefined}
         footnote={cores ? `${cores} logical processors` : undefined}
       />
       <MetricCard
@@ -67,6 +68,7 @@ export function MetricsRow() {
         unit="GB free"
         format={(n) => (n >= 100 ? n.toFixed(0) : n.toFixed(1))}
         meter={diskUsed}
+        tone={diskUsed !== undefined ? levelTone(diskUsed) : "accent"}
         subline={
           disk?.totalBytes != null
             ? `of ${gb(disk.totalBytes)} GB on ${disk.mount.replace(/\\$/, "")}${diskUsed !== undefined ? ` · ${percent(diskUsed * 100)} used` : ""}`
@@ -79,10 +81,11 @@ export function MetricsRow() {
         unit="%"
         format={(n) => String(Math.round(n))}
         meter={ratio(bat?.percent, 100)}
+        tone={bat?.percent != null && !bat.charging ? levelTone(bat.percent / 100, true) : "accent"}
         subline={bat ? batteryStatus(bat) : undefined}
         footnote={
           health?.healthPercent != null
-            ? `Health ${percent(health.healthPercent)} of design capacity${health.cycleCount ? ` · ${health.cycleCount} cycles` : ""}`
+            ? `Health ${percent(health.healthPercent)}${health.cycleCount ? ` · ${health.cycleCount.toLocaleString()} cycles` : ""}`
             : undefined
         }
       />

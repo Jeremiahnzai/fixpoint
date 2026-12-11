@@ -70,3 +70,11 @@ export const TONE_TEXT: Record<Tone, string> = {
   na: "text-na",
   accent: "text-accent",
 };
+
+/** Colour for a fill level, like Explorer's drive bar: red when nearly full. `inverse` for battery (low is bad). */
+export function levelTone(fraction: number, inverse = false): Tone {
+  const bad = inverse ? 1 - fraction : fraction;
+  if (bad >= 0.95) return "crit";
+  if (bad >= 0.9) return "warn";
+  return "accent";
+}

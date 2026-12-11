@@ -28,6 +28,9 @@ Sizes for UI packages are approximate gzip contributions to the shipped JS; the 
 | sysinfo 0.40 (features `system`, `disk`, `network` only) | MIT | Cross-platform CPU, memory, disk and network readings (spec §3). Default features off, so no process, GPU, sensor or rayon code ships. |
 | wmi 0.18 (Windows only, `default-features = false`) | MIT / Apache-2.0 | Model, OS edition, battery capacity and physical network adapters (spec §3). No chrono. Reuses the `windows` 0.62 crate Tauri already pulls in. |
 | windows 0.62 (Windows only; `Win32_NetworkManagement_IpHelper`, `_Ndis`, `Win32_Foundation`) | MIT / Apache-2.0 | `GetIfEntry2` per hardware adapter for network throughput: correct struct layouts instead of hand-written FFI. Already in the tree via sysinfo and Tauri, same features sysinfo enables, so no new download. |
+| png 0.18 (Windows only) | MIT / Apache-2.0 | Encodes 32 px app icons for the Running table (M3). Already compiled into the app through Tauri's menu crate, so no size added. |
+| x11rb 0.13 (Linux only, `default-features = false`) | MIT / Apache-2.0 | Pure-Rust X11 client for opt-in screen time: reads only the active window id and its process id (never titles, H9). Wayland is reported as unsupported. |
+| libc 0.2 (Linux only) | MIT / Apache-2.0 | `localtime_r` for the local date of daily screen-time summaries. Already in the tree via sysinfo. |
 
 Windows APIs used directly through small `extern` declarations instead of extra crates: `GetSystemPowerStatus` (kernel32, live battery) and the PDH counter `\Processor Information(_Total)\% Processor Utility` (pdh.dll, the CPU figure Task Manager shows).
 

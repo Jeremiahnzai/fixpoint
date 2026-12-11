@@ -7,8 +7,10 @@ mod availability;
 mod device;
 mod finding;
 mod live;
+mod process;
 mod repair;
 mod system;
+mod usage;
 
 pub use availability::Availability;
 pub use device::DeviceState;
@@ -17,8 +19,13 @@ pub use live::{
     BatteryHealth, BatteryReading, DeviceInfo, LiveMessage, MemoryReading, MetricsSample,
     NetworkAdapter, NetworkKind, NetworkThroughput, PowerSource, StorageReading,
 };
+pub use process::{EndOutcome, EndPolicy, ProcessInfo, ProcessKind, ProcessMessage};
 pub use repair::{
     Check, Outcome, RepairPlan, RepairPlanId, RestartNeed, Risk, RollbackMethod, Step,
     VerificationSpec,
 };
 pub use system::{AppInfo, BuildKind, Capability, CapabilityLevel, Os, PrivilegeMode};
+pub use usage::{
+    AppUsage, LocalDate, TrackingSupport, UsageConfig, UsageRange, UsageStatus, UsageSummary,
+    RETENTION_CHOICES,
+};

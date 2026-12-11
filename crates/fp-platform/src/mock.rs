@@ -3,9 +3,12 @@
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 
-use fp_model::{Availability, DeviceInfo, MemoryReading, MetricsSample, Os};
+use fp_model::{
+    Availability, DeviceInfo, EndOutcome, EndPolicy, MemoryReading, MetricsSample, Os, ProcessInfo,
+    ProcessKind, TrackingSupport,
+};
 
-use crate::{MetricsSampler, Platform, SystemIdentity};
+use crate::{ForegroundProbe, MetricsSampler, Platform, ProcessLister, SystemIdentity};
 
 #[derive(Debug, Clone)]
 pub struct MockSystem {
@@ -30,6 +33,10 @@ pub struct MockPlatform {
     pub cpu_series: Vec<f64>,
     /// Number of `sample()` calls across all samplers; lets tests prove "no work when idle".
     pub samples_taken: Arc<AtomicUsize>,
+    /// Successive process lists, cycled.
+    pub process_frames: Vec<Vec<ProcessInfo>>,
+    /// Successive foreground executables, cycled.
+    pub foreground: Vec<Option<String>>,
 }
 
 impl MockPlatform {
@@ -38,6 +45,8 @@ impl MockPlatform {
             info: DeviceInfo::all_error("mock"),
             cpu_series,
             samples_taken: Arc::new(AtomicUsize::new(0)),
+            process_frames: Vec::new(),
+            foreground: Vec::new(),
         }
     }
 }
@@ -54,6 +63,90 @@ impl Platform for MockPlatform {
             primed: 0,
             counter: Arc::clone(&self.samples_taken),
         })
+    }
+
+    fn process_lister(&self) -> Box<dyn ProcessLister> {
+        Box::new(MockLister::new(self.process_frames.clone()))
+    }
+
+    fn foreground_probe(&self) -> Box<dyn ForegroundProbe> {
+        Box::new(MockProbe::new(self.foreground.clone()))
+    }
+
+    fn end_process(&self, _pid: u32, _started_unix_s: Option<u32>) -> EndOutcome {
+        EndOutcome::Refused { reason: "mock".into() }
+    }
+
+    fn app_icon(&self, _exe_path: &str) -> Option<String> {
+        None
+    }
+}
+
+/// A process row for tests.
+pub fn process(pid: u32, name: &str, cpu_tenths: u32) -> ProcessInfo {
+    ProcessInfo {
+        pid,
+        name: name.into(),
+        description: None,
+        exe_path: None,
+        kind: ProcessKind::Background,
+        cpu_tenths,
+        memory_tenth_mib: 100,
+        started_unix_s: Some(1_700_000_000),
+        publisher: Availability::not_supported("mock"),
+        end: EndPolicy::Allowed,
+    }
+}
+
+/// Replays process lists; an empty script fails like an unreadable process table.
+pub struct MockLister {
+    frames: Vec<Vec<ProcessInfo>>,
+    next: usize,
+}
+
+impl MockLister {
+    pub fn new(frames: Vec<Vec<ProcessInfo>>) -> Self {
+        Self { frames, next: 0 }
+    }
+}
+
+impl ProcessLister for MockLister {
+    fn prime(&mut self) {}
+
+    fn list(&mut self) -> Result<Vec<ProcessInfo>, String> {
+        if self.frames.is_empty() {
+            return Err("mock: no process frames".into());
+        }
+        let frame = self.frames[self.next % self.frames.len()].clone();
+        self.next += 1;
+        Ok(frame)
+    }
+}
+
+/// Replays foreground executables.
+pub struct MockProbe {
+    names: Vec<Option<String>>,
+    next: usize,
+}
+
+impl MockProbe {
+    pub fn new(names: Vec<Option<String>>) -> Self {
+        Self { names, next: 0 }
+    }
+}
+
+impl ForegroundProbe for MockProbe {
+    fn support(&self) -> TrackingSupport {
+        TrackingSupport::Supported
+    }
+
+    fn foreground_exe(&mut self) -> Option<String> {
+        if self.names.is_empty() {
+            return None;
+        }
+        let name = self.names[self.next % self.names.len()].clone();
+        self.next += 1;
+        name
     }
 }
 

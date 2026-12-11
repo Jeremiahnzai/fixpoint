@@ -5,10 +5,14 @@
 //! `Availability<T>`: an adapter says why a value is missing instead of returning 0 (H8).
 
 mod common;
+mod encode;
 pub mod mock;
+mod processes;
 
 #[cfg(target_os = "linux")]
 mod linux;
+#[cfg(target_os = "linux")]
+mod linux_apps;
 #[cfg(not(any(windows, target_os = "linux")))]
 mod other;
 #[cfg(windows)]
@@ -16,7 +20,9 @@ mod windows;
 
 use std::sync::Arc;
 
-use fp_model::{DeviceInfo, MetricsSample, Os};
+use fp_model::{
+    DeviceInfo, EndOutcome, MetricsSample, Os, ProcessInfo, TrackingSupport,
+};
 
 /// Identity of the machine the app is running on.
 pub trait SystemIdentity: Send + Sync {
@@ -44,7 +50,39 @@ pub trait Platform: Send + Sync {
     fn device_info(&self) -> DeviceInfo;
     /// A fresh sampler for live readings. Cheap: no OS queries until [`MetricsSampler::prime`].
     fn sampler(&self) -> Box<dyn MetricsSampler>;
+    /// A fresh process lister for the Running table.
+    fn process_lister(&self) -> Box<dyn ProcessLister>;
+    /// Reports which executable is in front, for opt-in screen time.
+    fn foreground_probe(&self) -> Box<dyn ForegroundProbe>;
+    /// End a process the user confirmed, after re-checking that it's allowed and that `pid`
+    /// still belongs to the process that started at `started_unix_s`. Slow: blocking thread.
+    fn end_process(&self, pid: u32, started_unix_s: Option<u32>) -> EndOutcome;
+    /// The executable's icon as a `data:image/png;base64,…` URL, if it has one.
+    fn app_icon(&self, exe_path: &str) -> Option<String>;
 }
+
+/// Lists running processes. CPU shares are computed between consecutive calls.
+pub trait ProcessLister: Send {
+    /// Take a CPU baseline, so the first list doesn't show every process at 0 %.
+    fn prime(&mut self);
+    fn list(&mut self) -> Result<Vec<ProcessInfo>, String>;
+}
+
+/// Which executable is in front. Implementations must never read window titles, URLs or
+/// document names (H9); `tests/no_window_titles.rs` checks the source for the APIs that do.
+pub trait ForegroundProbe: Send {
+    fn support(&self) -> TrackingSupport;
+    /// File name of the foreground app's executable, or `None` (locked, nothing in front,
+    /// unsupported).
+    fn foreground_exe(&mut self) -> Option<String>;
+}
+
+#[cfg(target_os = "linux")]
+pub use linux::local_today;
+#[cfg(not(any(windows, target_os = "linux")))]
+pub use other::local_today;
+#[cfg(windows)]
+pub use windows::local_today;
 
 /// Produces live samples. Rates (CPU, network) are computed between consecutive calls.
 pub trait MetricsSampler: Send {

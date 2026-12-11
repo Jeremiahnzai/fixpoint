@@ -6,13 +6,15 @@
 
 mod commands;
 mod live;
+mod usage_cmds;
 
 use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
 use std::time::Duration;
 
-use fp_engine::LiveSampler;
+use fp_engine::{LiveSampler, ProcessStream, UsageTracker};
 use fp_platform::Platform;
+use tauri::{Manager, RunEvent};
 use tauri_specta::{collect_commands, Builder};
 
 /// Where the generated bindings are written, relative to this crate.
@@ -20,10 +22,16 @@ pub const BINDINGS_PATH: &str = "../src/lib/bindings.ts";
 
 /// Live views sample at 1 Hz (§6.1).
 const LIVE_INTERVAL: Duration = Duration::from_secs(1);
+/// The Running table refreshes once a second, like Task Manager's default.
+const PROCESS_INTERVAL: Duration = Duration::from_secs(1);
+/// Screen time counts whole seconds.
+const USAGE_TICK: Duration = Duration::from_secs(1);
 
 pub struct AppState {
     pub platform: Arc<dyn Platform>,
     pub live: LiveSampler,
+    pub processes: ProcessStream,
+    pub usage: UsageTracker,
     pub minimized: AtomicBool,
 }
 
@@ -36,6 +44,14 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             commands::device_info,
             commands::subscribe_live,
             commands::unsubscribe_live,
+            commands::subscribe_processes,
+            commands::unsubscribe_processes,
+            commands::end_process,
+            commands::app_icon,
+            usage_cmds::usage_status,
+            usage_cmds::usage_configure,
+            usage_cmds::usage_summary,
+            usage_cmds::usage_clear,
         ])
         // Model types the UI already renders, exported ahead of the commands that use them.
         .typ::<fp_model::Finding>()
@@ -58,16 +74,20 @@ pub fn export_bindings(path: &std::path::Path) {
         .expect("failed to export TypeScript bindings");
 }
 
-/// `fixpoint --snapshot`: print device facts and one live sample as JSON, then exit.
+/// `fixpoint --snapshot`: print device facts, one live sample and the process list as JSON.
 /// Read-only; used to compare FixPoint's readings with Task Manager (M2 DoD).
 pub fn snapshot_json() -> String {
     let platform = fp_platform::native();
     let mut sampler = platform.sampler();
+    let mut lister = platform.process_lister();
     sampler.prime();
+    lister.prime();
     std::thread::sleep(LIVE_INTERVAL);
     let sample = sampler.sample();
+    let mut processes = lister.list().unwrap_or_default();
+    processes.sort_by_key(|p| std::cmp::Reverse(p.cpu_tenths));
     let info = platform.device_info();
-    let doc = serde_json::json!({ "deviceInfo": info, "sample": sample });
+    let doc = serde_json::json!({ "deviceInfo": info, "sample": sample, "processes": processes });
     serde_json::to_string_pretty(&doc).unwrap_or_else(|e| format!("{{\"error\":\"{e}\"}}"))
 }
 
@@ -79,14 +99,33 @@ pub fn run() {
     export_bindings(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(BINDINGS_PATH));
 
     let platform = fp_platform::native();
-    let live = LiveSampler::new(platform.sampler(), LIVE_INTERVAL);
+    let state = AppState {
+        live: fp_engine::live_sampler(platform.sampler(), LIVE_INTERVAL),
+        processes: fp_engine::process_stream(platform.process_lister(), PROCESS_INTERVAL),
+        // Folder set in `setup`, once Tauri has resolved it. Nothing is written unless
+        // the user turns on both tracking and "keep daily summaries".
+        usage: UsageTracker::new(platform.foreground_probe(), None, fp_platform::local_today, USAGE_TICK),
+        platform,
+        minimized: AtomicBool::new(false),
+    };
 
     tauri::Builder::default()
-        .manage(AppState { platform, live, minimized: AtomicBool::new(false) })
+        .manage(state)
         .invoke_handler(builder.invoke_handler())
         .on_window_event(live::on_window_event)
-        .run(tauri::generate_context!())
-        .expect("error while running FixPoint");
+        .setup(|app| {
+            if let Ok(dir) = app.path().app_local_data_dir() {
+                app.state::<AppState>().usage.set_dir(dir.join("usage"));
+            }
+            Ok(())
+        })
+        .build(tauri::generate_context!())
+        .expect("error while building FixPoint")
+        .run(|app, event| {
+            if let RunEvent::Exit = event {
+                app.state::<AppState>().usage.flush();
+            }
+        });
 }
 
 #[cfg(test)]
@@ -97,7 +136,18 @@ mod tests {
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(super::BINDINGS_PATH);
         super::export_bindings(&path);
         let text = std::fs::read_to_string(&path).expect("bindings were written");
-        for command in ["appInfo", "deviceInfo", "subscribeLive", "unsubscribeLive"] {
+        for command in [
+            "appInfo",
+            "deviceInfo",
+            "subscribeLive",
+            "unsubscribeLive",
+            "subscribeProcesses",
+            "endProcess",
+            "appIcon",
+            "usageConfigure",
+            "usageSummary",
+            "usageClear",
+        ] {
             assert!(text.contains(command), "{command} must be exported");
         }
     }

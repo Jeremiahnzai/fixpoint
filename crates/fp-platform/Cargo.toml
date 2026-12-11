@@ -11,7 +11,14 @@ fp-model.workspace = true
 sysinfo = { version = "0.40", default-features = false, features = ["system", "disk", "network"] }
 
 [target.'cfg(windows)'.dependencies]
+# Already compiled into the app (Tauri's menu code); encodes 32 px app icons.
+png = "0.18"
 wmi = { version = "0.18", default-features = false }
 # Same version sysinfo already pulls in; only the IP Helper bindings are used.
 windows = { version = "0.62", features = ["Win32_Foundation", "Win32_NetworkManagement_IpHelper", "Win32_NetworkManagement_Ndis"] }
 serde.workspace = true
+
+[target.'cfg(target_os = "linux")'.dependencies]
+libc = "0.2"
+# Pure-Rust X11 client: reads only _NET_ACTIVE_WINDOW and _NET_WM_PID (never titles).
+x11rb = { version = "0.13", default-features = false }

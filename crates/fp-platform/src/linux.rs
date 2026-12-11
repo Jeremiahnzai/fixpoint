@@ -4,12 +4,17 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use fp_model::{
-    Availability, BatteryHealth, BatteryReading, DeviceInfo, NetworkAdapter, NetworkKind, PowerSource,
+    Availability, BatteryHealth, BatteryReading, DeviceInfo, EndOutcome, NetworkAdapter, NetworkKind,
+    PowerSource,
 };
 use sysinfo::System;
 
 use crate::common::{self, firmware_string, NetFilter, SysinfoSampler};
-use crate::{MetricsSampler, Platform};
+use crate::linux_apps::{LinuxHooks, X11Foreground};
+use crate::processes::SysinfoLister;
+use crate::{ForegroundProbe, MetricsSampler, Platform, ProcessLister};
+
+pub use crate::linux_apps::local_today;
 
 pub(crate) struct LinuxPlatform;
 
@@ -48,6 +53,22 @@ impl Platform for LinuxPlatform {
 
     fn sampler(&self) -> Box<dyn MetricsSampler> {
         Box::new(SysinfoSampler::new("/", None, battery_now, None, NetFilter::Lazy(physical_names)))
+    }
+
+    fn process_lister(&self) -> Box<dyn ProcessLister> {
+        Box::new(SysinfoLister::new(LinuxHooks::new()))
+    }
+
+    fn foreground_probe(&self) -> Box<dyn ForegroundProbe> {
+        Box::new(X11Foreground::new())
+    }
+
+    fn end_process(&self, pid: u32, started_unix_s: Option<u32>) -> EndOutcome {
+        SysinfoLister::new(LinuxHooks::new()).end(pid, started_unix_s)
+    }
+
+    fn app_icon(&self, _exe_path: &str) -> Option<String> {
+        None // icons live in .desktop files and icon themes, not in executables
     }
 }
 

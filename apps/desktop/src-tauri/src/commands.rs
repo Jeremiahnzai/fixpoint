@@ -1,7 +1,7 @@
 use std::sync::{Arc, OnceLock};
 use std::time::Instant;
 
-use fp_model::{AppInfo, BuildKind, DeviceInfo, LiveMessage, PrivilegeMode};
+use fp_model::{AppInfo, BuildKind, DeviceInfo, EndOutcome, LiveMessage, PrivilegeMode, ProcessMessage};
 use fp_platform::{Native, SystemIdentity};
 use tauri::ipc::Channel;
 use tauri::{AppHandle, Manager, State};
@@ -21,8 +21,9 @@ pub fn app_info() -> AppInfo {
         version: env!("CARGO_PKG_VERSION").into(),
         os: platform.os(),
         arch: platform.arch().into(),
-        // M1 ships no repair path at all, so the honest label is read-only.
-        privilege: PrivilegeMode::ReadOnly,
+        // Never elevated (H2). Since M3 it can end the user's own apps after confirmation,
+        // with the user's rights only.
+        privilege: PrivilegeMode::StandardUser,
         build: if cfg!(debug_assertions) {
             BuildKind::Debug
         } else {
@@ -69,14 +70,43 @@ pub fn unsubscribe_live(state: State<'_, AppState>, id: u32) {
     state.live.unsubscribe(id);
 }
 
+/// Start receiving the process list: a snapshot, then changes once per second.
+#[tauri::command]
+pub fn subscribe_processes(state: State<'_, AppState>, on_message: Channel<ProcessMessage>) -> u32 {
+    state.processes.subscribe(Box::new(ChannelSink(on_message)))
+}
+
+#[tauri::command]
+pub fn unsubscribe_processes(state: State<'_, AppState>, id: u32) {
+    state.processes.unsubscribe(id);
+}
+
+/// End a process the user confirmed in the UI. The backend re-checks everything: the pid
+/// must still be the process that started at `started_unix_s`, and it must be one FixPoint
+/// allows ending (never system processes or FixPoint itself). Then it checks the result.
+#[tauri::command]
+pub async fn end_process(app: AppHandle, pid: u32, started_unix_s: Option<u32>) -> EndOutcome {
+    let platform = Arc::clone(&app.state::<AppState>().platform);
+    tauri::async_runtime::spawn_blocking(move || platform.end_process(pid, started_unix_s))
+        .await
+        .unwrap_or_else(|e| EndOutcome::Refused { reason: format!("Couldn't check the process: {e}") })
+}
+
+/// An executable's icon as a PNG data URL, or `None`. Asked for only for visible rows.
+#[tauri::command]
+pub async fn app_icon(app: AppHandle, exe_path: String) -> Option<String> {
+    let platform = Arc::clone(&app.state::<AppState>().platform);
+    tauri::async_runtime::spawn_blocking(move || platform.app_icon(&exe_path)).await.ok().flatten()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
-    fn reports_read_only_and_current_platform() {
+    fn reports_standard_user_and_current_platform() {
         let info = app_info();
-        assert_eq!(info.privilege, PrivilegeMode::ReadOnly);
+        assert_eq!(info.privilege, PrivilegeMode::StandardUser);
         assert_eq!(info.os, fp_model::Os::current());
         assert!(!info.version.is_empty());
     }

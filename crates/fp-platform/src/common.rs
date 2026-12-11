@@ -194,6 +194,13 @@ fn is_loopback(name: &str) -> bool {
     name == "lo" || name.to_lowercase().contains("loopback")
 }
 
+/// Today's date in UTC, for systems without a local-time adapter.
+#[allow(dead_code)] // unused on Windows, which has GetLocalTime
+pub(crate) fn utc_today() -> fp_model::LocalDate {
+    let secs = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs());
+    fp_model::LocalDate::from_days((secs / 86_400) as i64)
+}
+
 pub(crate) fn now_ms() -> f64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)

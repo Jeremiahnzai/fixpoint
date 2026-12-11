@@ -3,15 +3,22 @@
 //! `GetSystemPowerStatus` for live battery state and WMI for static facts (model, OS
 //! edition, battery capacity, network adapters).
 
+mod ffi;
+mod foreground;
+mod icon;
 mod net;
 mod pdh;
 mod power;
+mod procs;
 mod wmi_info;
 
-use fp_model::{Availability, DeviceInfo};
+pub use foreground::local_today;
+
+use fp_model::{Availability, DeviceInfo, EndOutcome};
 
 use crate::common::{self, NetFilter, SysinfoSampler};
-use crate::{MetricsSampler, Platform};
+use crate::processes::SysinfoLister;
+use crate::{ForegroundProbe, MetricsSampler, Platform, ProcessLister};
 
 pub(crate) struct WindowsPlatform;
 
@@ -48,5 +55,21 @@ impl Platform for WindowsPlatform {
             Some(Box::new(net::HardwareCounters::default())),
             NetFilter::Lazy(wmi_info::hardware_adapter_names),
         ))
+    }
+
+    fn process_lister(&self) -> Box<dyn ProcessLister> {
+        Box::new(SysinfoLister::new(procs::WinHooks::new()))
+    }
+
+    fn foreground_probe(&self) -> Box<dyn ForegroundProbe> {
+        Box::new(foreground::WinForeground::default())
+    }
+
+    fn end_process(&self, pid: u32, started_unix_s: Option<u32>) -> EndOutcome {
+        SysinfoLister::new(procs::WinHooks::new()).end(pid, started_unix_s)
+    }
+
+    fn app_icon(&self, exe_path: &str) -> Option<String> {
+        icon::icon_data_url(std::path::Path::new(exe_path))
     }
 }

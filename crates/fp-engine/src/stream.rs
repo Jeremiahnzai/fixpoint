@@ -40,11 +40,14 @@ struct Shared<S: Source> {
     name: &'static str,
 }
 
+/// Subscribers by id, in subscription order.
+type Subscribers<M> = Vec<(u32, Box<dyn Sink<M>>)>;
+
 struct State<S: Source> {
     /// `None` while the thread holds it.
     source: Option<S>,
     memory: S::Memory,
-    subs: Vec<(u32, Box<dyn Sink<S::Msg>>)>,
+    subs: Subscribers<S::Msg>,
     next_id: u32,
     paused: bool,
     running: bool,

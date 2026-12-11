@@ -84,6 +84,21 @@ mod tests {
     }
 
     #[test]
+    fn unsubscribe_all_stops_the_thread() {
+        let (p, s) = setup();
+        let (a, b) = (VecSink::default(), VecSink::default());
+        s.subscribe(Box::new(a.clone()));
+        s.subscribe(Box::new(b.clone()));
+        eventually("samples", || samples(&a) >= 2);
+        s.unsubscribe_all();
+        assert_eq!(s.subscriber_count(), 0);
+        eventually("thread exit", || !s.is_running());
+        let taken = p.samples_taken.load(Ordering::SeqCst);
+        thread::sleep(TICK * 10);
+        assert_eq!(p.samples_taken.load(Ordering::SeqCst), taken, "sampled after unsubscribe_all");
+    }
+
+    #[test]
     fn streams_backlog_then_samples_and_stops_on_unsubscribe() {
         let (p, s) = setup();
         let sink = VecSink::default();

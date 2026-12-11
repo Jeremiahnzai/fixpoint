@@ -4,7 +4,8 @@ use std::sync::atomic::Ordering;
 
 use fp_engine::Sink;
 use tauri::ipc::{Channel, IpcResponse};
-use tauri::{Manager, Window, WindowEvent};
+use tauri::webview::{PageLoadEvent, PageLoadPayload};
+use tauri::{Manager, Webview, Window, WindowEvent};
 
 use crate::AppState;
 
@@ -14,6 +15,18 @@ pub struct ChannelSink<T: IpcResponse>(pub Channel<T>);
 impl<T: IpcResponse + Send> Sink<T> for ChannelSink<T> {
     fn send(&self, msg: T) -> bool {
         self.0.send(msg).is_ok()
+    }
+}
+
+/// A (re)loading page starts with no subscriptions; drop the old page's channels so their
+/// streams stop (F5 in WebView2, or a renderer restart, would otherwise leave them running).
+pub fn on_page_load(webview: &Webview, payload: &PageLoadPayload<'_>) {
+    if !matches!(payload.event(), PageLoadEvent::Started) {
+        return;
+    }
+    if let Some(state) = webview.try_state::<AppState>() {
+        state.live.unsubscribe_all();
+        state.processes.unsubscribe_all();
     }
 }
 

@@ -109,6 +109,14 @@ impl<S: Source> Stream<S> {
         self.shared.wake.notify_all();
     }
 
+    /// Drop every subscriber. Used when the page (re)loads: its old channels can't receive
+    /// any more, but sending to them still succeeds, so they would keep the thread alive.
+    pub fn unsubscribe_all(&self) {
+        let mut st = lock(&self.shared);
+        st.subs.clear();
+        self.shared.wake.notify_all();
+    }
+
     /// Pause while the window is minimised. The thread exits; nothing runs until resumed.
     pub fn set_paused(&self, paused: bool) {
         let mut st = lock(&self.shared);

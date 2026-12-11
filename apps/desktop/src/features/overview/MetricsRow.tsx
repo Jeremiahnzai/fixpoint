@@ -1,16 +1,106 @@
 import type { Availability } from "../../lib/bindings";
-import { NOT_YET } from "../../lib/notYet";
+import { notSupported, numberField, valueOf } from "../../lib/availability";
+import { duration, gb, percent } from "../../lib/format";
 import { MetricCard } from "../../components/ui/MetricCard";
+import { shownInfo, useDevice } from "./deviceStore";
+import { useLive, useLiveSubscription } from "./liveStore";
 
-const pending: Availability<number> = { kind: "notSupported", data: { reason: NOT_YET.live } };
+const GiB = 1024 ** 3;
+const PREVIEW = notSupported("Browser preview has no system access");
+
+/** a / b, or undefined when either side is unknown (so nothing is drawn rather than a fake 0). */
+const ratio = (a: number | null | undefined, b: number | null | undefined) =>
+  a != null && b != null && b > 0 ? a / b : undefined;
 
 export function MetricsRow() {
+  useLiveSubscription();
+  const live = useLive();
+  const info = shownInfo(useDevice((s) => s.device));
+  const s = live.latest;
+
+  // One override for every card when there's no backend or the stream failed.
+  const override: Availability<never> | null =
+    live.status === "preview" ? PREVIEW : live.status === "error" ? { kind: "error", data: live.error ?? "unknown" } : null;
+  const pick = <T,>(a: Availability<T> | undefined): Availability<T> | null => override ?? a ?? null;
+
+  const cpu = pick(s?.cpuPercent);
+  const memory = pick(s?.memory);
+  const storage = pick(s?.storage);
+  const battery = pick(s?.battery);
+  const mem = memory ? valueOf(memory) : null;
+  const disk = storage ? valueOf(storage) : null;
+  const bat = battery ? valueOf(battery) : null;
+  const health = info ? valueOf(info.batteryHealth) : null;
+  const cpuName = info ? valueOf(info.cpuName) : null;
+  const cores = info ? valueOf(info.logicalCores) : null;
+  const diskUsed = ratio(disk && disk.availableBytes !== null && disk.totalBytes !== null ? disk.totalBytes - disk.availableBytes : null, disk?.totalBytes);
+  const memTotal = mem?.totalBytes ?? null;
+
   return (
     <section aria-label="Live readings" className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-      <MetricCard label="CPU" reading={pending} unit="%" />
-      <MetricCard label="Memory" reading={pending} unit="GB" />
-      <MetricCard label="Storage" reading={pending} unit="GB free" />
-      <MetricCard label="Battery" reading={pending} unit="%" />
+      <MetricCard
+        label="CPU"
+        reading={cpu && numberField(cpu, (n) => n)}
+        unit="%"
+        format={(n) => String(Math.round(n))}
+        history={live.cpu}
+        historyMax={100}
+        subline={cpuName ?? undefined}
+        footnote={cores ? `${cores} logical processors` : undefined}
+      />
+      <MetricCard
+        label="Memory"
+        reading={memory && numberField(memory, (m) => ratio(m.usedBytes, GiB) ?? null)}
+        unit="GB"
+        format={(n) => n.toFixed(1)}
+        history={live.memoryUsed.map((b) => b / GiB)}
+        historyMax={memTotal !== null ? memTotal / GiB : undefined}
+        subline={
+          memTotal !== null
+            ? `of ${gb(memTotal)} GB${mem?.availableBytes != null ? ` · ${gb(mem.availableBytes)} GB available` : ""}`
+            : undefined
+        }
+      />
+      <MetricCard
+        label="Storage"
+        reading={storage && numberField(storage, (d) => ratio(d.availableBytes, GiB) ?? null)}
+        unit="GB free"
+        format={(n) => (n >= 100 ? n.toFixed(0) : n.toFixed(1))}
+        meter={diskUsed}
+        subline={
+          disk?.totalBytes != null
+            ? `of ${gb(disk.totalBytes)} GB on ${disk.mount.replace(/\\$/, "")}${diskUsed !== undefined ? ` · ${percent(diskUsed * 100)} used` : ""}`
+            : undefined
+        }
+      />
+      <MetricCard
+        label="Battery"
+        reading={battery && numberField(battery, (b) => b.percent)}
+        unit="%"
+        format={(n) => String(Math.round(n))}
+        meter={ratio(bat?.percent, 100)}
+        subline={bat ? batteryStatus(bat) : undefined}
+        footnote={
+          health?.healthPercent != null
+            ? `Health ${percent(health.healthPercent)} of design capacity${health.cycleCount ? ` · ${health.cycleCount} cycles` : ""}`
+            : undefined
+        }
+      />
     </section>
   );
+}
+
+interface BatteryLike {
+  charging: boolean;
+  powerSource: "ac" | "battery" | "unknown";
+  secondsRemaining?: number | null;
+}
+
+export function batteryStatus(b: BatteryLike): string {
+  if (b.charging) return "Charging";
+  if (b.powerSource === "ac") return "Plugged in, not charging";
+  if (b.powerSource === "battery") {
+    return b.secondsRemaining ? `On battery · ${duration(b.secondsRemaining)} left` : "On battery";
+  }
+  return "Power source unknown";
 }

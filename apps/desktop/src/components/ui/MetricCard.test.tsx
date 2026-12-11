@@ -34,4 +34,19 @@ describe("MetricCard", () => {
     expect(screen.getByText("0")).toBeTruthy();
     expect(screen.queryByText("—")).toBeNull();
   });
+
+  it("shows a loading skeleton before the first reading", () => {
+    render(<MetricCard label="CPU" reading={null} />);
+    expect(screen.getByRole("status", { name: "CPU: loading" })).toBeTruthy();
+    expect(screen.queryByText("—")).toBeNull();
+  });
+
+  it("draws a level bar instead of a sparkline when given a meter, plus a footnote", () => {
+    const { container } = render(
+      <MetricCard label="Battery" reading={{ kind: "value", data: 80 }} unit="%" meter={0.8} footnote="Health 91%" />,
+    );
+    expect(container.querySelector("svg")).toBeNull();
+    expect(container.querySelector('[style*="width: 80%"]')).toBeTruthy();
+    expect(screen.getByText("Health 91%")).toBeTruthy();
+  });
 });

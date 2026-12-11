@@ -24,7 +24,11 @@ Sizes for UI packages are approximate gzip contributions to the shipped JS; the 
 | tauri 2 | MIT / Apache-2.0 | Desktop shell using the system WebView (spec §3). |
 | tauri-specta 2.0.0-rc.30 | MIT | Generates TypeScript bindings for commands and types from Rust. Pinned exactly because it is a release candidate. |
 | specta 2.0.0-rc.29, specta-typescript 0.0.16 | MIT | Type reflection behind tauri-specta. Pinned exactly (release candidates). |
-| serde, serde_json | MIT / Apache-2.0 | Serialisation of the model across IPC, and the helper's JSON-lines protocol. |
+| serde, serde_json | MIT / Apache-2.0 | Serialisation of the model across IPC, the helper's JSON-lines protocol and `--snapshot`. |
+| sysinfo 0.40 (features `system`, `disk`, `network` only) | MIT | Cross-platform CPU, memory, disk and network readings (spec §3). Default features off, so no process, GPU, sensor or rayon code ships. |
+| wmi 0.18 (Windows only, `default-features = false`) | MIT / Apache-2.0 | Model, OS edition, battery capacity and physical network adapters (spec §3). No chrono. Reuses the `windows` 0.62 crate Tauri already pulls in. |
+
+Windows APIs used directly through small `extern` declarations instead of extra crates: `GetSystemPowerStatus` (kernel32, live battery) and the PDH counter `\Processor Information(_Total)\% Processor Utility` (pdh.dll, the CPU figure Task Manager shows).
 
 ## Build and test only (not shipped)
 

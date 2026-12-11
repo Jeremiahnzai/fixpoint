@@ -1,35 +1,40 @@
-import type { ReactNode } from "react";
-import { ScanSearch } from "lucide-react";
-import type { Os } from "../../lib/bindings";
+import { useEffect } from "react";
+import { RefreshCw, ScanSearch } from "lucide-react";
 import { NOT_YET } from "../../lib/notYet";
 import { Button } from "../../components/ui/Button";
-import { Skeleton } from "../../components/ui/Skeleton";
-import { useSystem } from "../../app/stores/system";
-
-const OS_LABEL: Record<Os, string> = { windows: "Windows", linux: "Linux", macos: "macOS", other: "Unknown OS" };
+import { DeviceFacts } from "./DeviceFacts";
+import { shownInfo, useDevice } from "./deviceStore";
 
 export function DeviceHeader() {
-  const appInfo = useSystem((s) => s.appInfo);
+  const device = useDevice((s) => s.device);
+  const load = useDevice((s) => s.load);
 
-  let os: ReactNode;
-  if (appInfo.status === "loading") os = <Skeleton className="h-4 w-28" />;
-  else if (appInfo.status === "ready") os = `${OS_LABEL[appInfo.info.os]} · ${appInfo.info.arch}`;
-  else os = <Unavailable reason={appInfo.status === "preview" ? "Browser preview has no system access" : "Couldn't read"} />;
+  useEffect(() => {
+    if (device.status === "idle") void load();
+  }, [device.status, load]);
+
+  const reason =
+    device.status === "preview"
+      ? "Browser preview has no system access"
+      : device.status === "error"
+        ? `Couldn't read device details: ${device.message}`
+        : null;
 
   return (
     <section
       aria-label="This device"
-      className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-border bg-surface-1 p-5 shadow-1"
+      className="flex flex-wrap items-start justify-between gap-4 rounded-lg border border-border bg-surface-1 p-5 shadow-1"
     >
-      <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-1 text-sm">
-        <dt className="text-text-muted">Device</dt>
-        <dd>
-          <Unavailable reason="Device name and model arrive with live readings" />
-        </dd>
-        <dt className="text-text-muted">System</dt>
-        <dd className="text-text">{os}</dd>
-      </dl>
+      <DeviceFacts info={shownInfo(device)} reason={reason} />
       <div className="flex gap-2">
+        <Button
+          variant="ghost"
+          aria-label="Refresh device details"
+          onClick={() => void load()}
+          disabled={device.status === "loading" || device.status === "preview"}
+        >
+          <RefreshCw aria-hidden className="size-4" />
+        </Button>
         <Button variant="secondary" disabledReason={NOT_YET.scan}>
           Full scan
         </Button>
@@ -38,17 +43,5 @@ export function DeviceHeader() {
         </Button>
       </div>
     </section>
-  );
-}
-
-function Unavailable({ reason }: { reason: string }) {
-  return (
-    <span className="text-text-faint">
-      <span aria-hidden className="text-na">
-        —{" "}
-      </span>
-      <span className="sr-only">Not available: </span>
-      {reason}
-    </span>
   );
 }

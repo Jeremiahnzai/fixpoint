@@ -2,6 +2,44 @@
 
 Budgets from spec §8. CI fails if the installer or the initial JS bundle goes over budget.
 
+## Windows x64 (M3, 2026-12-11)
+
+Build: CI run 48872820042, commit `fed999d`, rustc 1.100.1. Same dev machine, **26–38 % background CPU load** (browser, editor). Measured on a copy of `fixpoint.exe` extracted from the installer, with its own WebView2 profile and WebView2's local DevTools port enabled for the run (to drive the UI and read the table's render timings). CPU and memory cover `fixpoint.exe` plus its 6 WebView2 processes, 45 s per sample.
+
+| Metric | Budget | Measured | Result |
+|---|---|---|---|
+| Installer (NSIS, x64) | ≤ 15 MB | **1.45 MB** | ✅ |
+| `fixpoint.exe` | — | 3.77 MB | |
+| Initial JS bundle (gzip) | ≤ 250 KB | **95.5 KB** | ✅ |
+| Apps route chunk (gzip, lazy) | — | 29.3 KB (Radix Dialog for the confirmation, TanStack Virtual) | |
+| Process table refresh, 331–338 processes (stream message → table committed, 120 updates) | ≤ 20 ms | **median 11.1 ms, p95 16.0 ms, max 18.7 ms**; only 20–21 rows in the DOM | ✅ |
+| Same, one run on a quieter machine | ≤ 20 ms | median 3.8 ms, p95 5.7 ms (58 updates) | ✅ |
+| IPC events while the Apps page is open | ≤ 4 /s | 1 /s (changed rows only) | ✅ |
+| Idle CPU, Overview visible (1 Hz readings) | ≤ 1 % | **0.29 / 0.30 / 0.33 %**; FixPoint's own process 0.022–0.035 % | ✅ |
+| Overview after a page reload (F5) | ≤ 1 % | 0.34 %; FixPoint 0.035 % (0.27 % before the fix below) | ✅ |
+| CPU with the Apps page open (1 Hz process list) | — | 1.22–1.53 % (5 runs); FixPoint's own process 0.51–0.62 % | see below |
+| Apps page, minimised | 0 work | **0.02 %**; FixPoint 0 % (stream paused, WebView2 hidden) | ✅ |
+| Idle RAM, Task Manager "Memory" (private working set), Overview | ≤ 150 MB | 126–133 MB | ✅ |
+| Same, Apps page open | — | 145–158 MB | |
+
+RAM here isn't directly comparable with M2 (108–117 MB): this run had the DevTools port enabled and a separate WebView2 profile.
+
+Startup wasn't re-measured; nothing on the start path changed except 1.4 KB of initial JS (M2: 1.29–1.65 s under load).
+
+### Process list cost
+
+Listing about 335 processes once a second costs FixPoint's own process roughly 0.5–0.6 % of the machine (sysinfo's CPU and memory refresh, window enumeration for the Foreground type, building rows and diffs), and the WebView2 side about 0.8–0.9 % (parsing the changed rows, sorting, rendering about 20 rows). It only runs while the Running tab is open and visible (or the Overview usage row, when screen time is on). An earlier build measured 0.25–0.30 % for FixPoint's process; the difference wasn't explained, so the higher figure is the one reported. Possible reductions, if needed: send memory at display precision so fewer rows change each second, or refresh every 2 s.
+
+### Fixed while measuring
+
+- **Sorting cost 27 ms per refresh.** With most processes at 0.0 % CPU, nearly every comparison fell through to the name, and `localeCompare` with options builds a collator on each call. One shared `Intl.Collator`: 0.4 ms (Node, same data). WebView2 median refresh went from 22.7 ms to 3.8 ms on the same machine.
+- **Rows never skipped re-rendering:** a new `style` object per row each tick defeated `memo`; start times built two `Intl.DateTimeFormat`s per row per tick.
+- **Streams outlived a reloaded page.** After F5 the old page's channel subscriptions stayed registered (sends to them still succeed), so the process stream kept running on Overview: 0.27 % CPU instead of 0.03 %. The page now asks the backend to drop stale subscriptions once at startup, before subscribing.
+
+### M3 accuracy
+
+`fixpoint --snapshot` against `Get-Process` in the same second: 331 rows vs 330 processes (the extra row is the snapshot process itself, which had exited); no process missing. Working-set memory of the 8 largest processes identical to `WorkingSet64` (e.g. chrome 424.2 MB, Code 414.8 vs 415.0 MB). 158 processes classed System (session 0, kernel, or core Windows processes), none of them endable; 8 Foreground, matching the apps with windows on the taskbar.
+
 ## Windows x64 (M2, 2026-12-11)
 
 Build: CI run 48853226041, commit `1e6345b`, rustc 1.100.1. Same dev machine and `scripts/measure.ps1` as M1 (15 s settle, 45 s per window, 3 runs).
@@ -74,6 +112,7 @@ FixPoint runs no timers or sampling in M1, and its own process is effectively id
 - Each route is a `React.lazy` chunk; the dev-only UI gallery is compiled out of production builds (checked by `size:bundle`).
 - No bundled fonts (system font stack), no chart or component library, lucide icons by named import.
 - Only the Radix packages the UI uses (Dialog, Tooltip, Tabs, Switch, Progress).
+- The Running table is virtualised (TanStack Virtual), rows and icons are memoised, the stream sends only changed rows, and nothing streams while minimised.
 
 ## Other platforms
 

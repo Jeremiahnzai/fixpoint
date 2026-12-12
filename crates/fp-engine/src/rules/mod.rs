@@ -126,8 +126,9 @@ pub(crate) fn bytes_from_gb(v: f64) -> f64 {
     v * GIB
 }
 
+/// A share as a whole percentage. Clamped, so rounding error can't print "-0%".
 pub(crate) fn pct(share: f64) -> String {
-    format!("{:.0}%", share * 100.0)
+    format!("{:.0}%", (share * 100.0).clamp(0.0, 100.0))
 }
 
 #[cfg(test)]
@@ -149,6 +150,13 @@ mod tests {
             persistence: 1.0,
             user_impact: 0.5,
         }
+    }
+
+    #[test]
+    fn percentages_never_print_negative_zero() {
+        assert_eq!(pct(-1e-17), "0%");
+        assert_eq!(pct(0.124), "12%");
+        assert_eq!(pct(1.0000001), "100%");
     }
 
     #[test]

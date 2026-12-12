@@ -2,6 +2,43 @@
 
 Budgets from spec §8. CI fails if the installer or the initial JS bundle goes over budget.
 
+## Windows x64 (M4, 2026-12-12)
+
+Build: CI run 48956111484, commit `6ec38f7`, rustc 1.100.1. Same dev machine (i7-8650U, 4 cores / 8 threads), 30–55 % background CPU load from other apps. Measured on a copy of `fixpoint.exe` extracted from the installer, with its own WebView2 profile and the local DevTools port enabled to drive the UI. Frame timing is the interval between `requestAnimationFrame` callbacks (60 Hz display) plus Long Animation Frame entries (> 50 ms). CPU loads were Node scripts I started and stopped myself, busy-looping on every core.
+
+| Metric | Budget | Measured | Result |
+|---|---|---|---|
+| Installer (NSIS, x64) | ≤ 15 MB | **1.58 MB** | ✅ |
+| `fixpoint.exe` | — | 4.16 MB | |
+| Initial JS bundle (gzip) | ≤ 250 KB | **96.6 KB** | ✅ |
+| Diagnostics / Reports route chunks (gzip, lazy) | — | 3.9 KB / 1.9 KB | |
+| Quick scan, start to finish | ≤ 15 s | **10.35 / 10.65 / 10.67 / 10.73 s** | ✅ |
+| Quick scan with every core saturated | — | 16.7 s, 18.9 s | over (see STATUS known issues) |
+| Full scan (2 cores busy) | — | 30.9 s | |
+| Frame interval during an idle Quick scan | < 16 ms frame time | p50 16.7 ms, p99 16.8–17.0 ms; **one 51–56 ms frame at scan start in 3 of 4 runs** | ⚠️ |
+| Same, no scan running (baseline, 2 × 10 s) | — | p99 16.8–16.9 ms, max 17.3 ms, no long frames | |
+| Cancel → scan stopped | — | 13 ms | |
+| Idle CPU, Overview visible | ≤ 1 % | **0.13 / 0.25 %**; FixPoint's own process 0.03–0.065 % | ✅ |
+| Idle RAM (private working set, app + WebView2) | ≤ 150 MB | 120.7–121.8 MB | ✅ |
+| Report preview (HTML) | — | 7.5 KB, no scripts, shown in a `sandbox=""` frame | |
+| Exported Markdown report | — | 4.7 KB | |
+
+### DoD runs
+
+| Run | Window | CPU check | Finding |
+|---|---|---|---|
+| Idle machine | 60 s | Passed: 33 % average | none |
+| 8 s spike on every core, Quick scan right after | 60 s | Passed: above 85 % for 12 % of the window | **none** ✅ |
+| 78 s sustained load, Quick scan at 62 s | 49 s | Found: above 85 % for 97 %, p95 94 % | **"The processor has been under heavy load"**, Medium, 5 evidence rows ✅ |
+
+### Fixed while measuring
+
+- **Device facts stalled scans on a busy PC.** Each scan re-ran the WMI device query, which took about 40 s with every core busy, so the 30 s sampling window started after the load had ended and no CPU finding was raised. Scans now reuse the facts Overview loaded at startup. Full scan: 70 s before the fix (every core busy); 30.9 s after (2 cores busy; the saturated case wasn't re-run as a Full scan, but the saturated Quick scan took 16.7 s instead of 18.9 s).
+- **Findings re-rendered on every progress tick.** The findings panel subscribed to the whole scan store; it now subscribes to the three fields it shows.
+- **Graded categories listed passed checks as reasons** (Storage "Critical" also said "the busiest disk was active 1 % of the time"). Reasons for Attention or Critical are now only the findings.
+- **A cancelled scan left its stage showing "Running"**; it now shows "Stopped", and "What was checked" says when its results come from an earlier scan.
+- Rule summaries could print "-0%" from rounding; percentages are now clamped.
+
 ## Windows x64 (M3, 2026-12-11)
 
 Build: CI run 48872820042, commit `fed999d`, rustc 1.100.1. Same dev machine, **26–38 % background CPU load** (browser, editor). Measured on a copy of `fixpoint.exe` extracted from the installer, with its own WebView2 profile and WebView2's local DevTools port enabled for the run (to drive the UI and read the table's render timings). CPU and memory cover `fixpoint.exe` plus its 6 WebView2 processes, 45 s per sample.

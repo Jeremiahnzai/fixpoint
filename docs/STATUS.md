@@ -2,7 +2,28 @@
 
 Legend: **Implemented** · **Partial** · **Not started** · **Not supported** (platform can't do it) · **Not tested** (code exists but hasn't been built or run on that OS).
 
-Current milestone: **M3: running apps, End task, opt-in screen time. Done on Windows (2026-12-11).** Next: M4 (diagnostics engine and scans).
+Current milestone: **M4: diagnostics engine, Quick/Full scans, grades, report export. Done on Windows (2026-12-12).** Next: M5 (devices and dependency graphs).
+
+## M4 deliverables
+
+| Item | Windows | Linux | macOS |
+|---|---|---|---|
+| Scan probes: free space per fixed volume, startup apps (Run keys and Startup folders, with on/off state), power plan and Power mode, Battery saver and power source, pending-restart flags, disk activity | Implemented | Implemented, **built and tested in CI only** (XDG autostart, `platform_profile`, `/run/reboot-required`, `/proc/diskstats`) | Not started |
+| Rules: CPU, memory, disk activity (Full scan), low space, startup load, power saving, pending restart | Implemented | Implemented (CI) | — |
+| Spike filter: 60 s time-weighted window; a finding needs ≥ 60 % of the window above threshold or two agreeing signals; too little data is "not checked", never "passed" | Implemented | Implemented (CI) | — |
+| Evidence fusion, confidence, priority, category grades and overall grade, weights in `engine.toml` | Implemented | Implemented (CI) | — |
+| Quick (10 s) and Full (30 s) scans at 2 Hz, streamed through a `Channel`, one at a time, cancellable | Implemented | Implemented (CI) | — |
+| Diagnostics page: timeline with stages and notes, Cancel always visible, findings by category with filter chips, "What was checked" | Implemented | Not tested | Not tested |
+| Overview: grade and reasons from the last scan, top 3 issues; top bar "Scanning N%" pill | Implemented | Not tested | Not tested |
+| Reports: preview of exactly what's exported (HTML in a sandboxed frame), redaction on by default, Export HTML / Markdown / Text through the native Save dialog | Implemented | Preview implemented; export says it isn't available yet | Not started |
+
+M4 Definition of Done (Windows, dev machine, with my own CPU load on every core):
+- **An 8 s spike produces no finding** ✅: the Quick scan right after the spike reported "Processor load · Passed, above 85 % for 12 % of the last 60 s". Unit-tested for spikes under 10 s in a 60 s window (`perf_tests.rs`, `scan_tests.rs`).
+- **A 60 s sustained load does produce a finding** ✅: "The processor has been under heavy load", Medium, 5 evidence rows (above 85 % for 97 % of 49 s, p95 94 %).
+- **Every finding has evidence and a confidence** ✅: enforced in `Draft::finish`, which refuses a finding without evidence or with zero confidence. The cards show "High / Medium confidence · N signals".
+- **Engine unit tests cover the scoring edge cases** ✅: the priority formula, the grade table (Medium, 2 × Low, High below and above confidence 0.6), unchecked categories never counted as Healthy, the unavailable-signal penalty, empty input, and graded reasons. 246 Rust tests pass in CI (Windows), 159 frontend tests.
+
+Measurements: [SIZE_REPORT.md](SIZE_REPORT.md#windows-x64-m4-2026-12-12).
 
 ## M3 deliverables
 
@@ -50,7 +71,7 @@ M1 Definition of Done: launches without login ✅ · theme toggle works and pers
 
 ## What the app shows today
 
-Overview shows live CPU, memory, storage and battery (once a second, last 60 s as sparklines), device facts, battery health and network, plus most-used apps and the heaviest processes when screen time is on. Apps & Screen Time lists running processes and can end eligible apps after confirmation; screen time is opt-in. Health, issues and drivers are honest empty states until scans exist (M4/M5). Scan, repair and export controls are disabled and say why.
+Overview shows live CPU, memory, storage and battery (once a second, last 60 s as sparklines), device facts, battery health and network, plus the health grade and top issues from the last scan. Quick and Full scans check free space, startup apps, power settings, pending restarts, processor, memory and (Full scan) disk activity, and explain each finding with its evidence. Reports previews and exports the last scan, with personal details hidden by default. Apps & Screen Time lists running processes and can end eligible apps after confirmation; screen time is opt-in. Drivers, devices and security checks are reported as "not checked" until later milestones. Repair controls are disabled and say why.
 
 ## Features
 
@@ -58,13 +79,20 @@ Overview shows live CPU, memory, storage and battery (once a second, last 60 s a
 |---|---|---|---|
 | Live metrics, device/OS/battery info | Implemented (M2) | Implemented, not run on a real Linux desktop (CI only) | Not started |
 | Apps & screen time | Implemented (M3) | Implemented, not run on a real Linux desktop (CI only) | Not started |
-| Diagnostics engine and scans | Not started (M4) | Not started | Not started |
+| Diagnostics engine and scans | Implemented (M4) | Implemented, CI only | Not started |
 | Devices and dependency graphs | Not started (M5) | Not started | Not started |
 | Repairs and elevated helper | Not started (M6) | Not started | Not started |
 | Driver updates | Not started (M7) | Not started | Not started |
-| Report export | Not started (M4) | Not started | Not started |
+| Report export | Implemented (M4) | Preview only; export not wired | Not started |
 
 ## Known issues
+
+- **Under a load that saturates every core, the busiest process can be missing from the CPU finding's evidence.** With my test load on all 8 threads, the finding was raised correctly, but its "top processes" named VS Code and WebView2 instead of the load. The Apps list also stopped updating until the load ended. With the load on 2 threads, the Apps list showed it correctly (23.4 %). Cause not found yet; the next step is a CI test that saturates the runner and checks the process list.
+- **One long frame when a scan starts.** In 3 of 4 idle Quick scans, one frame took 51–56 ms right after Start (no page script ran in it); every other frame during the scan was on time (p99 16.8–17.0 ms). Not yet explained.
+- **Scans take longer on a fully loaded PC:** Quick scan 16.7–18.9 s with every core busy (10.4–10.7 s normally; budget 15 s).
+- A Quick scan judges CPU over the last minute only if Overview was open (live readings run only while it's visible); otherwise it says it needs a Full scan, instead of guessing.
+- Startup apps: Microsoft Store apps' startup tasks aren't included yet; the check says so.
+- `fixpoint --snapshot` shows near-zero per-process CPU: it takes only two readings, and sysinfo's first CPU figure for a process is measured against the time since boot.
 
 - Windows ends a task immediately (like Task Manager's End task); the app isn't asked to save first, which the confirmation says.
 - Publisher is the company name in the file's version information, not a verified signature (signature checks are planned with diagnostics).

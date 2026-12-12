@@ -32,8 +32,10 @@ Sizes for UI packages are approximate gzip contributions to the shipped JS; the 
 | png 0.18 (Windows only) | MIT / Apache-2.0 | Encodes 32 px app icons for the Running table (M3). Already compiled into the app through Tauri's menu crate, so no size added. |
 | x11rb 0.13 (Linux only, `default-features = false`) | MIT / Apache-2.0 | Pure-Rust X11 client for opt-in screen time: reads only the active window id and its process id (never titles, H9). Wayland is reported as unsupported. |
 | libc 0.2 (Linux only) | MIT / Apache-2.0 | `localtime_r` for the local date of daily screen-time summaries. Already in the tree via sysinfo. |
+| toml 1 (`default-features = false`; `std`, `parse`, `serde`) | MIT / Apache-2.0 | Reads the scoring weights and thresholds in `fp-engine/engine.toml`, embedded at compile time (§6.2). Parse only, no writer. |
+| rfd 0.15 (Windows only, `default-features = false`) | MIT | The native Save dialog for report export. On Windows it uses the system common dialog, so no GTK or extra runtime. |
 
-Windows APIs used directly through small `extern` declarations instead of extra crates: `GetSystemPowerStatus` (kernel32, live battery) and the PDH counter `\Processor Information(_Total)\% Processor Utility` (pdh.dll, the CPU figure Task Manager shows).
+Windows APIs used directly through small `extern` declarations instead of extra crates: `GetSystemPowerStatus` (kernel32, live battery and Battery saver), the PDH counters `\Processor Information(_Total)\% Processor Utility` (the CPU figure Task Manager shows) and `\PhysicalDisk(*)\% Idle Time` (disk activity during scans), `RegOpenKeyExW` / `RegGetValueW` / `RegEnumValueW` (advapi32, read-only: startup entries and pending-restart flags), and `PowerGetActiveScheme` / `PowerGetEffectiveOverlayScheme` (powrprof, the power plan and Power mode; the overlay call is loaded at run time because older builds lack it).
 
 ## Build and test only (not shipped)
 

@@ -59,7 +59,7 @@ export function applyScanMessage(s: ScanState, msg: ScanMessage): ScanState {
     case "stageDone":
       return { ...s, stages: { ...s.stages, [msg.stage]: { state: "done", note: msg.note ?? null } } };
     case "progress":
-      return { ...s, percent: msg.percent, elapsedMs: msg.elapsedMs };
+      return { ...s, percent: msg.percent ?? s.percent, elapsedMs: msg.elapsedMs };
     case "finding":
       return { ...s, findings: [...s.findings, msg.finding] };
     case "finished":

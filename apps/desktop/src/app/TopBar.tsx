@@ -1,5 +1,6 @@
 import { Moon, Sun } from "lucide-react";
 import { StatusBadge } from "../components/ui/StatusBadge";
+import { isScanning, useScan } from "./stores/scan";
 import { useSettings } from "./stores/settings";
 import { useResolvedTheme } from "./theme";
 
@@ -8,14 +9,17 @@ export function TopBar({ title }: { title: string }) {
   const setTheme = useSettings((s) => s.setTheme);
   const next = theme === "dark" ? "light" : "dark";
   const Icon = theme === "dark" ? Sun : Moon;
+  const scanning = useScan((s) => isScanning(s.phase));
+  // Steps of 10 %, so the live region announces progress without chattering.
+  const percent = useScan((s) => Math.floor(s.percent / 10) * 10);
 
   return (
     <header className="flex h-12 shrink-0 items-center justify-between gap-4 border-b border-border bg-bg px-6">
       <h1 className="truncate text-base font-semibold text-text">{title}</h1>
       <div className="flex items-center gap-2">
-        {/* Scan status pill (§7.3). No scanner in this build, so it is always idle. */}
+        {/* Scan status pill (§7.3). */}
         <span role="status" aria-live="polite">
-          <StatusBadge tone="na" label="Idle" />
+          {scanning ? <StatusBadge tone="accent" label={`Scanning ${percent}%`} /> : <StatusBadge tone="na" label="Idle" />}
         </span>
         <button
           type="button"

@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { loadStartupMs } from "../lib/ipc";
 import { Shell } from "./Shell";
+import { useScan } from "./stores/scan";
 import { useSystem } from "./stores/system";
 import { useStartup } from "./stores/startup";
 import { useThemeSync } from "./theme";
@@ -12,6 +13,8 @@ export function App() {
 
   useEffect(() => {
     void useSystem.getState().load();
+    // After a reload the last report is still in the backend's memory.
+    void useScan.getState().restore();
     // Cold-start measurement: process start → first painted frame (§8 budget ≤ 1.5 s).
     const raf = requestAnimationFrame(() => {
       setTimeout(() => {

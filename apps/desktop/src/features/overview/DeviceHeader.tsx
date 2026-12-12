@@ -1,7 +1,7 @@
 import { useEffect } from "react";
-import { RefreshCw, ScanSearch } from "lucide-react";
-import { NOT_YET } from "../../lib/notYet";
+import { RefreshCw } from "lucide-react";
 import { Button } from "../../components/ui/Button";
+import { ScanButtons } from "../diagnostics/ScanButtons";
 import { DeviceFacts } from "./DeviceFacts";
 import { shownInfo, useDevice } from "./deviceStore";
 
@@ -35,12 +35,7 @@ export function DeviceHeader() {
         >
           <RefreshCw aria-hidden className="size-4" />
         </Button>
-        <Button variant="secondary" disabledReason={NOT_YET.scan}>
-          Full scan
-        </Button>
-        <Button variant="primary" icon={ScanSearch} disabledReason={NOT_YET.scan}>
-          Quick scan
-        </Button>
+        <ScanButtons navigate />
       </div>
     </section>
   );

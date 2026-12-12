@@ -31,8 +31,9 @@ export const commands = {
 	subscribeProcesses: (onMessage: Channel<ProcessMessage_Serialize>, options?: InvokeOptions) => __TAURI_INVOKE<number>("subscribe_processes", { onMessage }, options),
 	unsubscribeProcesses: (id: number, options?: InvokeOptions) => __TAURI_INVOKE<void>("unsubscribe_processes", { id }, options),
 	/**
-	 * Drop every stream subscription. The page calls this once at startup, before subscribing:
-	 * a reloaded page's old channels can't receive, but sends to them still succeed.
+	 * Drop every stream subscription and cancel a running scan. The page calls this once at
+	 * startup, before subscribing: a reloaded page's old channels can't receive, but sends to
+	 * them still succeed.
 	 */
 	resetStreams: (options?: InvokeOptions) => __TAURI_INVOKE<void>("reset_streams", undefined, options),
 	/**
@@ -49,6 +50,23 @@ export const commands = {
 	usageSummary: (range: UsageRange, options?: InvokeOptions) => __TAURI_INVOKE<UsageSummary>("usage_summary", { range }, options),
 	/** Delete all recorded screen time, in memory and on disk. */
 	usageClear: (options?: InvokeOptions) => __TAURI_INVOKE<void>("usage_clear", undefined, options),
+	/**
+	 * Start a Quick or Full scan. Messages stream over `on_message`: stages, progress (2 a
+	 * second at most), each finding as soon as it's found, then the report. Returns `false`
+	 * if a scan is already running.
+	 */
+	startScan: (kind: ScanKind, onMessage: Channel<ScanMessage_Serialize>, options?: InvokeOptions) => __TAURI_INVOKE<boolean>("start_scan", { kind, onMessage }, options),
+	/** Cancel the running scan. Returns whether one was running. */
+	cancelScan: (options?: InvokeOptions) => __TAURI_INVOKE<boolean>("cancel_scan", undefined, options),
+	/** The last finished scan of this session, if any. */
+	lastScan: (options?: InvokeOptions) => __TAURI_INVOKE<ScanReport_Serialize | null>("last_scan", undefined, options),
+	/**
+	 * The report as it would be exported, or `None` before the first scan finishes.
+	 * `generated_at` is the local date and time, formatted by the UI.
+	 */
+	reportPreview: (format: ReportFormat, redaction: Redaction, generatedAt: string, options?: InvokeOptions) => __TAURI_INVOKE<string | null>("report_preview", { format, redaction, generatedAt }, options),
+	/** Ask where to save, then write the report there. Nothing is written without the dialog. */
+	exportReport: (format: ReportFormat, redaction: Redaction, generatedAt: string, options?: InvokeOptions) => __TAURI_INVOKE<ExportOutcome>("export_report", { format, redaction, generatedAt }, options),
 };
 
 /** Built-in Tauri events */
@@ -150,6 +168,9 @@ export type BatteryReading_Serialize = {
 	secondsRemaining: number | null,
 };
 
+/**  What most likely slows the PC down right now (§6.1). */
+export type Bottleneck = "cpu" | "memory" | "storage" | "thermalPower" | "startupLoad";
+
 export type BuildKind = "debug" | "release";
 
 export type Capability = {
@@ -163,11 +184,35 @@ export type CapabilityLevel = "full" | "partial" | "readOnly" | "unsupported";
 
 export type Category = "performance" | "storage" | "memory" | "cpuGpu" | "power" | "driversDevices" | "securityPosture";
 
+export type CategoryResult = {
+	category: Category,
+	status: CategoryStatus,
+};
+
+/**  A category's grade, or why it has none. */
+export type CategoryStatus = { kind: "graded"; grade: Grade; reasons: string[] } | { kind: "notChecked"; reason: string };
+
 /**  A precondition that must hold before a plan may run. */
 export type Check = {
 	id: string,
 	description: string,
 };
+
+export type CheckResult = {
+	id: string,
+	title: string,
+	category: Category,
+	status: CheckStatus,
+};
+
+/**  What one check concluded. Every check appears in the report, passed or not. */
+export type CheckStatus = 
+/**  Nothing wrong; `summary` says what was measured. */
+{ kind: "passed"; summary: string } | 
+/**  Raised one or more findings. */
+{ kind: "found"; findingIds: string[] } | 
+/**  Couldn't be checked, and why. Never counted as healthy. */
+{ kind: "unavailable"; reason: string };
 
 /**  Mostly static facts about the machine. Gathered on demand, never sampled. */
 export type DeviceInfo = DeviceInfo_Serialize | DeviceInfo_Deserialize;
@@ -241,6 +286,12 @@ export type Evidence_Serialize = {
 	durationS: number | null,
 	source: string,
 };
+
+export type ExportOutcome = { kind: "saved"; path: string } | 
+/**  The user closed the save dialog. */
+{ kind: "cancelled" } | 
+/**  No scan has finished in this session. */
+{ kind: "noReport" } | { kind: "failed"; reason: string };
 
 export type Finding = Finding_Serialize | Finding_Deserialize;
 
@@ -440,6 +491,18 @@ export type ProcessMessage_Serialize =
 /**  The list couldn't be read this time; the previous rows stay as they were. */
 { kind: "error"; message: string };
 
+/**  What a report hides. Everything is hidden unless the user turns it off. */
+export type Redaction = {
+	/**  Computer name and the signed-in user's name. */
+	names: boolean,
+	/**  Serial numbers and hardware IDs. */
+	serials: boolean,
+	/**  File and folder paths. */
+	paths: boolean,
+	/**  Network adapter names, IP and MAC addresses. */
+	network: boolean,
+};
+
 export type RepairPlan = {
 	id: RepairPlanId,
 	title: string,
@@ -455,6 +518,8 @@ export type RepairPlan = {
 
 export type RepairPlanId = string;
 
+export type ReportFormat = "html" | "markdown" | "text";
+
 export type RestartNeed = "none" | "recommended" | "required";
 
 export type Risk = "low" | "medium" | "high";
@@ -462,6 +527,73 @@ export type Risk = "low" | "medium" | "high";
 export type RollbackMethod = 
 /**  Nothing to roll back (read-only or naturally reversible). */
 { kind: "none" } | { kind: "restorePoint" } | { kind: "reversible"; description: string } | { kind: "manual"; instructions: string };
+
+export type ScanKind = 
+/**  Samples performance for 10 s. */
+"quick" | 
+/**  Samples performance for 30 s, long enough to judge disk activity too. */
+"full";
+
+/**  What a scan's channel carries, at most a few messages per second. */
+export type ScanMessage = ScanMessage_Serialize | ScanMessage_Deserialize;
+
+/**  What a scan's channel carries, at most a few messages per second. */
+export type ScanMessage_Deserialize = { kind: "started"; scan: ScanKind; stages: ScanStage[]; expectedMs: number } | { kind: "stageStarted"; stage: ScanStage } | 
+/**  `note` explains a stage that could only partly run. */
+{ kind: "stageDone"; stage: ScanStage; note?: string | null } | { kind: "progress"; elapsedMs: number; percent: number | null } | { kind: "finding"; finding: Finding_Deserialize } | { kind: "finished"; report: ScanReport_Deserialize } | { kind: "cancelled" } | { kind: "failed"; reason: string };
+
+/**  What a scan's channel carries, at most a few messages per second. */
+export type ScanMessage_Serialize = { kind: "started"; scan: ScanKind; stages: ScanStage[]; expectedMs: number } | { kind: "stageStarted"; stage: ScanStage } | 
+/**  `note` explains a stage that could only partly run. */
+{ kind: "stageDone"; stage: ScanStage; note: string | null } | { kind: "progress"; elapsedMs: number; percent: number | null } | { kind: "finding"; finding: Finding_Serialize } | { kind: "finished"; report: ScanReport_Serialize } | { kind: "cancelled" } | { kind: "failed"; reason: string };
+
+/**  A finished scan. Kept in memory only (H1); gone when the app closes. */
+export type ScanReport = ScanReport_Serialize | ScanReport_Deserialize;
+
+/**  A finished scan. Kept in memory only (H1); gone when the app closes. */
+export type ScanReport_Deserialize = {
+	kind: ScanKind,
+	/**  Unix time in milliseconds. */
+	startedUnixMs: number | null,
+	durationMs: number,
+	/**  Seconds of performance data the rules looked at (scan samples plus recent history). */
+	sampledS: number,
+	/**  Highest priority first. */
+	findings: Finding_Deserialize[],
+	checks: CheckResult[],
+	/**  One entry per category, in a fixed order. */
+	categories: CategoryResult[],
+	/**  Worst graded category; `None` if no category could be graded. */
+	overall?: Grade | null,
+	/**  The reasons behind `overall`, most important first. */
+	overallReasons: string[],
+	bottleneck?: Bottleneck | null,
+	device: DeviceInfo_Deserialize,
+};
+
+/**  A finished scan. Kept in memory only (H1); gone when the app closes. */
+export type ScanReport_Serialize = {
+	kind: ScanKind,
+	/**  Unix time in milliseconds. */
+	startedUnixMs: number | null,
+	durationMs: number,
+	/**  Seconds of performance data the rules looked at (scan samples plus recent history). */
+	sampledS: number,
+	/**  Highest priority first. */
+	findings: Finding_Serialize[],
+	checks: CheckResult[],
+	/**  One entry per category, in a fixed order. */
+	categories: CategoryResult[],
+	/**  Worst graded category; `None` if no category could be graded. */
+	overall: Grade | null,
+	/**  The reasons behind `overall`, most important first. */
+	overallReasons: string[],
+	bottleneck: Bottleneck | null,
+	device: DeviceInfo_Serialize,
+};
+
+/**  The stages of a scan, in the order they run. */
+export type ScanStage = "systemInfo" | "storage" | "startup" | "powerRestart" | "performance" | "scoring";
 
 export type Severity = "info" | "low" | "medium" | "high" | "critical";
 

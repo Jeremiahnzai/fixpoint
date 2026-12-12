@@ -29,7 +29,7 @@ pub fn priority(severity: Severity, evidence: f64, persistence: f64, user_impact
 
 /// Grade of one category's findings. An empty list is Healthy; the caller decides whether
 /// the category was checked at all.
-pub fn category_grade(findings: impl IntoIterator<Item = &Finding>, critical_confidence: f64) -> Grade {
+pub fn category_grade<'a>(findings: impl IntoIterator<Item = &'a Finding>, critical_confidence: f64) -> Grade {
     let mut lows = 0;
     let mut grade = Grade::Healthy;
     for f in findings {

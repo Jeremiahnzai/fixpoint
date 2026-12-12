@@ -84,7 +84,7 @@ pub fn keys(found: &[&Device]) -> Vec<String> {
 }
 
 /// Devices matching `pred`, from the facts.
-pub fn find<'a>(facts: &'a DeviceFacts, pred: impl Fn(&RawDevice) -> bool) -> Result<Vec<&'a Device>, String> {
+pub fn find(facts: &DeviceFacts, pred: impl Fn(&RawDevice) -> bool) -> Result<Vec<&Device>, String> {
     match &facts.devices {
         Ok(list) => Ok(list.iter().filter(|(r, _)| pred(r)).map(|(_, d)| d).collect()),
         Err(e) => Err(e.clone()),

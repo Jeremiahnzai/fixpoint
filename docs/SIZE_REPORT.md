@@ -2,6 +2,43 @@
 
 Budgets from spec §8. CI fails if the installer or the initial JS bundle goes over budget.
 
+## Final report: every OS and architecture (M8, 2026-12-12)
+
+Installers built by `bundle.yml` in CI run 49001913769 (commit `85df9dd`, rustc 1.100.1), measured by `scripts/size-report.mjs`. "Installed" is what lands on disk: `fixpoint.exe` + `fp-helper.exe` for the NSIS installer, the `.deb`'s `Installed-Size`, or the `.app` bundle. All builds use the system WebView (WebView2, WebKitGTK 4.1, WKWebView), which isn't counted.
+
+| OS / arch | Runner | Installer | Size | Budget ≤ 15 MB | Installed |
+|---|---|---|---|---|---|
+| Windows x64 | windows-latest | `FixPoint_0.1.0_x64-setup.exe` (NSIS, LZMA) | **1.82 MB** | ✅ | 5.01 MB (`fixpoint.exe` 4.57 MB + helper 0.44 MB) |
+| Windows arm64 | windows-latest (cross) | `FixPoint_0.1.0_arm64-setup.exe` | **1.66 MB** | ✅ | 4.65 MB (4.24 + 0.41 MB) |
+| Linux x64 | ubuntu-22.04 | `FixPoint_0.1.0_amd64.deb` / `FixPoint-0.1.0-1.x86_64.rpm` | **2.32 / 2.33 MB** | ✅ | 5.30 MB |
+| Linux arm64 | ubuntu-22.04-arm | `FixPoint_0.1.0_arm64.deb` / `FixPoint-0.1.0-1.aarch64.rpm` | **2.25 / 2.26 MB** | ✅ | 4.85 MB |
+| macOS Apple silicon | macos-latest | `FixPoint_0.1.0_aarch64.dmg` | **2.06 MB** | ✅ | 4.26 MB (`FixPoint.app`) |
+| macOS Intel | macos-latest (cross) | `FixPoint_0.1.0_x64.dmg` | **2.21 MB** | ✅ | 4.69 MB |
+
+**Not shipped: AppImage.** Built once (CI run 48996957191) it measured **77.16 MB**, because it bundles WebKitGTK and GStreamer, about five times the budget. Linux gets `.deb` and `.rpm`, which depend on the distribution's WebKitGTK 4.1 instead.
+
+| Metric (all OSes) | Budget | Measured | Result |
+|---|---|---|---|
+| Initial JS (gzip) | ≤ 250 KB | **100.3 KB** (same UI on every OS); the Playwright mock is compiled out (no trace in `dist/`) | ✅ |
+| Initial CSS (gzip) | — | 6.9 KB | |
+| Process list, 300 rows, render | ≤ 20 ms | enforced by `ProcessTable.perf.test.tsx` in CI (frontend job) | ✅ |
+
+### Windows x64 runtime (dev machine, M8 build)
+
+Same machine and method as M7 (i7-8650U, 4 cores / 8 threads; a copy extracted from the CI installer, own WebView2 profile, local DevTools port; 31 % background load from other apps). Read-only: one Quick scan at a time, nothing repaired.
+
+| Metric | Budget | Measured | Result |
+|---|---|---|---|
+| Cold start → first paint, repeat launches | ≤ 1.5 s | **1.34 / 1.41 / 1.41 / 1.42 s** | ✅ |
+| Cold start → first paint, very first launch of this copy | ≤ 1.5 s | 1.71 s | ⚠️ includes WebView2 creating its profile (M1: 1.84 s), once per install |
+| Idle CPU, Overview visible / minimised | ≤ 1 %, 0 work minimised | **0.25 % / 0.02 %** | ✅ |
+| Idle RAM (private working set, app + WebView2) | ≤ 150 MB | **112.9 MB** (private commit 166.5 MB) | ✅ |
+| Quick scan duration | ≤ 15 s | **10.8 / 10.9 / 11.0 s** (4 findings, 9 checks) | ✅ |
+| Frames during a Quick scan (Diagnostics already open) | < 16 ms | p50 16.7 ms, p99 16.8–17.0 ms (60 Hz vsync), no long animation frames; one 33 ms frame in 1 of 3 runs | ✅ (one dropped frame) |
+| Frames when Diagnostics is first opened and a scan started at once | — | one 83 ms long animation frame (the page's first render) | ⚠️ |
+
+Linux and macOS runtime figures (start-up, idle CPU and RAM) haven't been measured: the CI runners have no display, and no real Linux or macOS desktop was available. The size figures above are real; the runtime ones are Windows only.
+
 ## Windows x64 (M7, 2026-12-12)
 
 Build: CI run 48981312185, commit `1187530`, rustc 1.100.1. Same machine and method as M6. On the dev machine the driver search ran once with lookups off (refused) and once with them on; nothing was downloaded or installed, and the helper didn't run.
@@ -223,7 +260,8 @@ FixPoint runs no timers or sampling in M1, and its own process is effectively id
 - No bundled fonts (system font stack), no chart or component library, lucide icons by named import.
 - Only the Radix packages the UI uses (Dialog, Tooltip, Tabs, Switch, Progress).
 - The Running table is virtualised (TanStack Virtual), rows and icons are memoised, the stream sends only changed rows, and nothing streams while minimised.
+- M8: Linux ships as `.deb`/`.rpm` against the system WebKitGTK instead of a 77 MB AppImage; the elevated helper ships only in the Windows installer (repairs are Windows-only in v1); macOS battery readings are cached for 30 s, so the live view starts `pmset` at most twice a minute (and not at all when minimised); the other Linux and macOS tools run only when a scan or the Devices page asks; no D-Bus, IOKit or plist crates (allowlisted read-only tools instead).
 
 ## Other platforms
 
-Linux and macOS: not built yet (planned for M8).
+Linux and macOS are built, packaged and measured in CI since M8 (see the final report at the top). The table below is the M4 scan-probe status, kept for history; current per-OS status is in [CAPABILITIES.md](CAPABILITIES.md).

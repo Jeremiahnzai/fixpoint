@@ -2,7 +2,33 @@
 
 Legend: **Implemented** · **Partial** · **Not started** · **Not supported** (platform can't do it) · **Not tested** (code exists but hasn't been built or run on that OS).
 
-Current milestone: **M7: trusted driver updates from Windows Update (trust gate, download & check, install with a restore point, rollback). Done on Windows (2026-12-12).** Next: M8.
+Current milestone: **M8: hardening and release. Done (2026-12-12). v1 is feature-complete;** what remains is listed under Known issues and in the M8 table (signing certificates, real-desktop runs on Linux and macOS).
+
+## M8 deliverables
+
+| Item | Windows | Linux | macOS |
+|---|---|---|---|
+| Adapter completion / read-only adapter | — | **Completed:** systemd service checks (`systemctl show`, allowlisted), rfkill radio switches, keyboard backlight level, report export through the GTK Save dialog | **New, read-only:** model and build (`sysctl`), battery (`pmset`, `ioreg`), network services and devices (`system_profiler -json`), launch agents, Low Power Mode, screen time via `NSWorkspace`, End task refused, report export through the AppKit Save dialog |
+| Feature graphs judge radio switches and the backlight where the OS reports them | Unchanged ("can't be read", guided) | Implemented | Wi-Fi and Bluetooth switches |
+| Accessibility audit: axe-core (WCAG 2.0–2.2 A/AA) on all 7 pages in light and dark themes, plus a keyboard walk-through (skip link, every nav item by keyboard, visible focus ring, no keyboard trap) | Implemented (Playwright in CI, Chromium, mocked backend) | same UI | same UI |
+| Playwright smoke test: launch → Quick Scan → open finding → export report (§11) | Implemented (CI) | — | — |
+| Dependency and licence audit: `cargo deny` (advisories, licences, bans, sources) for all six targets; npm licence allowlist; `THIRD_PARTY_NOTICES.md` generated and drift-checked | Implemented (CI) | Implemented (CI) | Implemented (CI) |
+| H3 source scan: only three files may start a process, and no file names a shell | Implemented (CI on all three OSes) | ✓ | ✓ |
+| Installers per OS/arch, each with the 15 MB budget enforced | x64 + arm64 NSIS (with helper) | x64 + arm64 `.deb` and `.rpm` (no AppImage: 77 MB) | Apple silicon + Intel `.dmg` |
+| Signed release builds | **Partial:** `release.yml` Authenticode-signs and verifies when `WINDOWS_CERTIFICATE` is set; no certificate is configured, so builds are unsigned | Not signed (normal for .deb/.rpm outside a repository) | **Partial:** Developer ID + notarisation when the `APPLE_*` secrets are set; none configured, so ad-hoc signed |
+| Release provenance: SHA256SUMS + Sigstore attestation per file, draft release | Implemented in `release.yml`, **not run yet** (needs a `v*` tag) | same | same |
+| Final SIZE_REPORT per OS/arch; README (setup, dev, build, package, test); ARCHITECTURE, CAPABILITIES, PRIVACY, SECURITY updated; licence placeholder + third-party notices | Done | Done | Done |
+
+M8 Definition of Done:
+- **Linux adapter completion** ✅ (what §9 targets for v1, except fwupd, Timeshift/snapper and SMART, which are listed under Known issues): service state, radio switches and backlight unit-tested on parsers and run against the real runner (`linux_services.rs`, `linux_devices.rs`); the graphs' new switch paths are table-tested (`graphs_switch_tests.rs`).
+- **macOS read-only adapter** ✅: compiled, clippy-clean and tested on the macOS runner (`device_info_on_this_machine`, `reads_once_and_answers_consistently`, `front_app_off_the_main_thread`, End task refused); the output parsers are tested on every runner (`macos_parse_tests.rs`). Not run on a real Mac.
+- **Accessibility audit (axe + keyboard walk-through)** ✅: found and fixed one real issue: the health ring's segments had `aria-label` without a role, so screen readers ignored the label (axe `aria-prohibited-attr`, serious); they're now `role="img"`. All pages then pass in both themes.
+- **Dependency/licence audit** ✅: `cargo deny check` passes (no advisories, every licence on the allowlist); 48 npm production packages all allowed; 329 crates listed in the notices with 175 distinct licence texts.
+- **Signed release builds** ⚠️ partial: the pipeline signs and verifies when certificates exist; none is configured for this repository, and no release has been cut. Builds are checksummed and will carry Sigstore provenance.
+- **Final SIZE_REPORT per OS/architecture** ✅: six installers, 1.66–2.33 MB each (budget 15 MB): [SIZE_REPORT.md](SIZE_REPORT.md#final-report-every-os-and-architecture-m8-2026-12-12).
+- **Complete docs** ✅: README, ARCHITECTURE, CAPABILITIES, PRIVACY, SECURITY, STATUS, SIZE_REPORT, DEPENDENCIES, THIRD_PARTY_NOTICES.
+
+Real machine (Windows, read-only, M8 build): repeat cold start 1.34–1.42 s (first launch of the copy 1.71 s, WebView2 profile creation); idle CPU 0.25 % visible, 0.02 % minimised; idle RAM 112.9 MB; Quick scan 10.8–11.0 s with p99 frame interval 16.8–17.0 ms. Tests in CI (run 49003605203, all 12 jobs green): 265 Rust on Windows, plus 1 VM device test and 5 VM repair tests; 235 on Linux; 227 on macOS; 195 frontend (Vitest); 4 Playwright (smoke, axe light, axe dark, keyboard).
 
 ## M7 deliverables
 
@@ -144,28 +170,35 @@ Overview shows live CPU, memory, storage and battery (once a second, last 60 s a
 
 | Feature | Windows | Linux | macOS |
 |---|---|---|---|
-| Live metrics, device/OS/battery info | Implemented (M2) | Implemented, not run on a real Linux desktop (CI only) | Not started |
-| Apps & screen time | Implemented (M3) | Implemented, not run on a real Linux desktop (CI only) | Not started |
-| Diagnostics engine and scans | Implemented (M4) | Implemented, CI only | Not started |
-| Devices and dependency graphs | Implemented (M5) | Implemented, CI only | Not started |
-| Repairs and elevated helper | Implemented (M6) | Unavailable, with the reason | Not started |
-| Driver updates | Implemented (M7) | Unavailable, with the reason (fwupd not wired) | Not started |
-| Report export | Implemented (M4) | Preview only; export not wired | Not started |
+| Live metrics, device/OS/battery info | Implemented (M2) | Implemented, CI only (not run on a Linux desktop) | Implemented (M8), CI only (not run on a Mac) |
+| Apps & screen time | Implemented (M3) | Implemented, CI only; Wayland: tracking unsupported with the reason | Listed read-only, End task refused; screen time via `NSWorkspace` (CI only) |
+| Diagnostics engine and scans | Implemented (M4) | Implemented, CI only | Implemented, CI only (no disk activity or restart flag; says so) |
+| Devices and dependency graphs | Implemented (M5) | Partial (M8): sysfs devices, systemd services, rfkill, backlight; CI only | Read-only (M8): `system_profiler` devices and radio switches; CI only |
+| Repairs and elevated helper | Implemented (M6) | Unavailable, with the reason (guides shown) | Unavailable, with the reason (guides shown) |
+| Driver updates | Implemented (M7) | Unavailable, with the reason (fwupd not wired) | Unsupported (Apple ships drivers with macOS) |
+| Report export | Implemented (M4) | Implemented (M8, GTK dialog), CI-built only | Implemented (M8, AppKit dialog), CI-built only |
+| Installers | x64, arm64 | x64, arm64 (.deb, .rpm) | Apple silicon, Intel (.dmg) |
 
 ## Known issues
+
+- **Linux and macOS haven't been run on a real desktop.** Every adapter is compiled, linted and tested on GitHub's runners, and the installers are built and measured there, but nobody has launched the UI on a Linux or macOS desktop yet. Start-up, idle CPU and RAM are measured on Windows only.
+- **No signing certificates are configured.** Windows builds are unsigned (SmartScreen warns), macOS builds are ad-hoc signed (Gatekeeper asks). The release workflow signs and verifies as soon as the secrets exist. No release has been cut: that needs a `v*` tag.
+- **Not implemented on any OS (§9 targets):** SMART / drive health, temperatures and fans, Linux restore snapshots (Timeshift/snapper) and fwupd firmware updates. Each is absent rather than faked; nothing shows a made-up value.
+- **macOS:** Login Items (System Settings › General) aren't counted as startup items, only launch agents; network adapters show no link speed; a battery's time-left updates at most every 30 s.
+- **Linux:** `systemctl --user` needs a desktop session, so audio services outside one show "couldn't be read" with the reason; the radio switches are read from rfkill only, so Wi-Fi turned off in a network manager without an rfkill block isn't recognised as switched off (the link state still shows it isn't connected).
 
 - **A vendor driver that replaces Microsoft's generic one can be rejected as "not newer".** The rule is strict (§6.6): the offered version must be higher than the installed one. Microsoft's inbox drivers use Windows' own version numbers (10.0.26100.x), so Windows Update's vendor package for the same device (here Wacom 7.6.1.55 for HP Pen Service) is rejected with that reason, even though Windows itself might rank it higher.
 - **The driver search can take minutes.** It's Windows Update's own search: 33 s in one probe, 151 s in another on the same PC. The UI shows elapsed time and no percentage.
 - **The full Windows Update download → install → undo path hasn't run end to end yet.** Each part is tested: the trust gate on real signed packages on the CI runner, the host flow with a scripted helper, and `pnputil` through the M6 helper path. But no driver was downloaded or installed on the dev machine (H6), and there's no VM test for it yet, because it depends on Windows Update offering the runner a driver.
 
-- **Several settings can't be read yet, so most features end as "Needs a quick check":** Airplane mode and the Wi-Fi radio switch (inferred only when connected), the Bluetooth switch, the touchpad switch, and Fn/backlight state. Each has a guided check instead of a guess.
+- **On Windows, several settings can't be read, so most features end as "Needs a quick check":** Airplane mode and the Wi-Fi radio switch (inferred only when connected), the Bluetooth switch, the touchpad switch, and Fn/backlight state. Each has a guided check instead of a guess. (Linux reads the radio switches and the backlight level since M8; macOS reads the radio switches.)
 - Touchpads are found by name ("touchpad", "PTP", "pointing device" and similar). One listed under a generic name ("I2C HID Device") shows as "can't verify", not "absent".
 - A sound output turned off in Sound settings is judged from its device state; that path is unit-tested but hasn't been seen on a real machine yet.
 - Overview reads the device list once at startup (about 0.6 s on a background thread, after the window is shown).
-- Linux: service and privacy-switch checks say they aren't supported yet; device detection is CI-tested only.
+- Linux has no system-wide camera or microphone privacy switch, so those graph nodes say so.
 
 - **Under a load that saturates every core, the busiest process can be missing from the CPU finding's evidence.** With my test load on all 8 threads, the finding was raised correctly, but its "top processes" named VS Code and WebView2 instead of the load. The Apps list also stopped updating until the load ended. With the load on 2 threads, the Apps list showed it correctly (23.4 %). Cause not found yet; the next step is a CI test that saturates the runner and checks the process list.
-- **One long frame when a scan starts.** In 3 of 4 idle Quick scans, one frame took 51–56 ms right after Start (no page script ran in it); every other frame during the scan was on time (p99 16.8–17.0 ms). Not yet explained.
+- **One long frame when a scan starts, sometimes.** M4: one 51–56 ms frame right after Start in 3 of 4 scans. M8: with Diagnostics already open, no long frames in 3 scans (one 33 ms frame in one); opening Diagnostics and starting a scan at once gave one 83 ms frame (the page's first render). Not fully explained.
 - **Scans take longer on a fully loaded PC:** Quick scan 16.7–18.9 s with every core busy (10.4–10.7 s normally; budget 15 s).
 - A Quick scan judges CPU over the last minute only if Overview was open (live readings run only while it's visible); otherwise it says it needs a Full scan, instead of guessing.
 - Startup apps: Microsoft Store apps' startup tasks aren't included yet; the check says so.
@@ -180,5 +213,4 @@ Overview shows live CPU, memory, storage and battery (once a second, last 60 s a
 - Startup measured 1.29–1.65 s in M2 under 33–70 % background load (budget 1.5 s); M1 measured 1.30–1.38 s on a quieter machine. Very first launch after install is slower (WebView2 profile creation, 1.84 s in M1).
 - With the Running tab open, the 1 Hz process list costs 1.2–1.5 % CPU in total (FixPoint's own process 0.5–0.6 %); it stops when you leave the tab or minimise.
 - Idle RAM (M2): 108–117 MB by Task Manager's figure, but 151–163 MB by private commit (budget 150 MB). About 149 MB of it is the WebView2 runtime, mostly its GPU process.
-- Installer is unsigned (signing is part of M8).
 - Rust is compiled and tested only in CI; the dev machine has no Rust toolchain (disk space).

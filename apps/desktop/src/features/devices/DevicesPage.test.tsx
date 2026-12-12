@@ -36,6 +36,8 @@ describe("DevicesPage", () => {
     expect(screen.getByText(/Turn it back on in Device Manager/)).toBeTruthy();
     expect(screen.getByText(/30-second manual check/)).toBeTruthy();
     expect(devicesReportCmd).toHaveBeenCalledTimes(1);
+    // What's shown is highlighted in the list.
+    expect(screen.getByRole("button", { name: /^Wi-Fi/ }).getAttribute("aria-current")).toBe("true");
   });
 
   it("shows a device's driver details and masked hardware ID", async () => {

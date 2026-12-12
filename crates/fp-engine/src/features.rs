@@ -48,8 +48,16 @@ pub fn is_bluetooth_radio(r: &RawDevice) -> bool {
     class_is(r, "Bluetooth") && !profile && !n.contains("enumerator") && !n.contains("rfcomm")
 }
 
+/// Software-only devices (`SW\`, `SWD\`, `ROOT\`), such as the streaming proxy, aren't sound hardware.
+fn is_software(r: &RawDevice) -> bool {
+    r.hardware_ids.iter().any(|h| {
+        let h = h.to_ascii_uppercase();
+        h.starts_with("SW\\") || h.starts_with("SWD\\") || h.starts_with("ROOT\\")
+    })
+}
+
 fn is_audio_controller(r: &RawDevice) -> bool {
-    class_is(r, "MEDIA")
+    class_is(r, "MEDIA") && !is_software(r)
 }
 
 /// Windows audio endpoints: `{0.0.0.…}` are outputs, `{0.0.1.…}` inputs.
@@ -62,9 +70,12 @@ fn is_camera(r: &RawDevice) -> bool {
     class_is(r, "Camera") || (class_is(r, "Image") && lower(r).contains("cam"))
 }
 
+/// Makers name them differently: "Synaptics Pointing Device", "AlpsAlpine PTP Filter" (PTP is
+/// Precision TouchPad), "ELAN Touchpad".
 fn is_touchpad(r: &RawDevice) -> bool {
     let n = lower(r);
-    ["touchpad", "touch pad", "trackpad", "precision touch"].iter().any(|w| n.contains(w))
+    let phrase = ["touchpad", "touch pad", "trackpad", "clickpad", "precision touch", "pointing device", "pointing-device"];
+    phrase.iter().any(|w| n.contains(w)) || n.split(|c: char| !c.is_alphanumeric()).any(|w| w == "ptp")
 }
 
 fn wifi(facts: &DeviceFacts) -> Vec<Step> {

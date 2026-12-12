@@ -43,7 +43,14 @@ export default function DevicesPage() {
   const load = useDevices((s) => s.load);
   const refresh = useDevices((s) => s.refresh);
   const ensure = useDevices((s) => s.ensure);
+  const selection = useDevices((s) => s.selection);
+  const select = useDevices((s) => s.select);
+  const report = shownReport(load);
   useEffect(ensure, [ensure]);
+  // Pick something to show (and highlight in the lists) once there's a report.
+  useEffect(() => {
+    if (report && !selection) select(defaultSelection(report));
+  }, [report, selection, select]);
 
   if (load.status === "preview") {
     return <EmptyState icon={Cpu} message={`Devices can't be listed here. ${NOT_YET.desktopOnly}`} />;
@@ -57,7 +64,6 @@ export default function DevicesPage() {
       />
     );
   }
-  const report = shownReport(load);
   const loading = load.status === "loading" || load.status === "idle";
   const devices = report ? valueOf(report.devices) : null;
   const refreshButton = (

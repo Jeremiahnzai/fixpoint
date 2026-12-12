@@ -282,6 +282,26 @@ fn features_that_cant_be_verified_come_with_a_guided_check() {
 }
 
 #[test]
+fn touchpads_are_recognised_by_the_names_makers_use() {
+    for name in ["AlpsAlpine PTP Filter", "Synaptics Pointing Device", "ELAN Touchpad", "Alps Pointing-device"] {
+        let mut m = laptop();
+        remove(&mut m, "Synaptics SMBus TouchPad");
+        m.devices.as_mut().expect("list").push(raw_device(name, "HIDClass", r"HID\VEN_ALP&DEV_001C", RawCondition::Working));
+        let g = graph(&facts(m), FeatureId::Touchpad);
+        assert!(matches!(g.nodes[0].status, NodeStatus::Ok { .. }), "{name}");
+    }
+}
+
+#[test]
+fn a_software_audio_proxy_isnt_sound_hardware() {
+    let mut m = laptop();
+    remove(&mut m, SOUND);
+    let proxy = r"SW\{96E080C7-143C-11D1-B40F-00A0C9223196}";
+    m.devices.as_mut().expect("list").push(raw_device("Microsoft Streaming Service Proxy", "MEDIA", proxy, RawCondition::Working));
+    assert_eq!(graph(&facts(m), FeatureId::AudioOut).verdict, FeatureVerdict::NotPresent);
+}
+
+#[test]
 fn an_unnamed_touchpad_is_unverified_not_absent() {
     let mut m = laptop();
     remove(&mut m, "Synaptics SMBus TouchPad");

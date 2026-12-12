@@ -37,9 +37,10 @@ impl ScanPlan {
         }
     }
 
-    /// Sampling plus about 1.5 s for the other stages; drives the progress bar only.
+    /// Sampling plus about 2 s for the other stages (the device list takes about 0.6 s);
+    /// drives the progress bar only.
     fn expected_ms(&self) -> u32 {
-        u32::try_from(self.window.as_millis()).unwrap_or(u32::MAX).saturating_add(1500)
+        u32::try_from(self.window.as_millis()).unwrap_or(u32::MAX).saturating_add(2000)
     }
 }
 

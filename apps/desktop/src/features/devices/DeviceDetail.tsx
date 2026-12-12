@@ -51,7 +51,9 @@ export function DeviceDetail({ device, features }: { device: Device; features: r
           {hardwareId !== null ? (
             <span className="font-mono text-xs">
               {hardwareId}
-              <span className="ml-2 font-sans text-text-faint">(the unit-specific part is hidden)</span>
+              {hardwareId.includes("…") && (
+                <span className="ml-2 font-sans text-text-faint">(the unit-specific part is hidden)</span>
+              )}
             </span>
           ) : (
             missing(unavailableReason(device.hardwareId) ?? NOT_AVAILABLE_LABEL)

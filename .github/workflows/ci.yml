@@ -96,6 +96,20 @@ jobs:
       - run: cargo clippy $CORE --all-targets -- -D warnings
       - run: cargo test $CORE
 
+  rust-macos:
+    name: Rust core crates on macOS (clippy, test)
+    runs-on: macos-latest
+    env:
+      CORE: -p fp-model -p fp-platform -p fp-engine -p fp-repair -p fp-drivers -p fp-report -p fp-helper
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo clippy $CORE --all-targets -- -D warnings
+      - run: cargo test $CORE
+
   bundle:
     name: Windows installer (NSIS) + size budget
     needs: frontend

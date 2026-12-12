@@ -379,3 +379,6 @@ mod rules {
         assert!(matches!(out.check.status, CheckStatus::Unavailable { ref reason } if reason.contains("access denied")));
     }
 }
+
+#[path = "graphs_switch_tests.rs"]
+mod switches;

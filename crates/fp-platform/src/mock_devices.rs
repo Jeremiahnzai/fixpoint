@@ -6,8 +6,8 @@ use std::collections::HashMap;
 use fp_model::{Availability, DriverDetails};
 
 use crate::devices::{
-    Consent, ConsentKind, DeviceProbe, RawCondition, RawDevice, RunState, ServiceReading, ServiceRole, ServiceStatus,
-    StartType,
+    Backlight, Consent, ConsentKind, DeviceProbe, Radio, RadioSwitch, RawCondition, RawDevice, RunState, ServiceReading,
+    ServiceRole, ServiceStatus, StartType,
 };
 
 #[derive(Clone)]
@@ -18,6 +18,9 @@ pub struct MockDevices {
     pub camera: Availability<Consent>,
     pub microphone: Availability<Consent>,
     pub wifi: Availability<Vec<bool>>,
+    /// Radios missing here can't be read (as on Windows).
+    pub radios: HashMap<Radio, Availability<RadioSwitch>>,
+    pub backlight: Availability<Backlight>,
 }
 
 impl Default for MockDevices {
@@ -28,6 +31,8 @@ impl Default for MockDevices {
             camera: Availability::Value(Consent::Allowed),
             microphone: Availability::Value(Consent::Allowed),
             wifi: Availability::Value(Vec::new()),
+            radios: HashMap::new(),
+            backlight: Availability::not_supported("Not scripted"),
         }
     }
 }
@@ -76,5 +81,13 @@ impl DeviceProbe for MockDeviceProbe {
 
     fn wifi_links(&mut self) -> Availability<Vec<bool>> {
         self.0.wifi.clone()
+    }
+
+    fn radio(&mut self, radio: Radio) -> Availability<RadioSwitch> {
+        self.0.radios.get(&radio).cloned().unwrap_or_else(|| Availability::not_supported("Not scripted"))
+    }
+
+    fn keyboard_backlight(&mut self) -> Availability<Backlight> {
+        self.0.backlight.clone()
     }
 }

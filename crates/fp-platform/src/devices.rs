@@ -124,4 +124,34 @@ pub trait DeviceProbe: Send {
     fn consent(&mut self, kind: ConsentKind) -> Availability<Consent>;
     /// Whether each Wi-Fi interface is connected.
     fn wifi_links(&mut self) -> Availability<Vec<bool>>;
+    /// Whether a radio is switched on (Linux rfkill). Windows doesn't expose this without
+    /// the Radio Manager UWP API, so the default says it can't be read.
+    fn radio(&mut self, _radio: Radio) -> Availability<RadioSwitch> {
+        Availability::not_supported("This operating system's radio switches can't be read")
+    }
+    /// The keyboard backlight's brightness (Linux `/sys/class/leds/*kbd_backlight`).
+    fn keyboard_backlight(&mut self) -> Availability<Backlight> {
+        Availability::not_supported("The keyboard backlight is run by the PC maker's firmware and software, which FixPoint can't read")
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Radio {
+    Wifi,
+    Bluetooth,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RadioSwitch {
+    On,
+    /// Off in software: Airplane mode, the network menu or an Fn key handled by the OS.
+    OffInSoftware,
+    /// Off by a hardware switch or a firmware-handled Fn key.
+    OffByHardware,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Backlight {
+    pub level: u32,
+    pub max: u32,
 }

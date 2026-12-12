@@ -70,33 +70,46 @@ pub async fn export_report(
         return ExportOutcome::NoReport;
     };
     let content = render(&report, format, redaction, &generated_at);
-    tauri::async_runtime::spawn_blocking(move || save(format, &content))
+    tauri::async_runtime::spawn_blocking(move || save(&app, format, &content))
         .await
         .unwrap_or_else(|e| ExportOutcome::Failed { reason: format!("The save dialog failed: {e}") })
 }
 
-#[cfg(windows)]
-fn save(format: ReportFormat, content: &str) -> ExportOutcome {
+fn dialog(format: ReportFormat) -> rfd::FileDialog {
     let label = match format {
         ReportFormat::Html => "Web page",
         ReportFormat::Markdown => "Markdown",
         ReportFormat::Text => "Text",
     };
-    let Some(path) = rfd::FileDialog::new()
+    rfd::FileDialog::new()
         .set_title("Save FixPoint report")
         .set_file_name(fp_report::file_name(format))
         .add_filter(label, &[format.extension()])
-        .save_file()
-    else {
+}
+
+/// Windows dialogs can open from any thread.
+#[cfg(windows)]
+fn pick(_app: &AppHandle, format: ReportFormat) -> Option<std::path::PathBuf> {
+    dialog(format).save_file()
+}
+
+/// GTK and AppKit dialogs must open on the UI thread; this thread waits for the answer.
+#[cfg(not(windows))]
+fn pick(app: &AppHandle, format: ReportFormat) -> Option<std::path::PathBuf> {
+    let (tx, rx) = std::sync::mpsc::channel();
+    app.run_on_main_thread(move || {
+        let _ = tx.send(dialog(format).save_file());
+    })
+    .ok()?;
+    rx.recv().ok().flatten()
+}
+
+fn save(app: &AppHandle, format: ReportFormat, content: &str) -> ExportOutcome {
+    let Some(path) = pick(app, format) else {
         return ExportOutcome::Cancelled;
     };
     match std::fs::write(&path, content) {
         Ok(()) => ExportOutcome::Saved { path: path.display().to_string() },
         Err(e) => ExportOutcome::Failed { reason: format!("Couldn't write the file: {e}") },
     }
-}
-
-#[cfg(not(windows))]
-fn save(_format: ReportFormat, _content: &str) -> ExportOutcome {
-    ExportOutcome::Failed { reason: "Saving reports isn't available on this operating system yet".into() }
 }

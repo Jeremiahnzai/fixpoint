@@ -8,6 +8,8 @@ mod common;
 #[cfg(any(windows, test))]
 mod encode;
 mod devices;
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+mod exec;
 pub mod mock;
 mod mock_devices;
 mod processes;
@@ -21,7 +23,19 @@ mod linux_apps;
 mod linux_devices;
 #[cfg(target_os = "linux")]
 mod linux_scan;
-#[cfg(not(any(windows, target_os = "linux")))]
+#[cfg(target_os = "linux")]
+mod linux_services;
+#[cfg(target_os = "macos")]
+mod macos;
+#[cfg(target_os = "macos")]
+mod macos_apps;
+#[cfg(target_os = "macos")]
+mod macos_devices;
+#[cfg(any(target_os = "macos", test))]
+mod macos_parse;
+#[cfg(target_os = "macos")]
+mod macos_scan;
+#[cfg(not(any(windows, target_os = "linux", target_os = "macos")))]
 mod other;
 #[cfg(windows)]
 mod windows;
@@ -31,8 +45,8 @@ use std::sync::Arc;
 use fp_model::{DeviceInfo, EndOutcome, MetricsSample, Os, ProcessInfo, TrackingSupport};
 
 pub use devices::{
-    Consent, ConsentKind, DeviceProbe, RawCondition, RawDevice, RunState, ServiceReading, ServiceRole, ServiceStatus,
-    StartType,
+    Backlight, Consent, ConsentKind, DeviceProbe, Radio, RadioSwitch, RawCondition, RawDevice, RunState, ServiceReading,
+    ServiceRole, ServiceStatus, StartType,
 };
 pub use scan::{
     Connectivity, PowerMode, PowerProfile, PowerState, RestartSignal, ScanProbe, StartupItem, StartupList, StartupSwitch,
@@ -98,7 +112,9 @@ pub trait ForegroundProbe: Send {
 
 #[cfg(target_os = "linux")]
 pub use linux::local_today;
-#[cfg(not(any(windows, target_os = "linux")))]
+#[cfg(target_os = "macos")]
+pub use macos::local_today;
+#[cfg(not(any(windows, target_os = "linux", target_os = "macos")))]
 pub use other::local_today;
 #[cfg(windows)]
 pub use windows::local_today;
@@ -125,7 +141,9 @@ pub fn native() -> Arc<dyn Platform> {
     let platform = windows::WindowsPlatform;
     #[cfg(target_os = "linux")]
     let platform = linux::LinuxPlatform;
-    #[cfg(not(any(windows, target_os = "linux")))]
+    #[cfg(target_os = "macos")]
+    let platform = macos::MacPlatform;
+    #[cfg(not(any(windows, target_os = "linux", target_os = "macos")))]
     let platform = other::OtherPlatform;
     Arc::new(platform)
 }

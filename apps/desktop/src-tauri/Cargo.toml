@@ -32,6 +32,9 @@ fp-report.workspace = true
 fp-repair.workspace = true
 fp-drivers.workspace = true
 
-[target.'cfg(windows)'.dependencies]
-# Native "Save as" dialog for report export, called from Rust only.
+# Native "Save as" dialog for report export, called from Rust only. Linux uses the GTK
+# backend, which Tauri already links (WebKitGTK), instead of the D-Bus portal stack.
+[target.'cfg(any(windows, target_os = "macos"))'.dependencies]
 rfd = { version = "0.15", default-features = false }
+[target.'cfg(target_os = "linux")'.dependencies]
+rfd = { version = "0.15", default-features = false, features = ["gtk3"] }

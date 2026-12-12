@@ -1,4 +1,4 @@
-//! Fallback for operating systems without a dedicated adapter yet (macOS until M8).
+//! Fallback for operating systems without a dedicated adapter (the BSDs, for example).
 //! Live CPU/memory/disk/network come from sysinfo; everything else says it isn't implemented.
 
 use std::path::Path;

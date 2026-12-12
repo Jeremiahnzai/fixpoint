@@ -9,7 +9,10 @@ use fp_model::{
     Advice, Availability, Device, DeviceState, DevicesReport, FeatureGraph, FeatureId, FeatureVerdict, GraphNode,
     GuidedCheck, NodeLayer, NodeStatus,
 };
-use fp_platform::{Consent, ConsentKind, DeviceProbe, RawDevice, RunState, ServiceReading, ServiceRole, StartType};
+use fp_platform::{
+    Backlight, Consent, ConsentKind, DeviceProbe, Radio, RadioSwitch, RawDevice, RunState, ServiceReading, ServiceRole,
+    StartType,
+};
 
 use crate::devices;
 
@@ -21,6 +24,9 @@ pub struct DeviceFacts {
     pub camera: Availability<Consent>,
     pub microphone: Availability<Consent>,
     pub wifi: Availability<Vec<bool>>,
+    pub wifi_radio: Availability<RadioSwitch>,
+    pub bluetooth_radio: Availability<RadioSwitch>,
+    pub backlight: Availability<Backlight>,
 }
 
 const ROLES: [ServiceRole; 6] = [
@@ -47,6 +53,9 @@ pub fn gather(probe: &mut dyn DeviceProbe) -> DeviceFacts {
         camera: probe.consent(ConsentKind::Camera),
         microphone: probe.consent(ConsentKind::Microphone),
         wifi: probe.wifi_links(),
+        wifi_radio: probe.radio(Radio::Wifi),
+        bluetooth_radio: probe.radio(Radio::Bluetooth),
+        backlight: probe.keyboard_backlight(),
     }
 }
 

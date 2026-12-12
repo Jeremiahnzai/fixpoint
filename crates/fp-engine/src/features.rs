@@ -3,7 +3,7 @@
 //! state, audio endpoints) are judged.
 
 use fp_model::{Advice, Availability, Device, DeviceState, FeatureGraph, FeatureId, NodeLayer as L};
-use fp_platform::{Consent, RawDevice, ServiceRole};
+use fp_platform::{Backlight, Consent, RadioSwitch, RawDevice, ServiceRole};
 
 use crate::graphs::{driver, failed, find, finish, hardware, keys, ok, service, services, unknown, DeviceFacts, Step};
 use crate::guided;
@@ -87,7 +87,7 @@ fn wifi(facts: &DeviceFacts) -> Vec<Step> {
     let config = if connected == Some(true) {
         ok(L::Configuration, "Wi-Fi switched on", "On: it's connected, so Airplane mode is off", Vec::new())
     } else {
-        unknown(L::Configuration, "Wi-Fi switched on", "Airplane mode and the Wi-Fi switch can't be read", Vec::new())
+        radio_switch(&facts.wifi_radio, "Wi-Fi switched on", "Airplane mode and the Wi-Fi switch can't be read")
     };
     let test = match (&facts.wifi, connected) {
         (_, Some(true)) => ok(L::Test, "Connected to a network", "Connected", Vec::new()),
@@ -109,13 +109,36 @@ fn wifi(facts: &DeviceFacts) -> Vec<Step> {
     ]
 }
 
+/// A radio's on/off switch, where the OS reports it (Linux rfkill). `unread` is the
+/// reason shown where it doesn't.
+fn radio_switch(reading: &Availability<RadioSwitch>, label: &str, unread: &str) -> Step {
+    match reading {
+        Availability::Value(RadioSwitch::On) => ok(L::Configuration, label, "On", Vec::new()),
+        Availability::Value(RadioSwitch::OffInSoftware) => failed(
+            L::Configuration,
+            label,
+            "Off: Airplane mode or the radio switch in the system menu",
+            Advice::ChangeSetting { setting: "the system menu (Airplane mode and the radio switch)".into() },
+            Vec::new(),
+        ),
+        Availability::Value(RadioSwitch::OffByHardware) => failed(
+            L::Configuration,
+            label,
+            "Off by a hardware switch or the PC's radio key",
+            Advice::ChangeSetting { setting: "the PC's wireless switch or Fn radio key".into() },
+            Vec::new(),
+        ),
+        _ => unknown(L::Configuration, label, unread, Vec::new()),
+    }
+}
+
 fn bluetooth(facts: &DeviceFacts) -> Vec<Step> {
     let found = find(facts, is_bluetooth_radio);
     vec![
         hardware(&found, "Bluetooth radio", "No Bluetooth radio was found"),
         driver(&found, "Bluetooth driver"),
         service(facts.services.get(&ServiceRole::Bluetooth), false),
-        unknown(L::Configuration, "Bluetooth switched on", "The Bluetooth switch in Settings can't be read", Vec::new()),
+        radio_switch(&facts.bluetooth_radio, "Bluetooth switched on", "The Bluetooth switch in Settings can't be read"),
         unknown(L::Test, "Finds devices nearby", "Needs a Bluetooth device near you", Vec::new()),
     ]
 }
@@ -236,17 +259,28 @@ fn touchpad(facts: &DeviceFacts) -> Vec<Step> {
     ]
 }
 
+/// Linux exposes the level; off is a choice, not a fault, so it's a hint rather than a failure.
+fn backlight(reading: &Availability<Backlight>) -> Step {
+    const LABEL: &str = "Fn keys and backlight";
+    match reading {
+        Availability::Value(b) if b.level > 0 => ok(L::Configuration, LABEL, format!("Backlight on, level {} of {}", b.level, b.max), Vec::new()),
+        Availability::Value(b) => unknown(
+            L::Configuration,
+            LABEL,
+            format!("Backlight is set to off (0 of {}). Press the backlight key to turn it on", b.max),
+            Vec::new(),
+        ),
+        Availability::NotSupported { reason } => unknown(L::Configuration, LABEL, reason.clone(), Vec::new()),
+        _ => unknown(L::Configuration, LABEL, "The keyboard backlight level couldn't be read", Vec::new()),
+    }
+}
+
 fn keyboard(facts: &DeviceFacts) -> Vec<Step> {
     let found = find(facts, |r| class_is(r, "Keyboard"));
     vec![
         hardware(&found, "Keyboard", "No keyboard was found"),
         driver(&found, "Keyboard driver"),
-        unknown(
-            L::Configuration,
-            "Fn keys and backlight",
-            "These are run by the PC maker's firmware and software, which FixPoint can't read",
-            Vec::new(),
-        ),
+        backlight(&facts.backlight),
         unknown(L::Test, "Backlight lights up", "Needs you to press the key", Vec::new()),
     ]
 }

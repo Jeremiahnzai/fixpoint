@@ -22,3 +22,14 @@ serde.workspace = true
 libc = "0.2"
 # Pure-Rust X11 client: reads only _NET_ACTIVE_WINDOW and _NET_WM_PID (never titles).
 x11rb = { version = "0.13", default-features = false }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+libc = "0.2"
+# Already compiled into the app on macOS (Tauri's windowing); parses system_profiler -json.
+serde_json.workspace = true
+# Already compiled into the app on macOS (Tauri/tao); reads only the front app's executable.
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "objc2-foundation", "NSWorkspace", "NSRunningApplication"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSString", "NSURL"] }
+
+[dev-dependencies]
+serde_json.workspace = true

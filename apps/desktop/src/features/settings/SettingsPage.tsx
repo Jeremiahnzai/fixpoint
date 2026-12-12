@@ -5,6 +5,7 @@ import { useSettings } from "../../app/stores/settings";
 import { AboutSection } from "./AboutSection";
 import { ThemePicker } from "./ThemePicker";
 import { ScreenTimeSettings } from "../screentime/ScreenTimeSettings";
+import { LogsSettings } from "./LogsSettings";
 
 export default function SettingsPage() {
   const plainLanguage = useSettings((s) => s.plainLanguage);
@@ -22,14 +23,7 @@ export default function SettingsPage() {
         />
       </Card>
       <ScreenTimeSettings />
-      <Card title="Logs">
-        <SwitchField
-          label="Keep a session log"
-          description="Bounded in size, deletable at any time, never uploaded."
-          checked={false}
-          disabledReason={NOT_YET.logs}
-        />
-      </Card>
+      <LogsSettings />
       <Card title="Network">
         <SwitchField
           label="Allow driver lookups"

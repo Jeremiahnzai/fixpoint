@@ -6,10 +6,12 @@ import { useSystem } from "./stores/system";
 import { useStartup } from "./stores/startup";
 import { useThemeSync } from "./theme";
 import { useUsageSync } from "../features/screentime/usageStore";
+import { useLogsSync } from "../features/settings/logsStore";
 
 export function App() {
   useThemeSync();
   useUsageSync();
+  useLogsSync();
 
   useEffect(() => {
     void useSystem.getState().load();

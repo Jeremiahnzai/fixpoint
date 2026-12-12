@@ -59,6 +59,16 @@ jobs:
         run: |
           cargo clippy -p fp-engine --features vm-tests --all-targets -- -D warnings
           cargo test -p fp-engine --features vm-tests --test vm_disabled_device -- --nocapture
+      # M6 DoD. Real repairs through fp-helper (start a service, re-enable a device, switch a
+      # startup entry off and on), each verified. VM only, never a real PC (§11).
+      - name: VM only - repairs run through the helper and are verified
+        env:
+          FIXPOINT_VM: "1"
+          FP_HELPER: ${{ github.workspace }}\target\debug\fp-helper.exe
+        run: |
+          cargo build -p fp-helper
+          cargo clippy -p fp-repair --features vm-tests --all-targets -- -D warnings
+          cargo test -p fp-repair --features vm-tests --test vm_repairs -- --nocapture --test-threads=1
       - name: Generated TypeScript bindings are committed and current
         shell: bash
         run: git diff --exit-code -- apps/desktop/src/lib/bindings.ts
@@ -102,20 +112,30 @@ jobs:
         with:
           key: release
       - run: pnpm install --frozen-lockfile
-      - run: pnpm tauri build
+      # The elevated helper ships next to fixpoint.exe (Tauri sidecar naming: <name>-<triple>).
+      - name: Build fp-helper for the installer
+        shell: pwsh
+        run: |
+          cargo build --release -p fp-helper
+          New-Item -ItemType Directory -Force apps/desktop/src-tauri/binaries | Out-Null
+          Copy-Item target/release/fp-helper.exe apps/desktop/src-tauri/binaries/fp-helper-x86_64-pc-windows-msvc.exe
+      - run: pnpm tauri build --config src-tauri/tauri.bundle.conf.json
       - name: Measure sizes and enforce the installer budget
         shell: pwsh
         run: |
           $installer = Get-ChildItem target/release/bundle/nsis/*.exe | Select-Object -First 1
           $exe = Get-Item target/release/fixpoint.exe
+          $helper = Get-Item target/release/fp-helper.exe
           $installerMB = [math]::Round($installer.Length / 1MB, 2)
           $exeMB = [math]::Round($exe.Length / 1MB, 2)
+          $helperKB = [math]::Round($helper.Length / 1KB, 1)
           $report = [ordered]@{
             installer = $installer.Name; installerBytes = $installer.Length; installerMB = $installerMB
-            exeBytes = $exe.Length; exeMB = $exeMB; runner = "${{ runner.os }}-${{ runner.arch }}"; commit = "${{ github.sha }}"
+            exeBytes = $exe.Length; exeMB = $exeMB; helperBytes = $helper.Length; helperKB = $helperKB
+            runner = "${{ runner.os }}-${{ runner.arch }}"; commit = "${{ github.sha }}"
           }
           $report | ConvertTo-Json | Set-Content size-report.json
-          "### Windows sizes`n| Item | Size |`n|---|---|`n| Installer ($($installer.Name)) | $installerMB MB |`n| fixpoint.exe | $exeMB MB |" >> $env:GITHUB_STEP_SUMMARY
+          "### Windows sizes`n| Item | Size |`n|---|---|`n| Installer ($($installer.Name)) | $installerMB MB |`n| fixpoint.exe | $exeMB MB |`n| fp-helper.exe | $helperKB KB |" >> $env:GITHUB_STEP_SUMMARY
           if ($installerMB -gt [double]$env:INSTALLER_BUDGET_MB) { Write-Error "Installer $installerMB MB exceeds $env:INSTALLER_BUDGET_MB MB"; exit 1 }
       - uses: actions/upload-artifact@v7
         with:

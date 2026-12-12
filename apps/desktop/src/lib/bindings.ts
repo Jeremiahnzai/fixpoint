@@ -72,6 +72,32 @@ export const commands = {
 	 * Runs on a blocking thread: the OS device list can take a moment to read.
 	 */
 	devicesReport: (options?: InvokeOptions) => __TAURI_INVOKE<DevicesReport_Serialize>("devices_report", undefined, options),
+	/**
+	 * Repairs for the last scan's findings first, then the others FixPoint can run. Runs on a
+	 * blocking thread: it reads services, devices and startup entries.
+	 */
+	repairOffers: (options?: InvokeOptions) => __TAURI_INVOKE<RepairOffer_Serialize[]>("repair_offers", undefined, options),
+	/** The offer for one plan, e.g. the undo of a finished repair. `None` if it's refused. */
+	repairOffer: (planId: string, options?: InvokeOptions) => __TAURI_INVOKE<RepairOffer_Serialize | null>("repair_offer", { planId }, options),
+	/** Step-by-step guides for what FixPoint won't do itself. */
+	repairGuides: (options?: InvokeOptions) => __TAURI_INVOKE<RepairGuide[]>("repair_guides", undefined, options),
+	/**
+	 * Start a repair the user confirmed in the ConfirmSheet. `consented` is the user's
+	 * explicit "yes"; without it the run ends at the policy check. Returns `false` if another
+	 * repair is already running.
+	 */
+	startRepair: (planId: string, consented: boolean, onMessage: Channel<RepairMessage_Serialize>, options?: InvokeOptions) => __TAURI_INVOKE<boolean>("start_repair", { planId, consented, onMessage }, options),
+	/** The user's answer to a `decision` message. */
+	answerRepair: (yes: boolean, options?: InvokeOptions) => __TAURI_INVOKE<boolean>("answer_repair", { yes }, options),
+	/** Ask the running repair to stop. It stops at the next point where that's safe (§6.4). */
+	cancelRepair: (options?: InvokeOptions) => __TAURI_INVOKE<boolean>("cancel_repair", undefined, options),
+	/** This session's finished repairs, newest first. */
+	repairHistory: (options?: InvokeOptions) => __TAURI_INVOKE<RepairResult_Serialize[]>("repair_history", undefined, options),
+	logsStatus: (options?: InvokeOptions) => __TAURI_INVOKE<LogStatus>("logs_status", undefined, options),
+	/** Apply the user's log settings; prunes old files right away. */
+	logsConfigure: (config: LogConfig, options?: InvokeOptions) => __TAURI_INVOKE<LogStatus>("logs_configure", { config }, options),
+	/** Delete every repair log file. */
+	logsDelete: (options?: InvokeOptions) => __TAURI_INVOKE<LogStatus>("logs_delete", undefined, options),
 };
 
 /** Built-in Tauri events */
@@ -126,8 +152,11 @@ export type Advice = { kind: "noAction" } |
 { kind: "reinstallDriver" } | 
 /**  The device reports a fault the driver can't fix. */
 { kind: "checkHardware" } | 
-/**  A system service the feature needs isn't running. */
-{ kind: "startService"; service: string } | 
+/**
+ *  A system service the feature needs isn't running. `service` is the name shown to
+ *  people, `name` the OS service name a repair acts on.
+ */
+{ kind: "startService"; service: string; name: string } | 
 /**  A setting turns the feature off, e.g. camera privacy. */
 { kind: "changeSetting"; setting: string } | 
 /**  Nothing failed that FixPoint can see; a short manual check settles it. */
@@ -513,6 +542,27 @@ export type LiveMessage_Deserialize = { kind: "backlog"; samples: MetricsSample_
 /**  What the live channel carries: first the recent history, then one sample per tick. */
 export type LiveMessage_Serialize = { kind: "backlog"; samples: MetricsSample_Serialize[] } | { kind: "sample"; sample: MetricsSample_Serialize };
 
+/**
+ *  Repair log settings (Settings → Logs). Off by default; the session's History is kept in
+ *  memory either way (H1).
+ */
+export type LogConfig = {
+	enabled: boolean,
+	/**  Days to keep log files, 1–90. */
+	retentionDays: number,
+};
+
+export type LogLine = {
+	unixMs: number | null,
+	text: string,
+};
+
+export type LogStatus = {
+	config: LogConfig,
+	files: number,
+	bytes: number | null,
+};
+
 export type MemoryReading = {
 	usedBytes: number | null,
 	totalBytes: number | null,
@@ -683,6 +733,80 @@ export type Redaction = {
 	network: boolean,
 };
 
+/**  How a run ended. `Completed` always carries an outcome that came from verification. */
+export type RepairEnd = { kind: "completed"; outcome: Outcome } | 
+/**  Nothing was changed: a policy check or a precondition stopped it. */
+{ kind: "notRun"; reason: string } | 
+/**  Nothing was changed because administrator permission was declined (§6.3). */
+{ kind: "needsAdmin"; reason: string } | { kind: "cancelled"; reason: string };
+
+/**
+ *  A step-by-step guide for something FixPoint won't do itself (high risk, or not
+ *  automatable).
+ */
+export type RepairGuide = {
+	id: string,
+	title: string,
+	summary: string,
+	steps: string[],
+	/**  Why FixPoint doesn't do this itself. */
+	whyGuided: string,
+};
+
+/**  What a running repair streams to the UI. */
+export type RepairMessage = RepairMessage_Serialize | RepairMessage_Deserialize;
+
+/**  What a running repair streams to the UI. */
+export type RepairMessage_Deserialize = { kind: "phase"; phase: RepairPhase } | { kind: "step"; step: string; state: StepState; detail?: string | null } | 
+/**  `percent` only when the tool reports one; never invented. */
+{ kind: "progress"; step: string; percent?: number | null; text: string } | { kind: "log"; line: LogLine } | 
+/**  The run is paused until the user answers (e.g. the restore point failed, H5). */
+{ kind: "decision"; question: string } | { kind: "finished"; result: RepairResult_Deserialize };
+
+/**  What a running repair streams to the UI. */
+export type RepairMessage_Serialize = { kind: "phase"; phase: RepairPhase } | { kind: "step"; step: string; state: StepState; detail: string | null } | 
+/**  `percent` only when the tool reports one; never invented. */
+{ kind: "progress"; step: string; percent: number | null; text: string } | { kind: "log"; line: LogLine } | 
+/**  The run is paused until the user answers (e.g. the restore point failed, H5). */
+{ kind: "decision"; question: string } | { kind: "finished"; result: RepairResult_Serialize };
+
+/**  A repair the Repair Centre can offer right now. */
+export type RepairOffer = RepairOffer_Serialize | RepairOffer_Deserialize;
+
+/**  A repair the Repair Centre can offer right now. */
+export type RepairOffer_Deserialize = {
+	plan: RepairPlan,
+	/**  What it acts on, in plain words ("WLAN AutoConfig", "Spotify"), if anything. */
+	target?: string | null,
+	/**  Why it's offered: the finding it fixes, or what it's for. */
+	reason: string,
+	findingId?: string | null,
+	/**  The user declined administrator permission earlier in this session (§6.3). */
+	requiresAdmin: boolean,
+	/**  Set when it can't run on this device, with the reason (H8). */
+	unavailable?: string | null,
+};
+
+/**  A repair the Repair Centre can offer right now. */
+export type RepairOffer_Serialize = {
+	plan: RepairPlan,
+	/**  What it acts on, in plain words ("WLAN AutoConfig", "Spotify"), if anything. */
+	target: string | null,
+	/**  Why it's offered: the finding it fixes, or what it's for. */
+	reason: string,
+	findingId: string | null,
+	/**  The user declined administrator permission earlier in this session (§6.3). */
+	requiresAdmin: boolean,
+	/**  Set when it can't run on this device, with the reason (H8). */
+	unavailable: string | null,
+};
+
+/**
+ *  Lifecycle phases (§6.4). Cancelling is allowed before `Running`; during `Running` only
+ *  on cancel-safe steps.
+ */
+export type RepairPhase = "proposed" | "consented" | "recoveryCreated" | "running" | "verifying" | "finished";
+
 export type RepairPlan = {
 	id: RepairPlanId,
 	title: string,
@@ -697,6 +821,46 @@ export type RepairPlan = {
 };
 
 export type RepairPlanId = string;
+
+export type RepairResult = RepairResult_Serialize | RepairResult_Deserialize;
+
+export type RepairResult_Deserialize = {
+	planId: RepairPlanId,
+	title: string,
+	target?: string | null,
+	end: RepairEnd,
+	/**  One or two plain sentences about what happened. */
+	summary: string,
+	/**  The plan's diagnostic before and after, side by side (H7). */
+	before: Evidence_Deserialize[],
+	after: Evidence_Deserialize[],
+	/**  The restore point or undo method, if one was made. */
+	recovery?: string | null,
+	/**  A plan that reverses this one (offered in History), if there is one. */
+	undo?: RepairPlanId | null,
+	log: LogLine[],
+	startedUnixMs: number | null,
+	durationMs: number,
+};
+
+export type RepairResult_Serialize = {
+	planId: RepairPlanId,
+	title: string,
+	target: string | null,
+	end: RepairEnd,
+	/**  One or two plain sentences about what happened. */
+	summary: string,
+	/**  The plan's diagnostic before and after, side by side (H7). */
+	before: Evidence_Serialize[],
+	after: Evidence_Serialize[],
+	/**  The restore point or undo method, if one was made. */
+	recovery: string | null,
+	/**  A plan that reverses this one (offered in History), if there is one. */
+	undo: RepairPlanId | null,
+	log: LogLine[],
+	startedUnixMs: number | null,
+	durationMs: number,
+};
 
 export type ReportFormat = "html" | "markdown" | "text";
 
@@ -785,6 +949,8 @@ export type Step = {
 	/**  Cancelling during `Running` is only allowed for cancel-safe steps (§6.4). */
 	cancelSafe: boolean,
 };
+
+export type StepState = "running" | "done" | "failed" | "skipped";
 
 /**  Space on the drive the OS runs from. */
 export type StorageReading = {

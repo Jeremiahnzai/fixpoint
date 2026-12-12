@@ -2,6 +2,7 @@ import { CircleCheck, ScanSearch } from "lucide-react";
 import { Card } from "../../components/ui/Card";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { FindingCard } from "../../components/ui/FindingCard";
+import { findingCardAction } from "../repairs/findingActions";
 import { scanBlockedReason, useScan } from "../../app/stores/scan";
 import { useSettings } from "../../app/stores/settings";
 import { hrefFor } from "../../app/router";
@@ -31,7 +32,7 @@ function TopIssues() {
   return (
     <div className="flex flex-col gap-3">
       {top.map((f) => (
-        <FindingCard key={f.id} finding={f} plainLanguage={plainLanguage} />
+        <FindingCard key={f.id} finding={f} plainLanguage={plainLanguage} {...findingCardAction(f)} />
       ))}
       {more > 0 && (
         <a href={hrefFor("/diagnostics")} className="self-start text-xs font-medium text-accent hover:underline">

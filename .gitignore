@@ -12,3 +12,6 @@ Thumbs.db
 # Local project brief (kept private)
 Master_Prompt.md
 *.tsbuildinfo
+
+# fp-helper copied in for the installer build (CI)
+apps/desktop/src-tauri/binaries/

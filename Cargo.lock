@@ -785,6 +785,7 @@ dependencies = [
  "fp-engine",
  "fp-model",
  "fp-platform",
+ "fp-repair",
  "fp-report",
  "rfd",
  "serde",
@@ -877,6 +878,7 @@ dependencies = [
 name = "fp-helper"
 version = "0.1.0"
 dependencies = [
+ "fp-model",
  "serde_json",
 ]
 
@@ -907,7 +909,10 @@ dependencies = [
 name = "fp-repair"
 version = "0.1.0"
 dependencies = [
+ "fp-engine",
  "fp-model",
+ "fp-platform",
+ "serde_json",
 ]
 
 [[package]]

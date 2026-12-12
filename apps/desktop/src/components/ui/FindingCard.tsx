@@ -20,9 +20,11 @@ interface FindingCardProps {
   /** Plain-language mode hides technical detail and IDs (§7.2). */
   plainLanguage: boolean;
   onAction?: (finding: Finding) => void;
+  /** Why the action button is disabled when there's no `onAction`. */
+  actionDisabledReason?: string;
 }
 
-export function FindingCard({ finding, plainLanguage, onAction }: FindingCardProps) {
+export function FindingCard({ finding, plainLanguage, onAction, actionDisabledReason }: FindingCardProps) {
   const [open, setOpen] = useState(false);
   const titleId = useId();
   const evidenceId = useId();
@@ -69,7 +71,7 @@ export function FindingCard({ finding, plainLanguage, onAction }: FindingCardPro
             size="sm"
             variant={finding.actionKind === "manual" ? "secondary" : "primary"}
             onClick={onAction ? () => onAction(finding) : undefined}
-            disabledReason={onAction ? undefined : NOT_YET.repair}
+            disabledReason={onAction ? undefined : (actionDisabledReason ?? NOT_YET.preview)}
           >
             {ACTION_LABEL[finding.actionKind]}
           </Button>

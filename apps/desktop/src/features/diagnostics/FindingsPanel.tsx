@@ -4,6 +4,7 @@ import { useShallow } from "zustand/react/shallow";
 import { Card } from "../../components/ui/Card";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { FindingCard } from "../../components/ui/FindingCard";
+import { findingCardAction } from "../repairs/findingActions";
 import { useSettings } from "../../app/stores/settings";
 import { isScanning, scanBlockedReason, useScan } from "../../app/stores/scan";
 import type { Category } from "../../lib/bindings";
@@ -91,7 +92,7 @@ export function FindingsPanel() {
                 {CATEGORY_LABEL[g.category]}
               </h3>
               {g.findings.map((f) => (
-                <FindingCard key={f.id} finding={f} plainLanguage={plainLanguage} />
+                <FindingCard key={f.id} finding={f} plainLanguage={plainLanguage} {...findingCardAction(f)} />
               ))}
             </section>
           ))}

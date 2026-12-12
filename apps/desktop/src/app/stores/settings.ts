@@ -12,15 +12,23 @@ export interface ScreenTimePrefs {
   retentionDays: (typeof RETENTION_DAYS)[number];
 }
 
+/** Repair log files (Settings → Logs): off by default, bounded, deletable. */
+export interface LogPrefs {
+  enabled: boolean;
+  retentionDays: (typeof RETENTION_DAYS)[number];
+}
+
 interface SettingsState {
   theme: ThemePref;
   plainLanguage: boolean;
   sidebarCollapsed: boolean;
   screenTime: ScreenTimePrefs;
+  logs: LogPrefs;
   setTheme: (theme: ThemePref) => void;
   setPlainLanguage: (on: boolean) => void;
   toggleSidebar: () => void;
   setScreenTime: (patch: Partial<ScreenTimePrefs>) => void;
+  setLogs: (patch: Partial<LogPrefs>) => void;
 }
 
 /** Small UI preferences only (H1). Storage failures fall back to in-memory defaults. */
@@ -55,19 +63,22 @@ export const useSettings = create<SettingsState>()(
       plainLanguage: false,
       sidebarCollapsed: false,
       screenTime: { enabled: false, persist: false, retentionDays: 7 },
+      logs: { enabled: false, retentionDays: 14 },
       setTheme: (theme) => set({ theme }),
       setPlainLanguage: (plainLanguage) => set({ plainLanguage }),
       toggleSidebar: () => set((s) => ({ sidebarCollapsed: !s.sidebarCollapsed })),
       setScreenTime: (patch) => set((s) => ({ screenTime: { ...s.screenTime, ...patch } })),
+      setLogs: (patch) => set((s) => ({ logs: { ...s.logs, ...patch } })),
     }),
     {
       name: "fixpoint.settings.v1",
       storage: createJSONStorage(() => safeStorage),
-      partialize: ({ theme, plainLanguage, sidebarCollapsed, screenTime }) => ({
+      partialize: ({ theme, plainLanguage, sidebarCollapsed, screenTime, logs }) => ({
         theme,
         plainLanguage,
         sidebarCollapsed,
         screenTime,
+        logs,
       }),
     },
   ),

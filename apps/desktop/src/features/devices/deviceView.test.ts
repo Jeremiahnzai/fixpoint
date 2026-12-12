@@ -46,7 +46,7 @@ describe("deviceView", () => {
     const settings: Advice[] = [
       { kind: "reEnableDevice" },
       { kind: "changeSetting", setting: "Settings › Privacy & security › Camera" },
-      { kind: "startService", service: "WLAN AutoConfig (WlanSvc)" },
+      { kind: "startService", service: "WLAN AutoConfig (WlanSvc)", name: "WlanSvc" },
       { kind: "checkHardware" },
       { kind: "followGuidedCheck" },
     ];

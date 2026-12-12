@@ -63,7 +63,7 @@ pub struct ServiceStatus {
     pub start: StartType,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct ServiceReading {
     /// The OS name shown to the user, e.g. "WLAN AutoConfig (WlanSvc)".
     pub display: String,

@@ -5,7 +5,7 @@
 use fp_model::{Advice, Availability, Device, DeviceState, FeatureGraph, FeatureId, NodeLayer as L};
 use fp_platform::{Consent, RawDevice, ServiceRole};
 
-use crate::graphs::{driver, failed, find, finish, hardware, ok, service, services, unknown, DeviceFacts, Step};
+use crate::graphs::{driver, failed, find, finish, hardware, keys, ok, service, services, unknown, DeviceFacts, Step};
 use crate::guided;
 
 pub fn all(facts: &DeviceFacts) -> Vec<FeatureGraph> {
@@ -138,7 +138,6 @@ fn endpoints(facts: &DeviceFacts, input: bool) -> Step {
         Ok(list) => list,
         Err(e) => return unknown(L::Configuration, label, e, Vec::new()),
     };
-    let keys = |v: &[&Device]| v.iter().map(|d| d.key.clone()).collect::<Vec<_>>();
     if list.is_empty() {
         let reason = "No sound devices are listed here (this OS may not list them, or none is plugged in)";
         return unknown(L::Configuration, label, reason, Vec::new());

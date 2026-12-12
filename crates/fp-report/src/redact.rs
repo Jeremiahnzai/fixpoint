@@ -12,6 +12,7 @@ pub struct Secrets {
 
 pub struct Redactor {
     names: Vec<(String, &'static str)>,
+    serials: bool,
     paths: bool,
     network: bool,
 }
@@ -29,13 +30,16 @@ impl Redactor {
             push(&secrets.host_name, "[computer name]");
             push(&secrets.user_name, "[user name]");
         }
-        Self { names, paths: redaction.paths, network: redaction.network }
+        Self { names, serials: redaction.serials, paths: redaction.paths, network: redaction.network }
     }
 
     pub fn apply(&self, s: &str) -> String {
         let mut out = s.to_owned();
         for (needle, label) in &self.names {
             out = replace_word(&out, needle, label);
+        }
+        if self.serials {
+            out = redact_hardware_ids(&out);
         }
         if self.paths {
             out = redact_paths(&out);
@@ -141,6 +145,44 @@ pub(crate) fn redact_paths(s: &str) -> String {
     out
 }
 
+/// Device buses that start a Windows hardware or instance ID (`PCI\VEN_8086&DEV_9DF0`).
+const BUSES: [&str; 20] = [
+    "PCI", "USB", "USBSTOR", "ACPI", "HDAUDIO", "INTELAUDIO", "SWD", "ROOT", "HID", "BTH", "BTHENUM", "BTHLE",
+    "BTHLEDEVICE", "SCSI", "STORAGE", "DISPLAY", "MONITOR", "UMB", "SD", "SWC",
+];
+
+fn is_hardware_id(token: &str) -> bool {
+    let Some((bus, rest)) = token.split_once('\\') else { return false };
+    !rest.is_empty() && BUSES.iter().any(|b| b.eq_ignore_ascii_case(bus))
+}
+
+/// Replace hardware and instance IDs with `[hardware ID]`. Registry keys (`HKLM\...`) and
+/// paths don't start with a bus name, so they're left to the other passes.
+pub(crate) fn redact_hardware_ids(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    let mut token = String::new();
+    let flush = |token: &mut String, out: &mut String| {
+        let core = token.trim_end_matches(['.', ':']);
+        if is_hardware_id(core) {
+            out.push_str("[hardware ID]");
+            out.push_str(&token[core.len()..]);
+        } else {
+            out.push_str(token);
+        }
+        token.clear();
+    };
+    for c in s.chars() {
+        if c.is_whitespace() || STOP.contains(&c) {
+            flush(&mut token, &mut out);
+            out.push(c);
+        } else {
+            token.push(c);
+        }
+    }
+    flush(&mut token, &mut out);
+    out
+}
+
 fn is_ipv4(t: &str) -> bool {
     let parts: Vec<&str> = t.split('.').collect();
     parts.len() == 4
@@ -236,11 +278,28 @@ mod tests {
     }
 
     #[test]
+    fn hardware_ids_table() {
+        let cases = [
+            (r"Class Net, hardware ID PCI\VEN_8086&DEV_9DF0&…, state Disabled.", "Class Net, hardware ID [hardware ID], state Disabled."),
+            (r"USB\VID_046D&PID_C52B\5&2A1B3C4D&0&7", "[hardware ID]"),
+            (r"(ACPI\PNP0303)", "([hardware ID])"),
+            (r"HKLM\Software\Run and C:\Windows", r"HKLM\Software\Run and C:\Windows"),
+            ("no IDs here", "no IDs here"),
+        ];
+        for (input, want) in cases {
+            assert_eq!(redact_hardware_ids(input), want, "{input}");
+        }
+    }
+
+    #[test]
     fn switching_redaction_off_keeps_values() {
         let secrets = Secrets { host_name: Some("DESKTOP-ABC1".into()), user_name: Some("sam".into()) };
         let off = Redaction { names: false, serials: false, paths: false, network: false };
-        let text = r"DESKTOP-ABC1 C:\Users\sam\x 10.0.0.1";
+        let text = r"DESKTOP-ABC1 C:\Users\sam\x 10.0.0.1 PCI\VEN_8086&DEV_9DF0";
         assert_eq!(Redactor::new(off, &secrets).apply(text), text);
-        assert_eq!(Redactor::new(Redaction::default(), &secrets).apply(text), "[computer name] [path] [IP address]");
+        assert_eq!(
+            Redactor::new(Redaction::default(), &secrets).apply(text),
+            "[computer name] [path] [IP address] [hardware ID]"
+        );
     }
 }

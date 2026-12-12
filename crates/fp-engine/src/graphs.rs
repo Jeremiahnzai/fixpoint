@@ -79,7 +79,7 @@ pub fn unknown(layer: NodeLayer, label: &str, reason: impl Into<String>, keys: V
     Step { node: GraphNode { layer, label: label.into(), status, device_keys: keys }, advice: Advice::FollowGuidedCheck }
 }
 
-fn keys(found: &[&Device]) -> Vec<String> {
+pub fn keys(found: &[&Device]) -> Vec<String> {
     found.iter().map(|d| d.key.clone()).collect()
 }
 

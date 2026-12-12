@@ -163,3 +163,20 @@ fn the_last_report_is_kept_in_memory() {
     let (report, _) = run_to_end(&s, fast(ScanKind::Quick), Vec::new());
     assert_eq!(s.last_report().as_deref(), Some(&report));
 }
+
+#[test]
+fn scans_reuse_device_facts_instead_of_querying_again() {
+    let s = scanner(MockPlatform::new(vec![10.0]));
+    let mut known = MockPlatform::new(vec![10.0]).info;
+    known.host_name = Availability::Value("REMEMBERED-PC".into());
+    s.remember_device(known.clone());
+    let (report, _) = run_to_end(&s, fast(ScanKind::Quick), history(&[10.0; 30]));
+    assert_eq!(report.device, known);
+}
+
+#[test]
+fn the_first_scan_keeps_the_device_facts_it_gathered() {
+    let s = scanner(MockPlatform::new(vec![10.0]));
+    let (first, _) = run_to_end(&s, fast(ScanKind::Quick), Vec::new());
+    assert_eq!(lock(&s.slot).device.as_ref(), Some(&first.device));
+}

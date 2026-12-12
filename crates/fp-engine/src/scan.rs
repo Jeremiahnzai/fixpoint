@@ -7,7 +7,7 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use fp_model::{Availability, CheckStatus, Finding, MetricsSample, ScanKind, ScanMessage, ScanReport, ScanStage};
+use fp_model::{Availability, CheckStatus, DeviceInfo, Finding, MetricsSample, ScanKind, ScanMessage, ScanReport, ScanStage};
 use fp_platform::{Platform, ScanProbe};
 
 use crate::config::EngineConfig;
@@ -86,6 +86,9 @@ enum Stop {
 struct Slot {
     running: Option<Arc<Cancel>>,
     last: Option<Arc<ScanReport>>,
+    /// Device facts for this session. WMI can take tens of seconds on a busy PC, and that
+    /// delay would push the sampling window past the load the user wants diagnosed.
+    device: Option<DeviceInfo>,
 }
 
 pub struct Scanner {
@@ -117,22 +120,24 @@ impl Scanner {
     /// samples, oldest first.
     pub fn start(&self, plan: ScanPlan, history: Vec<MetricsSample>, sink: Box<dyn Sink<ScanMessage>>) -> bool {
         let cancel = Arc::new(Cancel::default());
-        {
+        let device = {
             let mut slot = lock(&self.slot);
             if slot.running.is_some() {
                 return false;
             }
             slot.running = Some(Arc::clone(&cancel));
-        }
+            slot.device.clone()
+        };
         let (platform, config, slot) = (Arc::clone(&self.platform), Arc::clone(&self.config), Arc::clone(&self.slot));
         let spawned = thread::Builder::new().name("fp-scan".into()).spawn(move || {
             let out = Emitter { sink, cancel: Arc::clone(&cancel) };
-            let result = run(&plan, platform.as_ref(), &config, history, &out, &cancel);
+            let result = run(&plan, platform.as_ref(), &config, history, device, &out, &cancel);
             let msg = {
                 let mut s = lock(&slot);
                 s.running = None;
                 match result {
                     Ok(report) => {
+                        s.device.get_or_insert_with(|| report.device.clone());
                         let msg = ScanMessage::Finished { report: Box::new(report.clone()) };
                         s.last = Some(Arc::new(report));
                         msg
@@ -162,6 +167,12 @@ impl Scanner {
 
     pub fn is_running(&self) -> bool {
         lock(&self.slot).running.is_some()
+    }
+
+    /// Device facts already gathered elsewhere (Overview asks at startup), so scans needn't
+    /// query them again. Memory only (H1).
+    pub fn remember_device(&self, info: DeviceInfo) {
+        lock(&self.slot).device = Some(info);
     }
 
     /// The last finished scan of this session (memory only, H1).
@@ -221,6 +232,7 @@ fn run(
     platform: &dyn Platform,
     cfg: &EngineConfig,
     history: Vec<MetricsSample>,
+    device: Option<DeviceInfo>,
     out: &Emitter,
     cancel: &Cancel,
 ) -> Result<ScanReport, Stop> {
@@ -230,7 +242,7 @@ fn run(
     let mut r = Results { out, checks: Vec::new(), findings: Vec::new(), started: Instant::now(), expected_ms };
 
     r.stage(ScanStage::SystemInfo);
-    let device = platform.device_info();
+    let device = device.unwrap_or_else(|| platform.device_info());
     r.done(ScanStage::SystemInfo, Vec::new());
     cancel.check()?;
 

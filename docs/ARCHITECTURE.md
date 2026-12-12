@@ -51,7 +51,7 @@ overall grade = worst category grade, shown with the reasons that drove it
 
 ## Scans (M4)
 
-`Scanner` runs one scan at a time on its own thread. Stages: system info → storage → startup → power & restart → performance (10 s Quick / 30 s Full at 2 Hz) → scoring. Messages (`Started`, `StageStarted`, `StageDone`, `Progress`, `Finding`, `Finished`, `Cancelled`, `Failed`) stream through a Tauri `Channel`. Cancel is a condvar, so it takes effect within one sample interval; a failed channel send also cancels, so a closed window never leaves a scan running. The last report is kept in memory only (H1) for the Overview and Reports pages.
+`Scanner` runs one scan at a time on its own thread. Stages: system info → storage → startup → power & restart → performance (10 s Quick / 30 s Full at 2 Hz) → scoring. Messages (`Started`, `StageStarted`, `StageDone`, `Progress`, `Finding`, `Finished`, `Cancelled`, `Failed`) stream through a Tauri `Channel`. Cancel is a condvar, so it takes effect within one sample interval; a failed channel send also cancels, so a closed window never leaves a scan running. The last report is kept in memory only (H1) for the Overview and Reports pages. Device facts come from the copy Overview already loaded at startup (or the first scan), not a fresh WMI query: on a busy PC WMI took about 40 s in testing, which pushed the sampling window past the load being diagnosed.
 
 ## Reports (M4)
 

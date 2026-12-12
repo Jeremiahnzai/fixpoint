@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { CircleCheck, ListChecks } from "lucide-react";
+import { useShallow } from "zustand/react/shallow";
 import { Card } from "../../components/ui/Card";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { FindingCard } from "../../components/ui/FindingCard";
@@ -44,7 +45,8 @@ function Chips({ value, onChange, counts, total }: {
 }
 
 export function FindingsPanel() {
-  const { phase, findings, report } = useScan();
+  // Only what this panel shows, so progress ticks don't re-render every finding card.
+  const { phase, findings, report } = useScan(useShallow((s) => ({ phase: s.phase, findings: s.findings, report: s.report })));
   const plainLanguage = useSettings((s) => s.plainLanguage);
   const [filter, setFilter] = useState<CategoryFilter>("all");
   const counts = categoryCounts(findings);

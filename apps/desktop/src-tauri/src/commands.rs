@@ -52,9 +52,14 @@ pub fn startup_elapsed_ms() -> Option<u32> {
 #[tauri::command]
 pub async fn device_info(app: AppHandle) -> DeviceInfo {
     let platform = Arc::clone(&app.state::<AppState>().platform);
-    tauri::async_runtime::spawn_blocking(move || platform.device_info())
-        .await
-        .unwrap_or_else(|e| DeviceInfo::all_error(&format!("Gathering device facts failed: {e}")))
+    match tauri::async_runtime::spawn_blocking(move || platform.device_info()).await {
+        Ok(info) => {
+            // Scans reuse these facts instead of waiting on WMI again.
+            app.state::<AppState>().scanner.remember_device(info.clone());
+            info
+        }
+        Err(e) => DeviceInfo::all_error(&format!("Gathering device facts failed: {e}")),
+    }
 }
 
 /// Start receiving live samples: first the recent history, then one sample per second.

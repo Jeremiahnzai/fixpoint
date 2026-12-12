@@ -34,7 +34,7 @@ describe("a running check", () => {
   it("follows the messages to the end", () => {
     let v = newCheck("d1", 0);
     v = applyDriverMessage(v, { kind: "step", text: "Downloading from Windows Update" });
-    v = applyDriverMessage(v, { kind: "bytes", done: 100, total: 400, percent: 25, bytesPerS: null, etaS: null });
+    v = applyDriverMessage(v, { kind: "bytes", done: 100, total: 400, percent: 25, bytes_per_s: null, eta_s: null });
     expect(v.bytes?.percent).toBe(25);
     for (const line of lines("packageHash")) v = applyDriverMessage(v, { kind: "gate", line });
     expect(v.gate).toHaveLength(8);

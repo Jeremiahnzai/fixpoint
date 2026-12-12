@@ -93,7 +93,7 @@ export function applyDriverMessage(v: CheckView, m: DriverMessage): CheckView {
     case "bytes":
       return {
         ...v,
-        bytes: { done: m.done, total: m.total ?? null, percent: m.percent ?? null, bytesPerS: m.bytesPerS ?? null, etaS: m.etaS ?? null },
+        bytes: { done: m.done ?? 0, total: m.total ?? null, percent: m.percent ?? null, bytesPerS: m.bytes_per_s ?? null, etaS: m.eta_s ?? null },
       };
     case "gate":
       return { ...v, step: "Checking the package", gate: [...v.gate.filter((l) => l.check !== m.line.check), m.line] };

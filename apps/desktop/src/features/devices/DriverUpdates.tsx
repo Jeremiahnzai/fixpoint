@@ -16,11 +16,11 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 function SearchSummary() {
   const last = useDrivers((s) => s.status?.last ?? null);
   if (!last) return null;
-  const when = new Date(last.searchedUnixMs).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  const when = last.searchedUnixMs ? new Date(last.searchedUnixMs).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "—";
   const others = last.unmatched > 0 ? ` · ${plural(last.unmatched, "listing")} for devices that aren't connected` : "";
   return (
     <p className="text-xs text-text-muted">
-      {plural(last.candidates.length, "update")} for this PC's devices · searched at {when}, took {Math.round(last.durationMs / 1000)} s
+      {plural(last.candidates.length, "update")} for this PC's devices · searched at {when}, took {Math.round((last.durationMs ?? 0) / 1000)} s
       {others}
     </p>
   );

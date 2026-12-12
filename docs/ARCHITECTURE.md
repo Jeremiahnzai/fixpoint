@@ -131,6 +131,54 @@ Repair Centre offer ─┴─► policy::admit(plan id) ─► ConfirmSheet ─�
 
 `tests/orchestrator.rs` drives the whole lifecycle against a fake host: success, policy rejection, missing consent, declined elevation, cancel before Running, cancel refused on an unsafe step, partial failure, restart required, the DISM/SFC health stages, a failed restore point that asks first, and rollback (switch off → undo, both verified). `tests/system_host.rs` checks the real host on a mock platform (Windows Security entries are neither offered nor accepted). `tests/vm_repairs.rs` needs `--features vm-tests` and `FIXPOINT_VM=1`, which only the CI runner sets. It runs the real helper on that throwaway VM: it stops WLAN AutoConfig, disables `ROOT\KDNIC\0000` and adds a temporary HKCU Run entry, then checks that each repair ends VerifiedFixed with real before and after readings. It also checks that the restore-point request gets an honest answer, and that the helper itself rejects a service off the allowlist (`WinDefend`).
 
+## Driver updates (M7, §6.6)
+
+`fp-drivers` holds the trust gate, INF parsing, download progress, the session's candidate list and (Windows only) the Windows Update source, catalog and signature checks, staging folders and device properties. It depends only on `fp-model` and the `windows` crate, never on Tauri.
+
+```
+ Settings → Network: lookups on (off by default)
+        │
+ Search (app, unelevated) ── Windows Update Agent: IsInstalled=0 and Type='Driver'
+        │                     match each listing's hardware ID to this PC's hardware or compatible IDs
+        ▼                     listing checks: source · hardware ID · newer (version and date)
+ Found ── "Download & check" ─► fp-helper download-driver (elevated)
+                                 WUA download with real progress → protected staging folder
+                                 → every check on the copy → Gate lines, Staged
+        ▼
+ Verified ── Repair Centre: "Create restore point & install …" ─► fp-helper install-driver
+                                 re-check the folder and every package check → pnputil /add-driver /install
+        ▼
+ Installed ── History: Undo ─► fp-helper remove-driver → pnputil /delete-driver oemNN.inf /uninstall
+```
+
+- **Source.** v1 uses only the Windows Update Agent (`IUpdateSearcher`, `Type='Driver'`), which also covers an organisation's WSUS server when Windows Update is managed. Windows Update doesn't expose download URLs, so FixPoint never builds or follows one (H4). Linux shows driver updates as unavailable with the reason; the OEM registry (`registry.toml`, signed and reviewed) isn't in v1, and Settings lists it as "Not available".
+- **The gate** (`gate::check_package`) runs eight checks in order and reports each with what it found. A failed check rejects the candidate with that reason:
+
+| Check | How it's decided |
+|---|---|
+| Source | On the allowlist (`allowed_sources()`: Windows Update, the organisation's server). |
+| Transport | Windows Update downloaded every byte (HTTPS with certificate checks and its own hash check against signed update metadata). Unreachable or interrupted fails here. |
+| Hardware ID | The listing's ID is one of the device's, and the package's INF lists one of the device's IDs for this processor. |
+| Architecture | The INF has a models section decorated for this processor. An undecorated section counts for 32-bit x86 only, as Windows does. |
+| OS build | A section for this processor fits this Windows version, build and product type (`NTamd64.10.0...19041`, `…0x1`). |
+| Newer | Version higher **and** date not older than the installed driver's (both read from the device again just before). A missing date fails. |
+| Package hash | Every file in the INF's folder (except the catalog and the downloaded cabinet) is a member of the signed catalog: `CryptCATAdminCalcHashFromFileHandle2` (SHA-256, then SHA-1) and `WinVerifyTrust` in catalog mode. An extra file fails too. |
+| Signature | `WinVerifyTrust` on the catalog with whole-chain revocation, and the signer is Microsoft's driver publisher ("Microsoft Windows Hardware Compatibility Publisher" or "Microsoft Windows"). |
+
+  `Approved` can only be made by `check_package` when all eight pass; installing needs one. Before the download only Source, Hardware ID and Newer can be judged; the others show "Checked after the download". The UI says "installable" only after every check passed.
+- **Staging.** The helper downloads through WUA, then `IUpdate::CopyFromCache` copies the package into `%SystemRoot%\Temp\FixPoint-<16 hex>`, created with the DACL `O:BAD:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)` (only SYSTEM and Administrators, protected from inheritance). The checks run on that copy. A rejected package is deleted at once; folders older than 24 hours are removed on every helper run. At install time the helper opens the folder only if it isn't a link or junction, is owned by Administrators or SYSTEM and still has exactly that DACL, then reads the device's IDs, version and date itself (Configuration Manager) and repeats every package check. The INF name and version must match what was checked.
+- **Install** is the `update-driver:<candidate>` repair: Medium risk, so a restore point comes first (H5); steps restore → read the installed driver → re-check → `pnputil /add-driver <inf> /install` → read again. Verified only when the device reports the new version. Exit 3010 means a restart is needed (the result carries `restart_pending`, and a banner reminds the user, with "Remind me in 1 hour" and Dismiss). Exit 259 means Windows ranked the current driver higher: the package is removed again and the outcome says nothing changed.
+- **Rollback.** The install records the driver store name Windows gave the package (`oemNN.inf`, found in pnputil's output by its pattern, so the language doesn't matter). History's Undo runs `remove-driver:<candidate>`: a restore point, then `pnputil /delete-driver oemNN.inf /uninstall`, verified when the device no longer uses that package. The restore point is the second way back.
+- **Progress** (`progress::Meter`): bytes come from `IDownloadJob::GetProgress` every 250 ms. A percentage appears only when Windows Update reports the size; speed and time left only once the rate has been steady for 3 s (each one-second slice within 50 % of the average). Otherwise the bar is indeterminate and the text says "so far".
+- **Device list.** After a search, a device with a found update shows "Possibly outdated", one with a verified update "Update available". Only devices that otherwise look fine change, so a fault is never hidden.
+
+### Tests
+
+- `tests/gate.rs` (every OS), the M7 DoD cases: a wrong hardware ID, a wrong build (including a server-only section), a wrong architecture (x86-only, ARM64-only, undecorated), a bad signature (invalid, or valid from another publisher), a hash mismatch (a file not in the catalog; no catalog), an unreachable source and an interrupted download each reject with their own reason, and a package that passes everything is approved. Also: older or equal versions, an older date, a source off the list.
+- `tests/inf.rs`: decorations, `[Strings]`, quoted `;`, `\` continuations, per-architecture catalogs, UTF-16 with and without a BOM, hostile input.
+- `tests/windows_package.rs` (Windows CI runner, read-only): copies a third-party package from the runner's driver store, checks that it passes every check, then that a changed file, an extra file and a damaged catalog are each rejected.
+- `fp-repair/tests/drivers_host.rs`: lookups refused while off, listing checks, a scripted helper that passes or fails each check, a declined prompt, and install → undo bookkeeping.
+
 ## Windows test-binary manifest
 
 `src-tauri/build.rs` embeds `windows-app-manifest.xml` into every target (app, tests) instead of letting tauri-build add it only to the app. Without Common Controls v6, Rust test binaries that link Tauri fail to start on Windows.

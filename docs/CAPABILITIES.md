@@ -2,14 +2,14 @@
 
 Target levels from spec §9, and what this build actually does. "Not started" means no code exists yet, on any platform.
 
-| Capability | Windows (target) | Linux (target) | macOS (target) | This build (M6) |
+| Capability | Windows (target) | Linux (target) | macOS (target) | This build (M7) |
 |---|---|---|---|---|
 | System info / CPU / RAM / disk | Full | Full | Full | Windows: Full (live CPU, memory, system drive, network; model, OS, CPU, adapters). Linux: implemented, tested in CI only. macOS: not started. |
 | SMART / disk health | Partial | Partial (needs `smartctl`) | ReadOnly | Not started |
 | Battery health / cycles | Full | Full | Full | Windows: Full (charge, power source, design vs full capacity, cycle count via WMI `root\WMI`). Linux: implemented (`power_supply`), CI only. macOS: not started. |
 | Temperatures / fans | Partial | Partial (`hwmon`) | Unsupported in v1 | Not started |
 | Device + driver status | Full | Partial | ReadOnly | Windows: Full, read-only (SetupAPI: every present device incl. disabled, problem code, driver version / date / provider; service state; camera and microphone privacy switches; dependency graphs for 8 features). Linux: partial, CI only (sysfs devices and bound driver module; no service or privacy checks). macOS: not started. |
-| Driver updates | Full (Windows Update) | Partial (fwupd) | Unsupported | Not started (M7) |
+| Driver updates | Full (Windows Update) | Partial (fwupd) | Unsupported | Windows: implemented. Opt-in Windows Update search (Settings → Network, off by default); Download & check in the elevated helper with real progress and all eight trust checks on a protected copy; install as a Medium-risk repair with a restore point, verified by the device's driver version; undo removes the added package (`pnputil /delete-driver /uninstall`). Linux: unavailable with the reason (fwupd not wired yet). macOS: not started. |
 | Restore point / rollback | Full (if enabled) | Partial (Timeshift/snapper) | Unsupported (guided) | Windows: implemented (`SRSetRestorePointW` before medium-risk repairs; when System Restore is off or missing, the app says so and asks before continuing; switching a startup entry off has a one-click verified undo). Linux and macOS: not started. |
 | Repairs (elevated helper, verified outcome) | Full | Partial | Guided | Windows: six repairs (start or restart one of six feature services, turn a disabled device back on, refresh network settings, Disk Cleanup with a fixed preset, switch a startup entry off, DISM + SFC), each with a before and after check; five guides for what FixPoint won't do itself. Linux and macOS: the Repair Centre lists the repairs as unavailable with the reason ("Repairs run on Windows only in this version"); guides still show. |
 | Running processes + End task | Full | Full | Full | Windows: Full (type, CPU share, working set, start time, publisher and description from version info, icons; End task only for eligible user apps, via the OS, never elevated). Linux: implemented, CI only (publisher shown as not available). macOS: not started. |

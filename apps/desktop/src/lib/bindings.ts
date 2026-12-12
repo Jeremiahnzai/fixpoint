@@ -72,19 +72,19 @@ export const commands = {
 	 * Runs on a blocking thread: the OS device list can take a moment to read.
 	 */
 	devicesReport: (options?: InvokeOptions) => __TAURI_INVOKE<DevicesReport_Serialize>("devices_report", undefined, options),
-	driversStatus: (options?: InvokeOptions) => __TAURI_INVOKE<DriverStatus>("drivers_status", undefined, options),
+	driversStatus: (options?: InvokeOptions) => __TAURI_INVOKE<DriverStatus_Serialize>("drivers_status", undefined, options),
 	/** Applies Settings → Network → "Allow driver lookups". */
-	driversConfigure: (allowed: boolean, options?: InvokeOptions) => __TAURI_INVOKE<DriverStatus>("drivers_configure", { allowed }, options),
+	driversConfigure: (allowed: boolean, options?: InvokeOptions) => __TAURI_INVOKE<DriverStatus_Serialize>("drivers_configure", { allowed }, options),
 	/**
 	 * Asks Windows Update which driver updates it has for this PC's devices and runs the
 	 * listing checks. Read-only; takes up to a minute.
 	 */
-	driversSearch: (options?: InvokeOptions) => __TAURI_INVOKE<SearchOutcome>("drivers_search", undefined, options),
+	driversSearch: (options?: InvokeOptions) => __TAURI_INVOKE<SearchOutcome_Serialize>("drivers_search", undefined, options),
 	/**
 	 * Downloads one candidate and runs every trust check on it, streaming progress. Returns
 	 * `false` if another check is already running.
 	 */
-	driversCheck: (key: string, onMessage: Channel<DriverMessage>, options?: InvokeOptions) => __TAURI_INVOKE<boolean>("drivers_check", { key, onMessage }, options),
+	driversCheck: (key: string, onMessage: Channel<DriverMessage_Serialize>, options?: InvokeOptions) => __TAURI_INVOKE<boolean>("drivers_check", { key, onMessage }, options),
 	/**
 	 * Repairs for the last scan's findings first, then the others FixPoint can run. Runs on a
 	 * blocking thread: it reads services, devices and startup entries.
@@ -240,6 +240,17 @@ export type Bottleneck = "cpu" | "memory" | "storage" | "thermalPower" | "startu
 
 export type BuildKind = "debug" | "release";
 
+/**  Where a candidate is in the pipeline. */
+export type CandidateState = 
+/**  The listing passed its checks; the package hasn't been downloaded and checked yet. */
+{ kind: "found" } | 
+/**  A check failed. Nothing is installed. */
+{ kind: "rejected"; check: TrustCheck; reason: string } | 
+/**  Downloaded and every check passed; ready to install. */
+{ kind: "verified" } | 
+/**  Installed this session (see the repair's outcome for the verification). */
+{ kind: "installed" };
+
 export type Capability = {
 	feature: string,
 	platform: Os,
@@ -388,6 +399,55 @@ export type DevicesReport_Serialize = {
 	collectedUnixMs: number | null,
 };
 
+/**  A driver update for one device. */
+export type DriverCandidate = DriverCandidate_Serialize | DriverCandidate_Deserialize;
+
+/**  A driver update for one device. */
+export type DriverCandidate_Deserialize = {
+	/**  Opaque key for this session. */
+	key: string,
+	/**  The device's key on the Drivers & Devices page. */
+	deviceKey: string,
+	deviceName: string,
+	title: string,
+	source: DriverSource,
+	provider?: string | null,
+	/**  Version as the source lists it, before the package is checked. */
+	listedVersion?: string | null,
+	/**  `YYYY-MM-DD`, as the source lists it. */
+	listedDate?: string | null,
+	installed?: DriverDetails_Deserialize | null,
+	/**  The largest download the source expects; `None` when it doesn't say. */
+	sizeBytes?: number | null,
+	state: CandidateState,
+	gate: GateLine_Deserialize[],
+	/**  Set once the package passed every check. */
+	package?: PackageFacts | null,
+};
+
+/**  A driver update for one device. */
+export type DriverCandidate_Serialize = {
+	/**  Opaque key for this session. */
+	key: string,
+	/**  The device's key on the Drivers & Devices page. */
+	deviceKey: string,
+	deviceName: string,
+	title: string,
+	source: DriverSource,
+	provider: string | null,
+	/**  Version as the source lists it, before the package is checked. */
+	listedVersion: string | null,
+	/**  `YYYY-MM-DD`, as the source lists it. */
+	listedDate: string | null,
+	installed: DriverDetails_Serialize | null,
+	/**  The largest download the source expects; `None` when it doesn't say. */
+	sizeBytes: number | null,
+	state: CandidateState,
+	gate: GateLine_Serialize[],
+	/**  Set once the package passed every check. */
+	package: PackageFacts | null,
+};
+
 /**  What the installed driver says about itself. Any part can be missing. */
 export type DriverDetails = DriverDetails_Serialize | DriverDetails_Deserialize;
 
@@ -405,6 +465,78 @@ export type DriverDetails_Serialize = {
 	/**  `YYYY-MM-DD`. */
 	date: string | null,
 	provider: string | null,
+};
+
+/**  Streamed while a package is downloaded and checked. */
+export type DriverMessage = DriverMessage_Serialize | DriverMessage_Deserialize;
+
+/**  Streamed while a package is downloaded and checked. */
+export type DriverMessage_Deserialize = { kind: "step"; text: string } | 
+/**  `percent` only when the size is known; speed and time left only once stable. */
+{ kind: "bytes"; done: number | null; total?: number | null; percent?: number | null; bytes_per_s?: number | null; eta_s?: number | null } | { kind: "gate"; line: GateLine_Deserialize } | { kind: "finished"; candidate: DriverCandidate_Deserialize; summary: string } | 
+/**  The check didn't run or couldn't finish; nothing was kept or installed. */
+{ kind: "failed"; reason: string };
+
+/**  Streamed while a package is downloaded and checked. */
+export type DriverMessage_Serialize = { kind: "step"; text: string } | 
+/**  `percent` only when the size is known; speed and time left only once stable. */
+{ kind: "bytes"; done: number | null; total: number | null; percent: number | null; bytes_per_s: number | null; eta_s: number | null } | { kind: "gate"; line: GateLine_Serialize } | { kind: "finished"; candidate: DriverCandidate_Serialize; summary: string } | 
+/**  The check didn't run or couldn't finish; nothing was kept or installed. */
+{ kind: "failed"; reason: string };
+
+/**  The result of asking the sources for driver updates. */
+export type DriverSearch = DriverSearch_Serialize | DriverSearch_Deserialize;
+
+/**  The result of asking the sources for driver updates. */
+export type DriverSearch_Deserialize = {
+	source: DriverSource,
+	candidates: DriverCandidate_Deserialize[],
+	/**  Updates the source listed that match no device present now (not offered). */
+	unmatched: number,
+	searchedUnixMs: number | null,
+	durationMs: number | null,
+};
+
+/**  The result of asking the sources for driver updates. */
+export type DriverSearch_Serialize = {
+	source: DriverSource,
+	candidates: DriverCandidate_Serialize[],
+	/**  Updates the source listed that match no device present now (not offered). */
+	unmatched: number,
+	searchedUnixMs: number | null,
+	durationMs: number | null,
+};
+
+/**  Where a driver comes from. Only official sources are ever used (H4). */
+export type DriverSource = 
+/**  Microsoft's Windows Update service. */
+{ kind: "windowsUpdate" } | 
+/**  The update server this PC's organisation set up (WSUS); it serves Windows Update content. */
+{ kind: "organisationServer" } | 
+/**  An entry from FixPoint's reviewed OEM registry (`registry.toml`). Empty in v1. */
+{ kind: "registry"; name: string };
+
+/**  What the Drivers page needs to draw the updates panel. */
+export type DriverStatus = DriverStatus_Serialize | DriverStatus_Deserialize;
+
+/**  What the Drivers page needs to draw the updates panel. */
+export type DriverStatus_Deserialize = {
+	/**  Driver lookups contact the source, so they're off until the user turns them on. */
+	lookupsAllowed: boolean,
+	/**  Why driver updates can't be looked up on this OS, if they can't (H8). */
+	unavailable?: string | null,
+	sources: TrustedSource[],
+	last?: DriverSearch_Deserialize | null,
+};
+
+/**  What the Drivers page needs to draw the updates panel. */
+export type DriverStatus_Serialize = {
+	/**  Driver lookups contact the source, so they're off until the user turns them on. */
+	lookupsAllowed: boolean,
+	/**  Why driver updates can't be looked up on this OS, if they can't (H8). */
+	unavailable: string | null,
+	sources: TrustedSource[],
+	last: DriverSearch_Serialize | null,
 };
 
 /**  What happened after "End task". Checked afterwards, never assumed (H7). */
@@ -527,6 +659,25 @@ export type Finding_Serialize = {
 	actionKind: ActionKind,
 };
 
+/**  One line of a candidate's trust report. */
+export type GateLine = GateLine_Serialize | GateLine_Deserialize;
+
+/**  One line of a candidate's trust report. */
+export type GateLine_Deserialize = {
+	check: TrustCheck,
+	/**  `None` when it hasn't been checked yet (the package checks need the download). */
+	passed?: boolean | null,
+	detail: string,
+};
+
+/**  One line of a candidate's trust report. */
+export type GateLine_Serialize = {
+	check: TrustCheck,
+	/**  `None` when it hasn't been checked yet (the package checks need the download). */
+	passed: boolean | null,
+	detail: string,
+};
+
 /**  Category / overall grade (§6.2). Shown as a word, never as a percentage. */
 export type Grade = "healthy" | "attention" | "critical";
 
@@ -647,6 +798,18 @@ export type Os = "windows" | "linux" | "macos" | "other";
  *  that rule is enforced in `fp-repair` (M6).
  */
 export type Outcome = "verifiedFixed" | "improved" | "restartRequired" | "failed" | "unableToVerify" | "hardwareOrVendorNeeded";
+
+/**  What the checked package says about itself. */
+export type PackageFacts = {
+	/**  The INF file name inside the package. */
+	inf: string,
+	version: string,
+	/**  `YYYY-MM-DD`. */
+	date: string,
+	/**  The catalog's signer. */
+	signer: string,
+	files: number,
+};
 
 export type PowerSource = "ac" | "battery" | "unknown";
 
@@ -958,6 +1121,15 @@ export type ScanStage = "systemInfo" | "storage" | "startup" | "powerRestart" |
 /**  Device list, problem codes and feature dependency graphs (M5). */
 "devices" | "performance" | "scoring";
 
+/**  The answer to a search: the candidates, or why there are none to show. */
+export type SearchOutcome = SearchOutcome_Serialize | SearchOutcome_Deserialize;
+
+/**  The answer to a search: the candidates, or why there are none to show. */
+export type SearchOutcome_Deserialize = { kind: "done"; search: DriverSearch_Deserialize } | { kind: "failed"; reason: string };
+
+/**  The answer to a search: the candidates, or why there are none to show. */
+export type SearchOutcome_Serialize = { kind: "done"; search: DriverSearch_Serialize } | { kind: "failed"; reason: string };
+
 export type Severity = "info" | "low" | "medium" | "high" | "critical";
 
 export type Step = {
@@ -978,6 +1150,33 @@ export type StorageReading = {
 
 /**  Whether foreground tracking can work in this session. */
 export type TrackingSupport = { kind: "supported" } | { kind: "unsupported"; reason: string };
+
+/**  One condition of the trust gate (§6.6). A candidate is installable only if all pass. */
+export type TrustCheck = 
+/**  The source is on the allowlist. */
+"source" | 
+/**  It was fetched over a verified channel, completely. */
+"transport" | 
+/**  The package is made for this device's hardware ID. */
+"hardwareId" | 
+/**  The package has a section for this PC's processor architecture. */
+"architecture" | 
+/**  This PC's Windows build is one the package supports. */
+"osBuild" | 
+/**  It's newer than the installed driver. */
+"newer" | 
+/**  Every file matches the hashes in the package's signed catalog. */
+"packageHash" | 
+/**  The catalog's signature is valid and the signer is the expected publisher. */
+"signature";
+
+/**  A source FixPoint may use, for Settings → Network. */
+export type TrustedSource = {
+	name: string,
+	detail: string,
+	/**  Whether this build can use it on this OS. */
+	available: boolean,
+};
 
 export type UsageConfig = {
 	/**  Off by default. Nothing is recorded unless the user turns this on. */
@@ -1039,44 +1238,3 @@ function makeEvent<TListen, TEmit = TListen>(name: string, serialize?: (payload:
 
     return Object.assign(fn, base);
 }
-
-export type DriverSource = { kind: "windowsUpdate" } | { kind: "organisationServer" } | { kind: "registry"; name: string };
-
-export type TrustCheck = "source" | "transport" | "hardwareId" | "architecture" | "osBuild" | "newer" | "packageHash" | "signature";
-
-export type GateLine = { check: TrustCheck; passed?: boolean | null; detail: string };
-
-export type CandidateState = { kind: "found" } | { kind: "rejected"; check: TrustCheck; reason: string } | { kind: "verified" } | { kind: "installed" };
-
-export type PackageFacts = { inf: string; version: string; date: string; signer: string; files: number };
-
-export type DriverCandidate = {
-	key: string;
-	deviceKey: string;
-	deviceName: string;
-	title: string;
-	source: DriverSource;
-	provider?: string | null;
-	listedVersion?: string | null;
-	listedDate?: string | null;
-	installed?: DriverDetails | null;
-	sizeBytes?: number | null;
-	state: CandidateState;
-	gate: GateLine[];
-	package?: PackageFacts | null;
-};
-
-export type DriverSearch = { source: DriverSource; candidates: DriverCandidate[]; unmatched: number; searchedUnixMs: number; durationMs: number };
-
-export type TrustedSource = { name: string; detail: string; available: boolean };
-
-export type DriverStatus = { lookupsAllowed: boolean; unavailable?: string | null; sources: TrustedSource[]; last?: DriverSearch | null };
-
-export type SearchOutcome = { kind: "done"; search: DriverSearch } | { kind: "failed"; reason: string };
-
-export type DriverMessage =
-	| { kind: "step"; text: string }
-	| { kind: "bytes"; done: number; total?: number | null; percent?: number | null; bytesPerS?: number | null; etaS?: number | null }
-	| { kind: "gate"; line: GateLine }
-	| { kind: "finished"; candidate: DriverCandidate; summary: string }
-	| { kind: "failed"; reason: string };

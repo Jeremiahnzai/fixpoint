@@ -782,6 +782,7 @@ checksum = "4bdf85a5bc8b49a7a104626cda0d7687a65acf630529b5486b88f92a0d1160c1"
 name = "fixpoint-desktop"
 version = "0.1.0"
 dependencies = [
+ "fp-drivers",
  "fp-engine",
  "fp-model",
  "fp-platform",
@@ -861,6 +862,8 @@ name = "fp-drivers"
 version = "0.1.0"
 dependencies = [
  "fp-model",
+ "windows",
+ "windows-core",
 ]
 
 [[package]]
@@ -878,6 +881,7 @@ dependencies = [
 name = "fp-helper"
 version = "0.1.0"
 dependencies = [
+ "fp-drivers",
  "fp-model",
  "serde_json",
 ]
@@ -909,6 +913,7 @@ dependencies = [
 name = "fp-repair"
 version = "0.1.0"
 dependencies = [
+ "fp-drivers",
  "fp-engine",
  "fp-model",
  "fp-platform",

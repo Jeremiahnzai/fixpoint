@@ -64,7 +64,9 @@ fn a_sustained_minute_of_load_is_a_finding_streamed_before_the_report() {
     let (report, msgs) = run_to_end(&scanner(MockPlatform::new(vec![95.0])), fast(ScanKind::Quick), history(&[95.0; 50]));
     let f = report.findings.iter().find(|f| f.id == "cpu.sustained").expect("cpu finding");
     assert!(!f.evidence.is_empty() && f.confidence > 0.0);
-    assert!(report.sampled_s >= 55, "history was merged: {}", report.sampled_s);
+    // 50 s of history before t = 0, plus however many 1 s mock samples the runner's timer
+    // fits into the 100 ms window (fewer on macOS runners). The scan alone spans ≤ 10 s.
+    assert!(report.sampled_s >= 50, "history was merged: {}", report.sampled_s);
     let streamed = msgs.iter().position(|m| matches!(m, ScanMessage::Finding { finding } if finding.id == "cpu.sustained"));
     let done = msgs.iter().position(|m| matches!(m, ScanMessage::Finished { .. }));
     assert!(streamed.unwrap() < done.unwrap());

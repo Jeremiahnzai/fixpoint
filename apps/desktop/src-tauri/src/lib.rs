@@ -5,6 +5,7 @@
 //! TypeScript bindings (`apps/desktop/src/lib/bindings.ts`).
 
 mod commands;
+mod device_cmds;
 mod live;
 mod scan_cmds;
 mod usage_cmds;
@@ -60,6 +61,7 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             scan_cmds::last_scan,
             scan_cmds::report_preview,
             scan_cmds::export_report,
+            device_cmds::devices_report,
         ])
         // Model types the UI already renders, exported ahead of the commands that use them.
         .typ::<fp_model::Finding>()
@@ -161,6 +163,7 @@ mod tests {
             "lastScan",
             "reportPreview",
             "exportReport",
+            "devicesReport",
         ] {
             assert!(text.contains(command), "{command} must be exported");
         }

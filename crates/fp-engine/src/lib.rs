@@ -2,11 +2,18 @@
 //! (spec §6.1, §6.2, §6.5).
 //!
 //! M2: live metrics stream and ring-buffer statistics. M3: the process stream and opt-in
-//! screen time. M4: rules, evidence fusion, scoring and scans. Dependency graphs land in M5.
+//! screen time. M4: rules, evidence fusion, scoring and scans. M5: device classification
+//! (`devices`) and feature dependency graphs (`graphs`, `features`, `guided`).
 //! This crate must never depend on Tauri.
 
 pub mod config;
+pub mod devices;
+pub mod features;
 pub mod fusion;
+pub mod graphs;
+#[cfg(test)]
+mod graphs_tests;
+pub mod guided;
 pub mod metrics;
 pub mod processes;
 pub mod ring;

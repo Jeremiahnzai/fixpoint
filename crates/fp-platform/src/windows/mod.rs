@@ -3,6 +3,8 @@
 //! `GetSystemPowerStatus` for live battery state and WMI for static facts (model, OS
 //! edition, battery capacity, network adapters).
 
+mod device_probe;
+mod devices;
 mod disk;
 mod ffi;
 mod foreground;
@@ -14,7 +16,9 @@ mod power_mode;
 mod procs;
 mod registry;
 mod scan;
+mod services;
 mod startup;
+mod wifi;
 mod wmi_info;
 
 pub use foreground::local_today;
@@ -23,7 +27,7 @@ use fp_model::{Availability, DeviceInfo, EndOutcome};
 
 use crate::common::{self, NetFilter, SysinfoSampler};
 use crate::processes::SysinfoLister;
-use crate::{ForegroundProbe, MetricsSampler, Platform, ProcessLister, ScanProbe};
+use crate::{DeviceProbe, ForegroundProbe, MetricsSampler, Platform, ProcessLister, ScanProbe};
 
 pub(crate) struct WindowsPlatform;
 
@@ -80,5 +84,9 @@ impl Platform for WindowsPlatform {
 
     fn scan_probe(&self) -> Box<dyn ScanProbe> {
         Box::new(scan::WinScanProbe::default())
+    }
+
+    fn device_probe(&self) -> Box<dyn DeviceProbe> {
+        Box::new(device_probe::WinDeviceProbe)
     }
 }

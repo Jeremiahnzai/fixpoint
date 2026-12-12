@@ -12,3 +12,7 @@ fp-platform.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 toml = { version = "1", default-features = false, features = ["std", "parse", "serde"] }
+
+[features]
+# Tests that change device state. Run only in a throwaway VM (§11); see tests/vm_disabled_device.rs.
+vm-tests = []

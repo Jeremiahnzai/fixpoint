@@ -74,6 +74,10 @@ impl Platform for LinuxPlatform {
     fn scan_probe(&self) -> Box<dyn ScanProbe> {
         Box::new(crate::linux_scan::LinuxScanProbe::default())
     }
+
+    fn device_probe(&self) -> Box<dyn crate::DeviceProbe> {
+        Box::new(crate::linux_devices::LinuxDeviceProbe)
+    }
 }
 
 fn power_supplies() -> Vec<PathBuf> {

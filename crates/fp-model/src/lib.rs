@@ -14,7 +14,10 @@ mod system;
 mod usage;
 
 pub use availability::Availability;
-pub use device::DeviceState;
+pub use device::{
+    Advice, Device, DeviceGroup, DeviceState, DevicesReport, DriverDetails, FeatureGraph, FeatureId,
+    FeatureVerdict, GraphNode, GuidedCheck, NodeLayer, NodeStatus,
+};
 pub use finding::{ActionKind, Category, Evidence, Finding, Grade, Severity};
 pub use live::{
     BatteryHealth, BatteryReading, DeviceInfo, LiveMessage, MemoryReading, MetricsSample,

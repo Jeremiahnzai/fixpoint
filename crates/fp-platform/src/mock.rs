@@ -8,8 +8,10 @@ use fp_model::{
     ProcessKind, TrackingSupport,
 };
 
+pub use crate::mock_devices::{raw_device, MockDevices, RUNNING};
+use crate::mock_devices::MockDeviceProbe;
 use crate::{
-    ForegroundProbe, MetricsSampler, Platform, PowerState, ProcessLister, RestartSignal, ScanProbe, StartupList,
+    DeviceProbe, ForegroundProbe, MetricsSampler, Platform, PowerState, ProcessLister, RestartSignal, ScanProbe, StartupList,
     SystemIdentity, VolumeInfo,
 };
 
@@ -42,6 +44,8 @@ pub struct MockPlatform {
     pub foreground: Vec<Option<String>>,
     /// What scan probes report.
     pub scan: MockScan,
+    /// What device probes report.
+    pub devices: MockDevices,
 }
 
 /// Scripted scan readings. The defaults describe a healthy machine.
@@ -130,6 +134,7 @@ impl MockPlatform {
             process_frames: Vec::new(),
             foreground: Vec::new(),
             scan: MockScan::default(),
+            devices: MockDevices::default(),
         }
     }
 }
@@ -166,6 +171,10 @@ impl Platform for MockPlatform {
 
     fn scan_probe(&self) -> Box<dyn ScanProbe> {
         Box::new(MockScanProbe { script: self.scan.clone(), next: 0 })
+    }
+
+    fn device_probe(&self) -> Box<dyn DeviceProbe> {
+        Box::new(MockDeviceProbe(self.devices.clone()))
     }
 }
 

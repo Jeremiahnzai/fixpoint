@@ -11,6 +11,7 @@ use fp_model::{Availability, CheckStatus, DeviceInfo, Finding, MetricsSample, Sc
 use fp_platform::{Platform, ScanProbe};
 
 use crate::config::EngineConfig;
+use crate::{features, graphs};
 use crate::rules::{self, PerfInputs, ProcFrame, RuleOutput};
 use crate::scoring;
 use crate::stream::Sink;
@@ -261,6 +262,14 @@ fn run(
     let a = r.add(rules::power(&probe.power(), cfg));
     let b = r.add(rules::restart(&probe.restart_signals(), &probe.uptime_s(), cfg));
     r.done(ScanStage::PowerRestart, vec![a, b]);
+    cancel.check()?;
+
+    r.stage(ScanStage::Devices);
+    let facts = graphs::gather(&mut *platform.device_probe());
+    let feature_graphs = features::all(&facts);
+    let a = r.add(rules::device_problems(&facts, cfg));
+    let b = r.add(rules::feature_failures(&feature_graphs, cfg));
+    r.done(ScanStage::Devices, vec![a, b]);
     cancel.check()?;
 
     r.stage(ScanStage::Performance);

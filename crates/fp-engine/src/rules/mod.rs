@@ -2,9 +2,11 @@
 //! findings. A finding can only be built through [`Draft::finish`], which refuses one without
 //! evidence or without a corroborating signal, and computes confidence and priority (§6.2).
 
+mod devices;
 mod perf;
 mod system;
 
+pub use devices::{advice_text, device_problems, feature_failures};
 pub use perf::{cpu, disk, memory, PerfInputs, ProcFrame, Series};
 pub use system::{power, restart, space, startup};
 

@@ -164,6 +164,28 @@ pub(crate) fn values(root: Hkey, path: &str) -> Result<Vec<(String, Vec<u8>)>, R
     Ok(out)
 }
 
+/// `RRF_RT_REG_SZ`: accept only string values.
+const RRF_RT_REG_SZ: u32 = 0x0000_0002;
+
+/// A string value, or `Ok(None)` if the key or value doesn't exist.
+pub(crate) fn string_value(root: Hkey, path: &str, name: &str) -> Result<Option<String>, RegError> {
+    let (sub, value) = (wide(path), wide(name));
+    let mut buf = vec![0u16; 256];
+    let mut len = u32::try_from(buf.len() * 2).unwrap_or(u32::MAX);
+    // SAFETY: strings are NUL-terminated; `buf` holds `len` bytes and outlives the call.
+    let code = unsafe {
+        RegGetValueW(root, sub.as_ptr(), value.as_ptr(), RRF_RT_REG_SZ, ptr::null_mut(), buf.as_mut_ptr().cast(), &mut len)
+    };
+    match code {
+        ERROR_SUCCESS => {
+            let chars = (len as usize / 2).min(buf.len());
+            Ok(Some(String::from_utf16_lossy(&buf[..chars]).trim_end_matches('\0').to_owned()))
+        }
+        ERROR_FILE_NOT_FOUND => Ok(None),
+        code => Err(map_err(code)),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -177,5 +199,8 @@ mod tests {
         assert_eq!(value_exists(HKEY_LOCAL_MACHINE, path, "NoSuchValue-FixPoint"), Ok(false));
         assert_eq!(key_exists(HKEY_CURRENT_USER, r"Software\NoSuchKey-FixPoint"), Ok(false));
         assert!(values(HKEY_LOCAL_MACHINE, path).unwrap().iter().any(|(n, _)| n == "CurrentBuild"));
+        let build = string_value(HKEY_LOCAL_MACHINE, path, "CurrentBuild").unwrap().unwrap();
+        assert!(build.parse::<u32>().is_ok(), "{build}");
+        assert_eq!(string_value(HKEY_LOCAL_MACHINE, path, "NoSuchValue-FixPoint"), Ok(None));
     }
 }

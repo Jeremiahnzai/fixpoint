@@ -67,6 +67,33 @@ impl Platform for OtherPlatform {
     fn scan_probe(&self) -> Box<dyn ScanProbe> {
         Box::new(OtherScanProbe)
     }
+
+    fn device_probe(&self) -> Box<dyn crate::DeviceProbe> {
+        Box::new(OtherDeviceProbe)
+    }
+}
+
+/// No device adapter on this OS yet; every answer says so.
+struct OtherDeviceProbe;
+
+const NOT_YET: &str = "Device checks aren't available on this operating system yet";
+
+impl crate::DeviceProbe for OtherDeviceProbe {
+    fn devices(&mut self) -> Result<Vec<crate::RawDevice>, String> {
+        Err(NOT_YET.into())
+    }
+
+    fn service(&mut self, _role: crate::ServiceRole) -> crate::ServiceReading {
+        crate::ServiceReading { display: String::new(), status: Availability::not_supported(NOT_YET) }
+    }
+
+    fn consent(&mut self, _kind: crate::ConsentKind) -> Availability<crate::Consent> {
+        Availability::not_supported(NOT_YET)
+    }
+
+    fn wifi_links(&mut self) -> Availability<Vec<bool>> {
+        Availability::not_supported(NOT_YET)
+    }
 }
 
 /// Free space and uptime come from sysinfo; the rest has no adapter on this OS yet.

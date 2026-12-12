@@ -7,7 +7,9 @@
 mod common;
 #[cfg(any(windows, test))]
 mod encode;
+mod devices;
 pub mod mock;
+mod mock_devices;
 mod processes;
 mod scan;
 
@@ -15,6 +17,8 @@ mod scan;
 mod linux;
 #[cfg(target_os = "linux")]
 mod linux_apps;
+#[cfg(target_os = "linux")]
+mod linux_devices;
 #[cfg(target_os = "linux")]
 mod linux_scan;
 #[cfg(not(any(windows, target_os = "linux")))]
@@ -26,6 +30,10 @@ use std::sync::Arc;
 
 use fp_model::{DeviceInfo, EndOutcome, MetricsSample, Os, ProcessInfo, TrackingSupport};
 
+pub use devices::{
+    Consent, ConsentKind, DeviceProbe, RawCondition, RawDevice, RunState, ServiceReading, ServiceRole, ServiceStatus,
+    StartType,
+};
 pub use scan::{
     PowerMode, PowerProfile, PowerState, RestartSignal, ScanProbe, StartupItem, StartupList, VolumeInfo,
 };
@@ -67,6 +75,8 @@ pub trait Platform: Send + Sync {
     fn app_icon(&self, exe_path: &str) -> Option<String>;
     /// Probes for a diagnostics scan. Cheap: nothing is read until a probe method runs.
     fn scan_probe(&self) -> Box<dyn ScanProbe>;
+    /// Device, service and privacy-setting facts (M5). Cheap until a method runs.
+    fn device_probe(&self) -> Box<dyn DeviceProbe>;
 }
 
 /// Lists running processes. CPU shares are computed between consecutive calls.

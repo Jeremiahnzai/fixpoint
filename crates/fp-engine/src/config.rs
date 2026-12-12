@@ -17,6 +17,7 @@ pub struct EngineConfig {
     pub startup: Startup,
     pub power: Power,
     pub restart: Restart,
+    pub devices: Devices,
 }
 
 #[derive(Debug, Clone, PartialEq, Deserialize)]
@@ -107,6 +108,14 @@ pub struct Restart {
     pub w_weak: f64,
 }
 
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Devices {
+    pub user_impact: f64,
+    pub w_problem_code: f64,
+    pub w_graph: f64,
+}
+
 impl EngineConfig {
     pub fn parse(text: &str) -> Result<Self, String> {
         let c: Self = toml::from_str(text).map_err(|e| e.to_string())?;
@@ -140,6 +149,9 @@ impl EngineConfig {
             ("restart.w_weak", self.restart.w_weak),
             ("startup.w_count", self.startup.w_count),
             ("space.w_reading", self.space.w_reading),
+            ("devices.w_problem_code", self.devices.w_problem_code),
+            ("devices.w_graph", self.devices.w_graph),
+            ("devices.user_impact", self.devices.user_impact),
         ];
         if let Some((name, _)) = unit.iter().find(|(_, v)| !(0.0..=1.0).contains(v)) {
             return Err(format!("{name} must be between 0 and 1"));

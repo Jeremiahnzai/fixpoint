@@ -71,3 +71,10 @@ w_mode = 0.6
 user_impact = 0.3
 w_strong = 0.7
 w_weak = 0.3
+
+[devices]
+user_impact = 0.5
+# The OS's own problem code for a device: read directly, not inferred.
+w_problem_code = 0.9
+# A feature's dependency graph failed at a service or a setting FixPoint read directly.
+w_graph = 0.8

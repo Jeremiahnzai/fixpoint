@@ -51,6 +51,14 @@ jobs:
       - run: cargo check --workspace --all-targets
       - run: cargo clippy --workspace --all-targets -- -D warnings
       - run: cargo test --workspace
+      # M5 DoD. Disables and re-enables a harmless virtual device, so it runs only here, on
+      # a throwaway runner VM, never on a real PC (§11, H6).
+      - name: VM only - a disabled device is detected as Disabled
+        env:
+          FIXPOINT_VM: "1"
+        run: |
+          cargo clippy -p fp-engine --features vm-tests --all-targets -- -D warnings
+          cargo test -p fp-engine --features vm-tests --test vm_disabled_device -- --nocapture
       - name: Generated TypeScript bindings are committed and current
         shell: bash
         run: git diff --exit-code -- apps/desktop/src/lib/bindings.ts

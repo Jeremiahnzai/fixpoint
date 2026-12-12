@@ -32,16 +32,19 @@ pub enum ScanStage {
     Storage,
     Startup,
     PowerRestart,
+    /// Device list, problem codes and feature dependency graphs (M5).
+    Devices,
     Performance,
     Scoring,
 }
 
 impl ScanStage {
-    pub const ALL: [ScanStage; 6] = [
+    pub const ALL: [ScanStage; 7] = [
         Self::SystemInfo,
         Self::Storage,
         Self::Startup,
         Self::PowerRestart,
+        Self::Devices,
         Self::Performance,
         Self::Scoring,
     ];

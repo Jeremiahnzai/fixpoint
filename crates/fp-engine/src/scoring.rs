@@ -56,7 +56,7 @@ fn by_priority(mut v: Vec<&Finding>) -> Vec<&Finding> {
 
 fn not_checked_reason(category: Category, unavailable: &[&str]) -> String {
     match (category, unavailable.is_empty()) {
-        (Category::DriversDevices, true) => "Device and driver checks come in a later update".into(),
+        (Category::DriversDevices, true) => "Device checks didn't run in this scan".into(),
         (Category::SecurityPosture, true) => "Security settings aren't checked in this version".into(),
         (_, true) => "No check for this category ran".into(),
         (_, false) => unavailable.join("; "),

@@ -79,7 +79,7 @@ fn unchecked_categories_are_never_healthy() {
     let status = |c: Category| &cats.iter().find(|r| r.category == c).unwrap().status;
     assert!(matches!(status(Category::Storage), CategoryStatus::Graded { grade: Grade::Healthy, .. }));
     assert_eq!(status(Category::Memory), &CategoryStatus::NotChecked { reason: "no data".into() });
-    assert!(matches!(status(Category::DriversDevices), CategoryStatus::NotChecked { reason } if reason.contains("later update")));
+    assert!(matches!(status(Category::DriversDevices), CategoryStatus::NotChecked { reason } if reason.contains("didn't run")));
 }
 
 #[test]

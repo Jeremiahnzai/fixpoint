@@ -47,15 +47,49 @@ overall grade = worst category grade, shown with the reasons that drove it
 
 **Every finding has evidence and a confidence.** `Draft::finish` refuses to build a finding with no evidence rows or zero confidence. The top 3 contributing processes are named as evidence, as a share of total CPU, never as a judgement about the program (H10).
 
-**Categories.** CPU → CPU & GPU; memory → Memory; disk activity and low space → Storage; startup apps, power mode and pending restart → Performance. Drivers and Security are reported as "not checked" with a reason until later milestones, so they never count as Healthy.
+**Categories.** CPU → CPU & GPU; memory → Memory; disk activity and low space → Storage; startup apps, power mode and pending restart → Performance. Device problems and feature failures at a service or setting → Drivers & devices (M5). Security is reported as "not checked" with a reason until a later milestone, so it never counts as Healthy.
 
 ## Scans (M4)
 
-`Scanner` runs one scan at a time on its own thread. Stages: system info → storage → startup → power & restart → performance (10 s Quick / 30 s Full at 2 Hz) → scoring. Messages (`Started`, `StageStarted`, `StageDone`, `Progress`, `Finding`, `Finished`, `Cancelled`, `Failed`) stream through a Tauri `Channel`. Cancel is a condvar, so it takes effect within one sample interval; a failed channel send also cancels, so a closed window never leaves a scan running. The last report is kept in memory only (H1) for the Overview and Reports pages. Device facts come from the copy Overview already loaded at startup (or the first scan), not a fresh WMI query: on a busy PC WMI took about 40 s in testing, which pushed the sampling window past the load being diagnosed.
+`Scanner` runs one scan at a time on its own thread. Stages: system info → storage → startup → power & restart → devices → performance (10 s Quick / 30 s Full at 2 Hz) → scoring. Messages (`Started`, `StageStarted`, `StageDone`, `Progress`, `Finding`, `Finished`, `Cancelled`, `Failed`) stream through a Tauri `Channel`. Cancel is a condvar, so it takes effect within one sample interval; a failed channel send also cancels, so a closed window never leaves a scan running. The last report is kept in memory only (H1) for the Overview and Reports pages. Device facts come from the copy Overview already loaded at startup (or the first scan), not a fresh WMI query: on a busy PC WMI took about 40 s in testing, which pushed the sampling window past the load being diagnosed.
 
 ## Reports (M4)
 
-`fp-report` renders a `ScanReport` to HTML (inline CSS, no scripts), Markdown or plain text. Redaction runs on the rendered text and is on by default: device and user names (whole words), file paths (drive, UNC and home prefixes; drive roots are kept), and network addresses (IPv4, IPv6, MAC). Serial numbers and hardware IDs are never collected, so that switch is fixed on. Export uses the native Save dialog; nothing is uploaded.
+`fp-report` renders a `ScanReport` to HTML (inline CSS, no scripts), Markdown or plain text. Redaction runs on the rendered text and is on by default: device and user names (whole words), file paths (drive, UNC and home prefixes; drive roots are kept), and network addresses (IPv4, IPv6, MAC). Hardware and instance IDs (`PCI\VEN_…`, `USB\VID_…` and other bus prefixes) are replaced with `[hardware ID]`; device findings only ever carry the masked form, and instance IDs never leave Rust. Export uses the native Save dialog; nothing is uploaded.
+
+## Devices and dependency graphs (M5, §5, §6.5)
+
+`fp-platform` reads devices read-only: SetupAPI on Windows (every present device, disabled ones included, with node status, problem code and the driver's version, date and provider), the service manager opened with connect and query rights only, the camera and microphone privacy switches from `CapabilityAccessManager\ConsentStore`, and Wi-Fi link state from `GetIfTable2`. On Linux, sysfs (`/sys/class/net`, `bluetooth`, `sound`, `video4linux`, `input`, the bound driver module).
+
+`fp-engine::devices` maps the OS problem code to a `DeviceState` (§5) with an explanation and advice that matches the cause:
+
+| Code | State | Advice |
+|---|---|---|
+| 22 | Disabled | Turn it back on (not a driver problem) |
+| 29 | Disabled | Firmware (BIOS/UEFI) setting |
+| 1, 28 / 18 | DriverMissing | Install / reinstall the driver |
+| 3, 10, 19, 31, 37, 39, 40, 48, 52 | DriverError | Reinstall the driver |
+| 32 | DriverError | The driver's start setting |
+| 24, 43 | PossibleHardwareFault | Reconnect or have it checked |
+| 14, 21, 45, 47, others | UnableToVerify | None, or a guided check |
+
+The UI gets an opaque key (FNV-1a of the instance ID) and the first hardware ID with everything after vendor and device masked. `PossiblyOutdated` and `UpdateAvailable` need a trusted driver source and aren't produced before M7.
+
+`fp-engine::graphs` and `features` build one chain per feature, bottom-up: hardware → driver → service → configuration → observable test. Each node is ✓ / ✗ / ?. The walk reports the **lowest failed node**, and the feature's advice is that node's advice, so a privacy switch or a stopped service can never produce driver advice (tested for every case and every feature in `graphs_tests.rs`). A missing hardware node means "not on this PC", not a failure. Nodes FixPoint can't read are `Unknown` and come with a guided check (`guided.rs`).
+
+| Feature | Read automatically | Guided |
+|---|---|---|
+| Wi-Fi | adapter, driver, WLAN AutoConfig, connected (implies the radio is on) | Airplane mode, radio switch |
+| Bluetooth | radio (profile and enumerator devices excluded), driver, Bluetooth Support Service (starts on demand) | switch, pairing |
+| Mobile hotspot | Wi-Fi adapter, driver, WLAN AutoConfig + Mobile Hotspot Service | network allows sharing, a device joins |
+| Sound output / Microphone | sound hardware, driver, Windows Audio + Endpoint Builder, an enabled endpoint, microphone privacy switch | hearing it / input level |
+| Camera | camera, driver, Frame Server, camera privacy switch | a picture in the Camera app |
+| Touchpad | a device named as one (a generically named one is "can't verify", not "absent"), driver | on/off switch, Fn toggle |
+| Keyboard Fn / backlight | keyboard, driver | the backlight key and Fn keys (firmware and maker software) |
+
+A scan's Devices stage runs two checks: device problems (Disabled Low, DriverMissing / DriverError Medium, PossibleHardwareFault High; audio endpoints are left to the graphs, since people switch unused outputs off on purpose) and feature failures at a service or setting. A feature that fails at its driver is already covered by the device finding, so it isn't reported twice.
+
+The disabled-device test (`crates/fp-engine/tests/vm_disabled_device.rs`) disables a harmless virtual device with `pnputil` and turns it back on. It needs `--features vm-tests` and `FIXPOINT_VM=1`, and only the CI runner (a throwaway VM) sets both (§11, H6).
 
 ## Elevation (§6.3)
 

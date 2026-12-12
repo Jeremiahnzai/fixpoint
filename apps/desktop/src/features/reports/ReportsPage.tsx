@@ -12,11 +12,7 @@ import { FORMAT_LABEL, generatedAt, outcomeText, useReportUi } from "./reportSto
 
 const REDACTIONS: { id: keyof Redaction; label: string; disabledReason?: string }[] = [
   { id: "names", label: "Hide computer and user names" },
-  {
-    id: "serials",
-    label: "Hide serial numbers and hardware IDs",
-    disabledReason: "Reports don't contain serial numbers or hardware IDs yet. Device checks that read them come in a later update.",
-  },
+  { id: "serials", label: "Hide serial numbers and hardware IDs" },
   { id: "paths", label: "Hide file paths" },
   { id: "network", label: "Hide network names and addresses" },
 ];

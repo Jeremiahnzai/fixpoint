@@ -10,6 +10,7 @@ export const PLANNED_STAGES: readonly ScanStage[] = [
   "storage",
   "startup",
   "powerRestart",
+  "devices",
   "performance",
   "scoring",
 ];
@@ -24,6 +25,8 @@ export function stageLabel(stage: ScanStage, kind: ScanKind | null): string {
       return "Check startup apps";
     case "powerRestart":
       return "Check power settings and pending restarts";
+    case "devices":
+      return "Check devices and what they need to work";
     case "performance":
       return kind === "full" ? "Sample performance for 30 seconds" : "Sample performance for 10 seconds";
     case "scoring":

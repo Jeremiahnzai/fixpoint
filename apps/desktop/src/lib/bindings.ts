@@ -67,6 +67,11 @@ export const commands = {
 	reportPreview: (format: ReportFormat, redaction: Redaction, generatedAt: string, options?: InvokeOptions) => __TAURI_INVOKE<string | null>("report_preview", { format, redaction, generatedAt }, options),
 	/** Ask where to save, then write the report there. Nothing is written without the dialog. */
 	exportReport: (format: ReportFormat, redaction: Redaction, generatedAt: string, options?: InvokeOptions) => __TAURI_INVOKE<ExportOutcome>("export_report", { format, redaction, generatedAt }, options),
+	/**
+	 * Every present device with its classification, plus one dependency graph per feature.
+	 * Runs on a blocking thread: the OS device list can take a moment to read.
+	 */
+	devicesReport: (options?: InvokeOptions) => __TAURI_INVOKE<DevicesReport_Serialize>("devices_report", undefined, options),
 };
 
 /** Built-in Tauri events */
@@ -107,6 +112,26 @@ export const tauriEvents = {
 
 /* Types */
 export type ActionKind = "automatic" | "confirm" | "manual";
+
+/**
+ *  What to do about a device or a feature. Advice follows the layer that failed, so a
+ *  configuration problem never gets driver advice (M5 DoD).
+ */
+export type Advice = { kind: "noAction" } | 
+/**  The device is turned off in Device Manager. */
+{ kind: "reEnableDevice" } | 
+/**  No driver is installed. */
+{ kind: "installDriver" } | 
+/**  A driver is installed but failed. */
+{ kind: "reinstallDriver" } | 
+/**  The device reports a fault the driver can't fix. */
+{ kind: "checkHardware" } | 
+/**  A system service the feature needs isn't running. */
+{ kind: "startService"; service: string } | 
+/**  A setting turns the feature off, e.g. camera privacy. */
+{ kind: "changeSetting"; setting: string } | 
+/**  Nothing failed that FixPoint can see; a short manual check settles it. */
+{ kind: "followGuidedCheck" };
 
 export type AppInfo = {
 	name: string,
@@ -214,6 +239,12 @@ export type CheckStatus =
 /**  Couldn't be checked, and why. Never counted as healthy. */
 { kind: "unavailable"; reason: string };
 
+/**  One device, as shown in the Drivers & Devices tree. */
+export type Device = Device_Serialize | Device_Deserialize;
+
+/**  How the device list is grouped in the UI. */
+export type DeviceGroup = "network" | "bluetooth" | "audio" | "camera" | "display" | "input" | "storage" | "usb" | "power" | "system" | "other";
+
 /**  Mostly static facts about the machine. Gathered on demand, never sampled. */
 export type DeviceInfo = DeviceInfo_Serialize | DeviceInfo_Deserialize;
 
@@ -247,8 +278,92 @@ export type DeviceInfo_Serialize = {
 	networkAdapters: Availability<NetworkAdapter_Serialize[]>,
 };
 
-/**  Device classification (§5). `UnableToVerify` is an honest answer, not a failure. */
+/**
+ *  Device classification (§5). `UnableToVerify` is an honest answer, not a failure.
+ *  `PossiblyOutdated` and `UpdateAvailable` need a trusted driver source (M7) and aren't
+ *  produced before then.
+ */
 export type DeviceState = { kind: "ok" } | { kind: "driverMissing" } | { kind: "driverError"; code: number } | { kind: "disabled" } | { kind: "possiblyOutdated" } | { kind: "updateAvailable" } | { kind: "unableToVerify" } | { kind: "possibleHardwareFault" };
+
+/**  One device, as shown in the Drivers & Devices tree. */
+export type Device_Deserialize = {
+	/**
+	 *  Opaque key for this session. The OS instance ID (which can contain serial numbers)
+	 *  never leaves the Rust side.
+	 */
+	key: string,
+	name: string,
+	/**  The OS device class, e.g. `Net` or `Bluetooth`. */
+	className: string,
+	group: DeviceGroup,
+	state: DeviceState,
+	/**  The OS problem code, when it reports one. */
+	problemCode?: number | null,
+	/**  Plain-language explanation of the state. */
+	explanation: string,
+	advice: Advice,
+	driver: Availability<DriverDetails_Deserialize>,
+	/**  The first hardware ID with everything after vendor and device masked. */
+	hardwareId: Availability<string>,
+};
+
+/**  One device, as shown in the Drivers & Devices tree. */
+export type Device_Serialize = {
+	/**
+	 *  Opaque key for this session. The OS instance ID (which can contain serial numbers)
+	 *  never leaves the Rust side.
+	 */
+	key: string,
+	name: string,
+	/**  The OS device class, e.g. `Net` or `Bluetooth`. */
+	className: string,
+	group: DeviceGroup,
+	state: DeviceState,
+	/**  The OS problem code, when it reports one. */
+	problemCode: number | null,
+	/**  Plain-language explanation of the state. */
+	explanation: string,
+	advice: Advice,
+	driver: Availability<DriverDetails_Serialize>,
+	/**  The first hardware ID with everything after vendor and device masked. */
+	hardwareId: Availability<string>,
+};
+
+/**  Everything the Drivers & Devices page shows. */
+export type DevicesReport = DevicesReport_Serialize | DevicesReport_Deserialize;
+
+/**  Everything the Drivers & Devices page shows. */
+export type DevicesReport_Deserialize = {
+	devices: Availability<Device_Deserialize[]>,
+	features: FeatureGraph_Deserialize[],
+	collectedUnixMs: number | null,
+};
+
+/**  Everything the Drivers & Devices page shows. */
+export type DevicesReport_Serialize = {
+	devices: Availability<Device_Serialize[]>,
+	features: FeatureGraph_Serialize[],
+	collectedUnixMs: number | null,
+};
+
+/**  What the installed driver says about itself. Any part can be missing. */
+export type DriverDetails = DriverDetails_Serialize | DriverDetails_Deserialize;
+
+/**  What the installed driver says about itself. Any part can be missing. */
+export type DriverDetails_Deserialize = {
+	version?: string | null,
+	/**  `YYYY-MM-DD`. */
+	date?: string | null,
+	provider?: string | null,
+};
+
+/**  What the installed driver says about itself. Any part can be missing. */
+export type DriverDetails_Serialize = {
+	version: string | null,
+	/**  `YYYY-MM-DD`. */
+	date: string | null,
+	provider: string | null,
+};
 
 /**  What happened after "End task". Checked afterwards, never assumed (H7). */
 export type EndOutcome = 
@@ -293,6 +408,49 @@ export type ExportOutcome = { kind: "saved"; path: string } |
 /**  No scan has finished in this session. */
 { kind: "noReport" } | { kind: "failed"; reason: string };
 
+/**  One feature's dependency chain: hardware → driver → service → configuration → test. */
+export type FeatureGraph = FeatureGraph_Serialize | FeatureGraph_Deserialize;
+
+/**  One feature's dependency chain: hardware → driver → service → configuration → test. */
+export type FeatureGraph_Deserialize = {
+	feature: FeatureId,
+	title: string,
+	/**  Bottom-up: `nodes[0]` is the hardware. */
+	nodes: GraphNode[],
+	/**  Index into `nodes` of the lowest node that failed (§6.5). */
+	lowestFailed?: number | null,
+	verdict: FeatureVerdict,
+	summary: string,
+	advice: Advice,
+	guided?: GuidedCheck | null,
+};
+
+/**  One feature's dependency chain: hardware → driver → service → configuration → test. */
+export type FeatureGraph_Serialize = {
+	feature: FeatureId,
+	title: string,
+	/**  Bottom-up: `nodes[0]` is the hardware. */
+	nodes: GraphNode[],
+	/**  Index into `nodes` of the lowest node that failed (§6.5). */
+	lowestFailed: number | null,
+	verdict: FeatureVerdict,
+	summary: string,
+	advice: Advice,
+	guided: GuidedCheck | null,
+};
+
+export type FeatureId = "wifi" | "bluetooth" | "mobileHotspot" | "audioOut" | "audioIn" | "camera" | "touchpad" | "keyboardBacklight";
+
+export type FeatureVerdict = 
+/**  Every node passed. */
+"working" | 
+/**  A node failed; `lowest_failed` names it. */
+"failing" | 
+/**  Nothing failed, but some nodes couldn't be checked. */
+"unverified" | 
+/**  The hardware isn't there, so there's nothing to fix. */
+"notPresent";
+
 export type Finding = Finding_Serialize | Finding_Deserialize;
 
 export type Finding_Deserialize = {
@@ -329,6 +487,22 @@ export type Finding_Serialize = {
 
 /**  Category / overall grade (§6.2). Shown as a word, never as a percentage. */
 export type Grade = "healthy" | "attention" | "critical";
+
+export type GraphNode = {
+	layer: NodeLayer,
+	label: string,
+	status: NodeStatus,
+	/**  Devices this node was judged from (keys into the device list). */
+	deviceKeys: string[],
+};
+
+/**  A short manual check for what can't be verified automatically. */
+export type GuidedCheck = {
+	title: string,
+	/**  Rough time it takes, e.g. 30. */
+	seconds: number,
+	steps: string[],
+};
 
 /**  What the live channel carries: first the recent history, then one sample per tick. */
 export type LiveMessage = LiveMessage_Serialize | LiveMessage_Deserialize;
@@ -396,6 +570,12 @@ export type NetworkThroughput = {
 	rxBytesPerS: number | null,
 	txBytesPerS: number | null,
 };
+
+/**  The layers of a feature, bottom-up (§6.5). */
+export type NodeLayer = "hardware" | "driver" | "service" | "configuration" | "test";
+
+/**  ✓ / ✗ / ? for one node. */
+export type NodeStatus = { kind: "ok"; detail: string } | { kind: "failed"; detail: string } | { kind: "unknown"; reason: string };
 
 export type Os = "windows" | "linux" | "macos" | "other";
 
@@ -593,7 +773,9 @@ export type ScanReport_Serialize = {
 };
 
 /**  The stages of a scan, in the order they run. */
-export type ScanStage = "systemInfo" | "storage" | "startup" | "powerRestart" | "performance" | "scoring";
+export type ScanStage = "systemInfo" | "storage" | "startup" | "powerRestart" | 
+/**  Device list, problem codes and feature dependency graphs (M5). */
+"devices" | "performance" | "scoring";
 
 export type Severity = "info" | "low" | "medium" | "high" | "critical";
 

@@ -1,4 +1,4 @@
-import { CircleCheck, Cpu, ScanSearch } from "lucide-react";
+import { CircleCheck, ScanSearch } from "lucide-react";
 import { Card } from "../../components/ui/Card";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { FindingCard } from "../../components/ui/FindingCard";
@@ -7,6 +7,7 @@ import { useSettings } from "../../app/stores/settings";
 import { hrefFor } from "../../app/router";
 import { startScanAndShow } from "../diagnostics/ScanButtons";
 import { topIssues } from "../diagnostics/scanView";
+import { DriversCard } from "./DriversCard";
 
 function TopIssues() {
   const report = useScan((s) => s.report);
@@ -47,9 +48,7 @@ export function IssuesRow() {
       <Card title="Top issues">
         <TopIssues />
       </Card>
-      <Card title="Drivers">
-        <EmptyState icon={Cpu} message="Device and driver checks come in a later update, so drivers haven't been checked." />
-      </Card>
+      <DriversCard />
     </div>
   );
 }

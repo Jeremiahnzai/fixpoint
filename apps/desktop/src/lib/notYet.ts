@@ -5,5 +5,4 @@
 export const NOT_YET = {
   desktopOnly: "Only available in the FixPoint app, not in a browser preview.",
   preview: "Open this finding from Diagnostics or Overview to act on it.",
-  network: "Driver lookups aren't available in this build yet.",
 } as const;

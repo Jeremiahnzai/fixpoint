@@ -48,6 +48,9 @@ pub fn offers(host: &dyn RepairHost, findings: &[Finding], admin_declined: bool)
             push(offer(host, kind, target, f.title.clone(), Some(f.id.as_str()), admin_declined), &mut out);
         }
     }
+    for (key, reason) in host.driver_targets() {
+        push(offer(host, PlanKind::UpdateDriver, Some(key.as_str()), reason, None, admin_declined), &mut out);
+    }
     let general = [
         (PlanKind::NetworkQuickFix, "For when websites won't load or the connection keeps dropping."),
         (PlanKind::Cleanup, "Frees space taken by temporary files and caches."),
@@ -135,7 +138,7 @@ pub fn guides() -> Vec<RepairGuide> {
                 "Under Driver updates, select the driver for the device and install it.",
                 "If none is listed, get it from your PC or device maker's support website.",
             ],
-            "Drivers only come from Windows Update or the device maker; FixPoint doesn't download or install them.",
+            "FixPoint installs drivers only from Windows Update, after every trust check passes (Drivers → Driver updates). For anything else, the device maker's own site is the official source.",
         ),
     ]
 }

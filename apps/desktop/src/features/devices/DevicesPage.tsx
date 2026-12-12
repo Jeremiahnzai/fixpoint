@@ -10,6 +10,7 @@ import { EmptyState } from "../../components/ui/EmptyState";
 import { Skeleton } from "../../components/ui/Skeleton";
 import { DeviceDetail } from "./DeviceDetail";
 import { DeviceTree } from "./DeviceTree";
+import { DriverUpdates } from "./DriverUpdates";
 import { FeatureDetail } from "./FeatureDetail";
 import { FeatureList } from "./FeatureList";
 import { defaultSelection } from "./deviceView";
@@ -89,6 +90,9 @@ export default function DevicesPage() {
       <Card title="Details" className="min-w-0">
         {report ? <Detail report={report} /> : <ListSkeleton />}
       </Card>
+      <div className="min-w-0 lg:col-span-2">
+        <DriverUpdates />
+      </div>
     </div>
   );
 }

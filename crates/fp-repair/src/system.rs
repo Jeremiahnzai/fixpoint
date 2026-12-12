@@ -2,7 +2,11 @@
 //! readings the scan uses), and actions go through `fp-helper`.
 
 use std::collections::HashMap;
+use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex};
+
+use fp_drivers::book::DriverBook;
+use fp_drivers::{Catalog, NoCatalog};
 
 use fp_engine::EngineConfig;
 use fp_model::helper::{startup_is_protected, HelperRequest};
@@ -50,13 +54,18 @@ fn why<T>(a: &Availability<T>) -> String {
 }
 
 pub struct SystemHost {
-    platform: Arc<dyn Platform>,
+    pub(crate) platform: Arc<dyn Platform>,
     cfg: EngineConfig,
-    runner: Box<dyn HelperRunner>,
+    pub(crate) runner: Box<dyn HelperRunner>,
     /// Repairs are Windows-only in v1; tests can switch this on with a mock platform.
     supported: bool,
     /// Startup entries seen this session, so one switched off can be found again to undo.
     startup: Mutex<HashMap<String, StartupItem>>,
+    /// This session's driver update candidates (M7).
+    pub(crate) drivers: Arc<DriverBook>,
+    pub(crate) catalog: Box<dyn Catalog>,
+    /// Settings → Network → "allow driver lookups"; off until the app applies the setting.
+    pub(crate) lookups: AtomicBool,
 }
 
 impl SystemHost {
@@ -66,7 +75,28 @@ impl SystemHost {
 
     /// `supported: false` makes every repair unavailable with a reason (non-Windows).
     pub fn with_support(platform: Arc<dyn Platform>, runner: Box<dyn HelperRunner>, supported: bool) -> Self {
-        Self { platform, cfg: EngineConfig::embedded(), runner, supported, startup: Mutex::new(HashMap::new()) }
+        let catalog: Box<dyn Catalog> = if supported { fp_drivers::default_catalog() } else { Box::new(NoCatalog) };
+        Self {
+            platform,
+            cfg: EngineConfig::embedded(),
+            runner,
+            supported,
+            startup: Mutex::new(HashMap::new()),
+            drivers: Arc::new(DriverBook::new()),
+            catalog,
+            lookups: AtomicBool::new(false),
+        }
+    }
+
+    /// Uses `catalog` as the driver source (tests).
+    pub fn with_catalog(mut self, catalog: Box<dyn Catalog>) -> Self {
+        self.catalog = catalog;
+        self
+    }
+
+    /// The session's driver candidates, for the device list's update states.
+    pub fn driver_book(&self) -> Arc<DriverBook> {
+        Arc::clone(&self.drivers)
     }
 
     /// Enabled startup entries FixPoint can switch, with their keys. Remembers them.
@@ -268,6 +298,8 @@ impl RepairHost for SystemHost {
                 action: HelperRequest::SystemFiles,
                 probe: Probe::ComponentStore,
             }),
+            PlanKind::UpdateDriver => self.resolve_update(t),
+            PlanKind::RemoveDriver => self.resolve_remove(t),
         }
     }
 
@@ -290,6 +322,8 @@ impl RepairHost for SystemHost {
             Probe::ComponentStore => {
                 Reading::unknown("Component store (DISM)", "Checked by the repair itself, with administrator permission", "DISM health check")
             }
+            Probe::Driver { device_key, candidate_key, version } => self.read_driver(device_key, candidate_key, version),
+            Probe::DriverGone { device_key, inf } => self.read_driver_gone(device_key, inf),
         }
     }
 
@@ -307,7 +341,18 @@ impl RepairHost for SystemHost {
         }
     }
 
+    fn driver_targets(&self) -> Vec<(String, String)> {
+        if self.supported {
+            self.verified_drivers()
+        } else {
+            Vec::new()
+        }
+    }
+
     fn run(&self, action: &HelperRequest, elevate: bool, sink: &mut dyn ActionSink) -> Result<ActionReport, HostError> {
-        self.runner.run(action, elevate, sink)
+        match action {
+            HelperRequest::InstallDriver { .. } => self.run_install(action, sink),
+            _ => self.runner.run(action, elevate, sink),
+        }
     }
 }

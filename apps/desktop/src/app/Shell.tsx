@@ -1,6 +1,7 @@
 import { Suspense, useEffect } from "react";
 import { PageSkeleton } from "../components/ui/Skeleton";
 import { ErrorBoundary } from "./ErrorBoundary";
+import { RestartBanner } from "./RestartBanner";
 import { findRoute } from "./routes";
 import { useRouter } from "./router";
 import { Sidebar } from "./Sidebar";
@@ -32,6 +33,7 @@ export function Shell() {
         <TopBar title={route.title} />
         <main id="main" tabIndex={-1} className="flex-1 overflow-y-auto focus:outline-none">
           <div className="mx-auto w-full max-w-[1280px] px-6 py-6">
+            <RestartBanner />
             <ErrorBoundary key={route.path}>
               <Suspense fallback={<PageSkeleton />}>
                 <Page />

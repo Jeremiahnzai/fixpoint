@@ -51,6 +51,7 @@ export function result(over: Partial<RepairResult> = {}): RepairResult {
     after: [ev("Running")],
     recovery: null,
     undo: null,
+    restartPending: false,
     log: [{ unixMs: 1_700_000_000_000, text: "Proposed" }],
     startedUnixMs: 1_700_000_000_000,
     durationMs: 2400,

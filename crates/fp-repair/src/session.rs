@@ -167,6 +167,7 @@ mod tests {
             after: Vec::new(),
             recovery: None,
             undo: None,
+            restart_pending: false,
             log: Vec::new(),
             started_unix_ms: 1.7e12,
             duration_ms: 5,

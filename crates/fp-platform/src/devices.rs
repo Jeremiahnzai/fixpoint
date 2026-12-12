@@ -25,8 +25,14 @@ pub struct RawDevice {
     /// The OS device class (Windows class name; Linux adapters use the same names).
     pub class_name: String,
     pub hardware_ids: Vec<String>,
+    /// IDs a less specific driver can match (Windows compatible IDs). Used to match driver
+    /// updates to devices (M7); never shown.
+    pub compatible_ids: Vec<String>,
     pub condition: RawCondition,
     pub driver: Option<DriverDetails>,
+    /// The installed driver's INF name in the driver store (`oem12.inf` for one added after
+    /// Windows was installed). Used to undo a driver update (M7).
+    pub inf_name: Option<String>,
 }
 
 /// System services the feature graphs depend on, named by role so each OS can map them.

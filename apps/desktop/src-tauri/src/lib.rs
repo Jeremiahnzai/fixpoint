@@ -6,6 +6,7 @@
 
 mod commands;
 mod device_cmds;
+mod drivers_cmds;
 mod live;
 mod repair_cmds;
 mod scan_cmds;
@@ -64,6 +65,10 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             scan_cmds::report_preview,
             scan_cmds::export_report,
             device_cmds::devices_report,
+            drivers_cmds::drivers_status,
+            drivers_cmds::drivers_configure,
+            drivers_cmds::drivers_search,
+            drivers_cmds::drivers_check,
             repair_cmds::repair_offers,
             repair_cmds::repair_offer,
             repair_cmds::repair_guides,
@@ -177,6 +182,10 @@ mod tests {
             "reportPreview",
             "exportReport",
             "devicesReport",
+            "driversStatus",
+            "driversConfigure",
+            "driversSearch",
+            "driversCheck",
             "repairOffers",
             "repairOffer",
             "repairGuides",

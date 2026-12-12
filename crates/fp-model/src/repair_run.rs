@@ -24,10 +24,15 @@ pub enum PlanKind {
     SystemFiles,
     /// Switch a startup entry back on: the undo for [`PlanKind::DisableStartup`].
     EnableStartup,
+    /// Install a driver update that passed every trust check (M7). Target: candidate key.
+    UpdateDriver,
+    /// Remove the driver package an update added, so Windows uses the previous driver again:
+    /// the undo for [`PlanKind::UpdateDriver`]. Target: the same candidate key.
+    RemoveDriver,
 }
 
 impl PlanKind {
-    pub const ALL: [PlanKind; 7] = [
+    pub const ALL: [PlanKind; 9] = [
         Self::RestartService,
         Self::EnableDevice,
         Self::NetworkQuickFix,
@@ -35,6 +40,8 @@ impl PlanKind {
         Self::DisableStartup,
         Self::SystemFiles,
         Self::EnableStartup,
+        Self::UpdateDriver,
+        Self::RemoveDriver,
     ];
 
     pub fn slug(self) -> &'static str {
@@ -46,11 +53,13 @@ impl PlanKind {
             Self::DisableStartup => "disable-startup",
             Self::SystemFiles => "system-files",
             Self::EnableStartup => "enable-startup",
+            Self::UpdateDriver => "update-driver",
+            Self::RemoveDriver => "remove-driver",
         }
     }
 
     pub fn has_target(self) -> bool {
-        matches!(self, Self::RestartService | Self::EnableDevice | Self::DisableStartup | Self::EnableStartup)
+        !matches!(self, Self::NetworkQuickFix | Self::Cleanup | Self::SystemFiles)
     }
 
     pub fn id(self, target: Option<&str>) -> RepairPlanId {
@@ -157,6 +166,8 @@ pub struct RepairResult {
     pub recovery: Option<String>,
     /// A plan that reverses this one (offered in History), if there is one.
     pub undo: Option<RepairPlanId>,
+    /// Windows asked for a restart to finish, even if the check already passes.
+    pub restart_pending: bool,
     pub log: Vec<LogLine>,
     pub started_unix_ms: f64,
     pub duration_ms: u32,

@@ -38,8 +38,10 @@ fn device(dev: &Path, name: String, class: &str, needs_driver: bool) -> RawDevic
         name,
         class_name: class.to_owned(),
         hardware_ids: read(dev.join("device/modalias")).into_iter().collect(),
+        compatible_ids: Vec::new(),
         condition,
         driver,
+        inf_name: None,
     }
 }
 

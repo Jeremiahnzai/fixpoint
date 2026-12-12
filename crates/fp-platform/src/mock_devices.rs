@@ -41,12 +41,14 @@ pub fn raw_device(name: &str, class: &str, hardware_id: &str, condition: RawCond
         name: name.into(),
         class_name: class.into(),
         hardware_ids: vec![hardware_id.into()],
+        compatible_ids: Vec::new(),
         condition,
         driver: Some(DriverDetails {
             version: Some("1.2.3.4".into()),
             date: Some("2024-05-01".into()),
             provider: Some("Contoso".into()),
         }),
+        inf_name: Some("oem7.inf".into()),
     }
 }
 

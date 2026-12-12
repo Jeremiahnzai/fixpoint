@@ -124,11 +124,12 @@ struct Ending {
     before: Option<Reading>,
     after: Option<Reading>,
     recovery: Option<String>,
+    restart: bool,
 }
 
 impl Ending {
     fn early(end: RepairEnd, summary: String) -> Self {
-        Self { end, summary, before: None, after: None, recovery: None }
+        Self { end, summary, before: None, after: None, recovery: None, restart: false }
     }
 }
 
@@ -203,6 +204,7 @@ pub fn run(req: &Request, host: &dyn RepairHost, io: &mut dyn RunIo) -> RepairRe
         after: ending.after.map(|a| vec![a.evidence]).unwrap_or_default(),
         recovery: ending.recovery,
         undo,
+        restart_pending: ending.restart,
         log,
         started_unix_ms,
         duration_ms: u32::try_from(clock.elapsed().as_millis()).unwrap_or(u32::MAX),
@@ -317,5 +319,16 @@ fn execute(
     };
     r.end_step(StepState::Done, Some(after.evidence.observed.clone()));
     let j = judge(&before, &after, &report, &plan.verify.expectation);
-    Ending { end: RepairEnd::Completed { outcome: j.outcome }, summary: j.summary, before: Some(before), after: Some(after), recovery }
+    let mut summary = j.summary;
+    if report.restart && j.outcome != Outcome::RestartRequired {
+        summary.push_str(" Windows asks for a restart to finish.");
+    }
+    Ending {
+        end: RepairEnd::Completed { outcome: j.outcome },
+        summary,
+        before: Some(before),
+        after: Some(after),
+        recovery,
+        restart: report.restart,
+    }
 }

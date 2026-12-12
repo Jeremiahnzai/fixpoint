@@ -12,6 +12,8 @@ pub mod step {
     pub const RENEW: &str = "renew";
     pub const DISM: &str = "dism";
     pub const SFC: &str = "sfc";
+    /// The helper repeats the package checks just before installing a driver.
+    pub const RECHECK: &str = "recheck";
     pub const VERIFY: &str = "verify";
 }
 
@@ -131,6 +133,47 @@ pub fn plan(kind: PlanKind, target: Option<&str>, subject: &Subject) -> RepairPl
             RollbackMethod::RestorePoint,
             verify("system.component-store", "DISM reports the component store healthy"),
         ),
+        PlanKind::UpdateDriver => (
+            format!("Install {label}"),
+            Risk::Medium,
+            vec![
+                check("trust-gate", "Every trust check passed after the download: source, download, device, processor, Windows build, newer version, file hashes and signature"),
+                check("restore-point", "A restore point is created first; if that fails, FixPoint asks before going on"),
+            ],
+            vec![
+                s(step::RESTORE, "Create a restore point", false),
+                read("Check the installed driver"),
+                s(step::RECHECK, "Check the package again: device, Windows build, file hashes and signature", true),
+                s(step::ACT, "Install the driver (Windows PnP utility)", false),
+                check_again("Check which driver the device uses"),
+            ],
+            vec![
+                "The device stops for a moment while Windows switches drivers.".into(),
+                "Windows may ask for a restart to finish.".into(),
+                "The previous driver stays on the PC, so it can be put back.".into(),
+            ],
+            RestartNeed::Recommended,
+            RollbackMethod::RestorePoint,
+            verify("driver.version", "The device uses the new driver version"),
+        ),
+        PlanKind::RemoveDriver => (
+            format!("Remove {label}"),
+            Risk::Medium,
+            vec![check("restore-point", "A restore point is created first; if that fails, FixPoint asks before going on")],
+            vec![
+                s(step::RESTORE, "Create a restore point", false),
+                read("Check which driver the device uses"),
+                s(step::ACT, "Remove the driver package FixPoint installed (Windows PnP utility)", false),
+                check_again("Check which driver the device uses"),
+            ],
+            vec![
+                "Windows switches the device back to the best remaining driver, usually the previous one.".into(),
+                "The device stops for a moment, and Windows may ask for a restart.".into(),
+            ],
+            RestartNeed::Recommended,
+            RollbackMethod::RestorePoint,
+            verify("driver.package", "The device no longer uses the removed driver"),
+        ),
     };
     let needs_elevation = match kind {
         PlanKind::DisableStartup | PlanKind::EnableStartup => subject.elevated,
@@ -155,6 +198,7 @@ pub fn undo(kind: PlanKind) -> Option<PlanKind> {
     match kind {
         PlanKind::DisableStartup => Some(PlanKind::EnableStartup),
         PlanKind::EnableStartup => Some(PlanKind::DisableStartup),
+        PlanKind::UpdateDriver => Some(PlanKind::RemoveDriver),
         _ => None,
     }
 }
@@ -200,5 +244,17 @@ mod tests {
         assert!(plan(PlanKind::DisableStartup, Some("s1"), &all_users).needs_elevation);
         assert!(plan(PlanKind::Cleanup, None, &subject()).needs_elevation);
         assert_eq!(undo(PlanKind::DisableStartup), Some(PlanKind::EnableStartup));
+    }
+
+    #[test]
+    fn driver_plans_make_a_restore_point_and_pair_up() {
+        for kind in [PlanKind::UpdateDriver, PlanKind::RemoveDriver] {
+            let p = plan(kind, Some("d1"), &subject());
+            assert!(needs_restore_point(&p) && p.needs_elevation, "{kind:?}");
+            assert_eq!(p.steps[0].id, step::RESTORE);
+        }
+        assert!(plan(PlanKind::UpdateDriver, Some("d1"), &subject()).steps.iter().any(|s| s.id == step::RECHECK));
+        assert_eq!(undo(PlanKind::UpdateDriver), Some(PlanKind::RemoveDriver));
+        assert_eq!(undo(PlanKind::RemoveDriver), None, "putting a removed update back goes through the trust gate again");
     }
 }

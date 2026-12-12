@@ -10,6 +10,7 @@ publish.workspace = true
 fp-model.workspace = true
 fp-platform.workspace = true
 fp-engine.workspace = true
+fp-drivers.workspace = true
 serde_json.workspace = true
 
 [features]

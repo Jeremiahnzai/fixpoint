@@ -72,6 +72,19 @@ export const commands = {
 	 * Runs on a blocking thread: the OS device list can take a moment to read.
 	 */
 	devicesReport: (options?: InvokeOptions) => __TAURI_INVOKE<DevicesReport_Serialize>("devices_report", undefined, options),
+	driversStatus: (options?: InvokeOptions) => __TAURI_INVOKE<DriverStatus>("drivers_status", undefined, options),
+	/** Applies Settings → Network → "Allow driver lookups". */
+	driversConfigure: (allowed: boolean, options?: InvokeOptions) => __TAURI_INVOKE<DriverStatus>("drivers_configure", { allowed }, options),
+	/**
+	 * Asks Windows Update which driver updates it has for this PC's devices and runs the
+	 * listing checks. Read-only; takes up to a minute.
+	 */
+	driversSearch: (options?: InvokeOptions) => __TAURI_INVOKE<SearchOutcome>("drivers_search", undefined, options),
+	/**
+	 * Downloads one candidate and runs every trust check on it, streaming progress. Returns
+	 * `false` if another check is already running.
+	 */
+	driversCheck: (key: string, onMessage: Channel<DriverMessage>, options?: InvokeOptions) => __TAURI_INVOKE<boolean>("drivers_check", { key, onMessage }, options),
 	/**
 	 * Repairs for the last scan's findings first, then the others FixPoint can run. Runs on a
 	 * blocking thread: it reads services, devices and startup entries.
@@ -838,6 +851,8 @@ export type RepairResult_Deserialize = {
 	recovery?: string | null,
 	/**  A plan that reverses this one (offered in History), if there is one. */
 	undo?: RepairPlanId | null,
+	/**  Windows asked for a restart to finish, even if the check already passes. */
+	restartPending: boolean,
 	log: LogLine[],
 	startedUnixMs: number | null,
 	durationMs: number,
@@ -857,6 +872,8 @@ export type RepairResult_Serialize = {
 	recovery: string | null,
 	/**  A plan that reverses this one (offered in History), if there is one. */
 	undo: RepairPlanId | null,
+	/**  Windows asked for a restart to finish, even if the check already passes. */
+	restartPending: boolean,
 	log: LogLine[],
 	startedUnixMs: number | null,
 	durationMs: number,
@@ -1022,3 +1039,44 @@ function makeEvent<TListen, TEmit = TListen>(name: string, serialize?: (payload:
 
     return Object.assign(fn, base);
 }
+
+export type DriverSource = { kind: "windowsUpdate" } | { kind: "organisationServer" } | { kind: "registry"; name: string };
+
+export type TrustCheck = "source" | "transport" | "hardwareId" | "architecture" | "osBuild" | "newer" | "packageHash" | "signature";
+
+export type GateLine = { check: TrustCheck; passed?: boolean | null; detail: string };
+
+export type CandidateState = { kind: "found" } | { kind: "rejected"; check: TrustCheck; reason: string } | { kind: "verified" } | { kind: "installed" };
+
+export type PackageFacts = { inf: string; version: string; date: string; signer: string; files: number };
+
+export type DriverCandidate = {
+	key: string;
+	deviceKey: string;
+	deviceName: string;
+	title: string;
+	source: DriverSource;
+	provider?: string | null;
+	listedVersion?: string | null;
+	listedDate?: string | null;
+	installed?: DriverDetails | null;
+	sizeBytes?: number | null;
+	state: CandidateState;
+	gate: GateLine[];
+	package?: PackageFacts | null;
+};
+
+export type DriverSearch = { source: DriverSource; candidates: DriverCandidate[]; unmatched: number; searchedUnixMs: number; durationMs: number };
+
+export type TrustedSource = { name: string; detail: string; available: boolean };
+
+export type DriverStatus = { lookupsAllowed: boolean; unavailable?: string | null; sources: TrustedSource[]; last?: DriverSearch | null };
+
+export type SearchOutcome = { kind: "done"; search: DriverSearch } | { kind: "failed"; reason: string };
+
+export type DriverMessage =
+	| { kind: "step"; text: string }
+	| { kind: "bytes"; done: number; total?: number | null; percent?: number | null; bytesPerS?: number | null; etaS?: number | null }
+	| { kind: "gate"; line: GateLine }
+	| { kind: "finished"; candidate: DriverCandidate; summary: string }
+	| { kind: "failed"; reason: string };

@@ -1,6 +1,6 @@
 [package]
 name = "fp-drivers"
-description = "Driver source registry, trust gate and download manager."
+description = "Driver updates from official sources: the trust gate, INF parsing, download progress and the Windows Update source."
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -8,3 +8,28 @@ publish.workspace = true
 
 [dependencies]
 fp-model.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+# The same `windows` 0.62 crate the app already compiles (sysinfo, Tauri). Windows Update
+# Agent (COM), WinVerifyTrust and catalog hashing, security descriptors and Configuration
+# Manager device properties. No new download.
+windows = { version = "0.62", features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_Security_Authorization",
+    "Win32_Security_Cryptography",
+    "Win32_Security_Cryptography_Catalog",
+    "Win32_Security_Cryptography_Sip",
+    "Win32_Security_WinTrust",
+    "Win32_Storage_FileSystem",
+    "Win32_System_Com",
+    "Win32_System_Ole",
+    "Win32_System_SystemInformation",
+    "Win32_System_UpdateAgent",
+    "Win32_System_Variant",
+    "Win32_Devices_DeviceAndDriverInstallation",
+    "Win32_Devices_Properties",
+] }
+# `#[implement]` expands to `windows_core` paths, so the crate must name it directly. Same
+# version already in the tree through `windows`.
+windows-core = "0.62"

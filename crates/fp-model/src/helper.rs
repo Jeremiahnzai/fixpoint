@@ -40,6 +40,15 @@ pub enum HelperRequest {
     /// Switch a startup entry on or off in `StartupApproved`, the way Task Manager does.
     /// `machine` entries (all users, `HKLM`) need elevation; the others run unelevated.
     SetStartup { sub: String, value: String, enabled: bool, machine: bool },
+    /// Download one Windows Update driver (by update ID) into a new protected staging folder
+    /// and run the package checks against the device (M7). Nothing is installed.
+    DownloadDriver { update_id: String, instance: String },
+    /// Check a staged package again and install it with the OS driver installer. `inf` and
+    /// `version` must match what was verified.
+    InstallDriver { staging: String, instance: String, inf: String, version: String },
+    /// Remove a driver package FixPoint added (`oemNN.inf`), so Windows goes back to the
+    /// previous driver: the undo for an update.
+    RemoveDriver { inf: String },
 }
 
 impl HelperRequest {
@@ -52,6 +61,9 @@ impl HelperRequest {
             Self::NetworkQuickFix => "network-quick-fix",
             Self::SystemFiles => "system-files",
             Self::SetStartup { .. } => "set-startup",
+            Self::DownloadDriver { .. } => "download-driver",
+            Self::InstallDriver { .. } => "install-driver",
+            Self::RemoveDriver { .. } => "remove-driver",
         }
     }
 
@@ -104,8 +116,68 @@ impl HelperRequest {
                 }
                 plain_text(value, 260)
             }
+            Self::DownloadDriver { update_id, instance } => {
+                update_guid(update_id)?;
+                instance_id(instance)
+            }
+            Self::InstallDriver { staging, instance, inf, version } => {
+                staging_name(staging)?;
+                instance_id(instance)?;
+                inf_file_name(inf)?;
+                driver_version(version)
+            }
+            Self::RemoveDriver { inf } => published_inf(inf),
         }
     }
+}
+
+/// Staging folders are `FixPoint-` plus 16 lowercase hex digits; the helper builds the full
+/// path itself under the Windows temp folder.
+pub const STAGING_PREFIX: &str = "FixPoint-";
+
+fn staging_name(s: &str) -> Result<(), String> {
+    let ok = s
+        .strip_prefix(STAGING_PREFIX)
+        .is_some_and(|h| h.len() == 16 && h.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)));
+    ok.then_some(()).ok_or_else(|| "not a FixPoint staging folder name".into())
+}
+
+/// A Windows Update ID: a GUID, `8-4-4-4-12` hex digits.
+fn update_guid(s: &str) -> Result<(), String> {
+    let parts: Vec<&str> = s.split('-').collect();
+    let lens = [8, 4, 4, 4, 12];
+    let ok = parts.len() == 5
+        && parts.iter().zip(lens).all(|(p, n)| p.len() == n && p.bytes().all(|b| b.is_ascii_hexdigit()));
+    ok.then_some(()).ok_or_else(|| "not a Windows Update ID".into())
+}
+
+/// A file name inside a package: no path, no `..`, ends in `.inf`.
+fn inf_file_name(s: &str) -> Result<(), String> {
+    let ok_char = |c: char| c.is_ascii_alphanumeric() || "_-.".contains(c);
+    let ok = s.len() <= 80 && s.to_ascii_lowercase().ends_with(".inf") && !s.contains("..") && s.chars().all(ok_char);
+    ok.then_some(()).ok_or_else(|| "not an INF file name".into())
+}
+
+/// A driver package Windows published into its store: `oem` + digits + `.inf`.
+pub fn is_published_inf(s: &str) -> bool {
+    s.to_ascii_lowercase()
+        .strip_prefix("oem")
+        .and_then(|r| r.strip_suffix(".inf"))
+        .is_some_and(|n| (1..=5).contains(&n.len()) && n.bytes().all(|b| b.is_ascii_digit()))
+}
+
+fn published_inf(s: &str) -> Result<(), String> {
+    is_published_inf(s)
+        .then_some(())
+        .ok_or_else(|| "only driver packages added after Windows was installed (oemNN.inf) can be removed".into())
+}
+
+/// `a.b.c.d`, one to four numbers.
+fn driver_version(s: &str) -> Result<(), String> {
+    let parts: Vec<&str> = s.split('.').collect();
+    let ok = (1..=4).contains(&parts.len())
+        && parts.iter().all(|p| (1..=10).contains(&p.len()) && p.bytes().all(|b| b.is_ascii_digit()));
+    ok.then_some(()).ok_or_else(|| "not a driver version".into())
 }
 
 /// The 12-byte `StartupApproved` value: `02` on, `03` off plus the time it was switched off
@@ -158,6 +230,15 @@ pub enum HelperEvent {
     Health { stage: String, healthy: Option<bool>, text: String },
     Done { ok: bool, detail: String, restart: bool },
     Rejected { reason: String },
+    /// Download progress in bytes; `total` only when the source says how big it is.
+    Bytes { done: f64, total: Option<f64> },
+    /// One trust-gate check on a downloaded package (`check` is a [`crate::TrustCheck`] slug).
+    /// `passed` is `None` for a check that couldn't run (an earlier one failed).
+    Gate { check: String, passed: Option<bool>, detail: String },
+    /// The package passed every check and waits in `staging` to be installed.
+    Staged { staging: String, inf: String, version: String, date: String, signer: String, files: u32 },
+    /// Windows added the package to its driver store under this name (`oemNN.inf`).
+    Published { inf: String },
 }
 
 #[cfg(test)]
@@ -197,6 +278,56 @@ mod tests {
         assert!(!startup_is_on(Some(&off[..])));
         assert!(startup_is_on(Some(&[6u8, 0][..])));
         assert!(startup_is_on(None));
+    }
+
+    #[test]
+    fn driver_actions_take_only_well_formed_names() {
+        let guid = "fac1fb01-e980-48a1-9e36-53f80abed5fc";
+        let ok = [
+            HelperRequest::DownloadDriver { update_id: guid.into(), instance: r"PCI\VEN_8086&DEV_9DF0\3&11583659&0&A3".into() },
+            HelperRequest::InstallDriver {
+                staging: "FixPoint-0123456789abcdef".into(),
+                instance: r"SWC\VID_056A&PID_F004\1".into(),
+                inf: "wacom_svc.inf".into(),
+                version: "7.6.1.55".into(),
+            },
+            HelperRequest::RemoveDriver { inf: "oem42.inf".into() },
+        ];
+        for r in ok {
+            assert_eq!(HelperRequest::from_args(r.action_id(), &r.params_json()), Ok(r));
+        }
+        let bad = [
+            HelperRequest::DownloadDriver { update_id: "not-a-guid".into(), instance: r"PCI\X\1".into() },
+            HelperRequest::InstallDriver {
+                staging: r"..\..\Windows".into(),
+                instance: r"PCI\X\1".into(),
+                inf: "a.inf".into(),
+                version: "1.0".into(),
+            },
+            HelperRequest::InstallDriver {
+                staging: "FixPoint-0123456789abcdef".into(),
+                instance: r"PCI\X\1".into(),
+                inf: r"C:\evil\a.inf".into(),
+                version: "1.0".into(),
+            },
+            HelperRequest::InstallDriver {
+                staging: "FixPoint-0123456789abcdef".into(),
+                instance: r"PCI\X\1".into(),
+                inf: "a.inf".into(),
+                version: "1.0 & del".into(),
+            },
+            HelperRequest::RemoveDriver { inf: "netkdnic.inf".into() },
+            HelperRequest::RemoveDriver { inf: "oem1.inf.exe".into() },
+            HelperRequest::InstallDriver {
+                staging: "FixPoint-XYZ".into(),
+                instance: r"PCI\X\1".into(),
+                inf: "a.inf".into(),
+                version: "1.0".into(),
+            },
+        ];
+        for r in bad {
+            assert!(r.validate().is_err(), "{r:?}");
+        }
     }
 
     #[test]

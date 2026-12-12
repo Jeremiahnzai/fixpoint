@@ -7,11 +7,13 @@ import { useStartup } from "./stores/startup";
 import { useThemeSync } from "./theme";
 import { useUsageSync } from "../features/screentime/usageStore";
 import { useLogsSync } from "../features/settings/logsStore";
+import { useDriverLookupsSync } from "../features/devices/driversStore";
 
 export function App() {
   useThemeSync();
   useUsageSync();
   useLogsSync();
+  useDriverLookupsSync();
 
   useEffect(() => {
     void useSystem.getState().load();

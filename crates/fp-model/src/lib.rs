@@ -5,6 +5,7 @@
 
 mod availability;
 mod device;
+mod drivers;
 mod finding;
 pub mod helper;
 mod live;
@@ -19,6 +20,10 @@ pub use availability::Availability;
 pub use device::{
     Advice, Device, DeviceGroup, DeviceState, DevicesReport, DriverDetails, FeatureGraph, FeatureId,
     FeatureVerdict, GraphNode, GuidedCheck, NodeLayer, NodeStatus,
+};
+pub use drivers::{
+    CandidateState, DriverCandidate, DriverMessage, DriverSearch, DriverSource, DriverStatus, GateLine, PackageFacts,
+    SearchOutcome, TrustCheck, TrustedSource,
 };
 pub use finding::{ActionKind, Category, Evidence, Finding, Grade, Severity};
 pub use live::{

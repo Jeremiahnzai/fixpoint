@@ -21,7 +21,7 @@ struct Active {
 }
 
 pub struct Repairs {
-    host: Arc<SystemHost>,
+    pub host: Arc<SystemHost>,
     pub session: Session,
     active: Mutex<Option<Active>>,
 }

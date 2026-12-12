@@ -24,11 +24,14 @@ interface SettingsState {
   sidebarCollapsed: boolean;
   screenTime: ScreenTimePrefs;
   logs: LogPrefs;
+  /** Settings → Network: ask Windows Update for driver updates. Off by default. */
+  driverLookups: boolean;
   setTheme: (theme: ThemePref) => void;
   setPlainLanguage: (on: boolean) => void;
   toggleSidebar: () => void;
   setScreenTime: (patch: Partial<ScreenTimePrefs>) => void;
   setLogs: (patch: Partial<LogPrefs>) => void;
+  setDriverLookups: (on: boolean) => void;
 }
 
 /** Small UI preferences only (H1). Storage failures fall back to in-memory defaults. */
@@ -64,21 +67,24 @@ export const useSettings = create<SettingsState>()(
       sidebarCollapsed: false,
       screenTime: { enabled: false, persist: false, retentionDays: 7 },
       logs: { enabled: false, retentionDays: 14 },
+      driverLookups: false,
       setTheme: (theme) => set({ theme }),
       setPlainLanguage: (plainLanguage) => set({ plainLanguage }),
       toggleSidebar: () => set((s) => ({ sidebarCollapsed: !s.sidebarCollapsed })),
       setScreenTime: (patch) => set((s) => ({ screenTime: { ...s.screenTime, ...patch } })),
       setLogs: (patch) => set((s) => ({ logs: { ...s.logs, ...patch } })),
+      setDriverLookups: (driverLookups) => set({ driverLookups }),
     }),
     {
       name: "fixpoint.settings.v1",
       storage: createJSONStorage(() => safeStorage),
-      partialize: ({ theme, plainLanguage, sidebarCollapsed, screenTime, logs }) => ({
+      partialize: ({ theme, plainLanguage, sidebarCollapsed, screenTime, logs, driverLookups }) => ({
         theme,
         plainLanguage,
         sidebarCollapsed,
         screenTime,
         logs,
+        driverLookups,
       }),
     },
   ),

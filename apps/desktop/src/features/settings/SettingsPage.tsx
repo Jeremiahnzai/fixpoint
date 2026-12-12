@@ -1,4 +1,3 @@
-import { NOT_YET } from "../../lib/notYet";
 import { Card } from "../../components/ui/Card";
 import { SwitchField } from "../../components/ui/Switch";
 import { useSettings } from "../../app/stores/settings";
@@ -6,6 +5,7 @@ import { AboutSection } from "./AboutSection";
 import { ThemePicker } from "./ThemePicker";
 import { ScreenTimeSettings } from "../screentime/ScreenTimeSettings";
 import { LogsSettings } from "./LogsSettings";
+import { NetworkSettings } from "./NetworkSettings";
 
 export default function SettingsPage() {
   const plainLanguage = useSettings((s) => s.plainLanguage);
@@ -24,14 +24,7 @@ export default function SettingsPage() {
       </Card>
       <ScreenTimeSettings />
       <LogsSettings />
-      <Card title="Network">
-        <SwitchField
-          label="Allow driver lookups"
-          description="Only official sources: Windows Update, fwupd/LVFS and your distribution's repositories."
-          checked={false}
-          disabledReason={NOT_YET.network}
-        />
-      </Card>
+      <NetworkSettings />
       <AboutSection />
     </div>
   );

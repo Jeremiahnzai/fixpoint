@@ -8,6 +8,7 @@ publish.workspace = true
 
 [dependencies]
 fp-model.workspace = true
+fp-drivers.workspace = true
 serde_json.workspace = true
 
 [features]

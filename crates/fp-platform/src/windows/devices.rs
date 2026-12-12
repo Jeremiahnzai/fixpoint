@@ -61,12 +61,14 @@ const DEVICE_INSTANCE: Guid = guid(0x78c3_4fc8, 0x104a, 0x4aca, [0x9e, 0xa4, 0x5
 
 const DESC: DevPropKey = DevPropKey { fmtid: DEVICE_GENERAL, pid: 2 };
 const HARDWARE_IDS: DevPropKey = DevPropKey { fmtid: DEVICE_GENERAL, pid: 3 };
+const COMPATIBLE_IDS: DevPropKey = DevPropKey { fmtid: DEVICE_GENERAL, pid: 4 };
 const CLASS: DevPropKey = DevPropKey { fmtid: DEVICE_GENERAL, pid: 9 };
 const FRIENDLY_NAME: DevPropKey = DevPropKey { fmtid: DEVICE_GENERAL, pid: 14 };
 const NODE_STATUS: DevPropKey = DevPropKey { fmtid: DEVICE_NODE, pid: 2 };
 const PROBLEM_CODE: DevPropKey = DevPropKey { fmtid: DEVICE_NODE, pid: 3 };
 const DRIVER_DATE: DevPropKey = DevPropKey { fmtid: DEVICE_DRIVER, pid: 2 };
 const DRIVER_VERSION: DevPropKey = DevPropKey { fmtid: DEVICE_DRIVER, pid: 3 };
+const DRIVER_INF_PATH: DevPropKey = DevPropKey { fmtid: DEVICE_DRIVER, pid: 5 };
 const DRIVER_PROVIDER: DevPropKey = DevPropKey { fmtid: DEVICE_DRIVER, pid: 9 };
 const INSTANCE_ID: DevPropKey = DevPropKey { fmtid: DEVICE_INSTANCE, pid: 256 };
 
@@ -228,8 +230,10 @@ pub(crate) fn present_devices() -> Result<Vec<RawDevice>, String> {
             name,
             class_name: string(&set, &dev, &CLASS).unwrap_or_else(|| "Unknown".to_owned()),
             hardware_ids: string_list(&set, &dev, &HARDWARE_IDS),
+            compatible_ids: string_list(&set, &dev, &COMPATIBLE_IDS),
             condition: condition(uint(&set, &dev, &NODE_STATUS), uint(&set, &dev, &PROBLEM_CODE)),
             driver,
+            inf_name: string(&set, &dev, &DRIVER_INF_PATH),
         });
     }
     Ok(out)

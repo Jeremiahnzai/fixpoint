@@ -1,6 +1,7 @@
 //! The actions, Windows only. Each returns the final `Done` event.
 
 mod cleanup;
+mod driver;
 mod exec;
 mod ffi;
 mod registry;
@@ -54,5 +55,8 @@ pub fn perform(req: &HelperRequest) -> HelperEvent {
         HelperRequest::NetworkQuickFix => network_quick_fix(),
         HelperRequest::SystemFiles => system_files::run(),
         HelperRequest::SetStartup { sub, value, enabled, machine } => startup::set(sub, value, *enabled, *machine),
+        HelperRequest::DownloadDriver { update_id, instance } => driver::download(update_id, instance),
+        HelperRequest::InstallDriver { staging, instance, inf, version } => driver::install(staging, instance, inf, version),
+        HelperRequest::RemoveDriver { inf } => driver::remove(inf),
     }
 }

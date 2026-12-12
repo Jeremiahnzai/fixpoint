@@ -2,7 +2,7 @@
 //! and running one allowlisted helper action. Tests use a fake; the app uses
 //! [`crate::SystemHost`].
 
-use fp_model::helper::HelperRequest;
+use fp_model::helper::{HelperEvent, HelperRequest};
 use fp_model::PlanKind;
 
 use crate::plans::Subject;
@@ -23,6 +23,10 @@ pub enum Probe {
     Startup { key: String, want_on: bool },
     /// Checked by the helper itself (DISM), reported through health events.
     ComponentStore,
+    /// The device (by key) runs the driver version a candidate (by key) installs.
+    Driver { device_key: String, candidate_key: String, version: String },
+    /// The device no longer uses the published driver package `inf` (`oemNN.inf`).
+    DriverGone { device_key: String, inf: String },
 }
 
 /// A resolved request: what it acts on, the helper action that does it and the check.
@@ -51,6 +55,9 @@ pub trait ActionSink {
     fn line(&mut self, text: &str);
     /// A health check run inside the action (`stage` is `before` or `after`).
     fn health(&mut self, stage: &str, healthy: Option<bool>, text: &str);
+    /// Driver events (bytes downloaded, trust-gate lines, the staged or published
+    /// package). Repairs that don't use them ignore them.
+    fn event(&mut self, _ev: &HelperEvent) {}
 }
 
 pub trait RepairHost: Send + Sync {
@@ -59,6 +66,11 @@ pub trait RepairHost: Send + Sync {
     fn read(&self, probe: &Probe) -> Reading;
     /// Startup entries that can be switched off right now, as (key, name).
     fn startup_targets(&self) -> Result<Vec<(String, String)>, String>;
+    /// Driver updates that passed every trust check and can be installed, as (candidate
+    /// key, reason).
+    fn driver_targets(&self) -> Vec<(String, String)> {
+        Vec::new()
+    }
     /// Runs the helper: elevated through the OS prompt when `elevate`, otherwise as the
     /// signed-in user.
     fn run(&self, action: &HelperRequest, elevate: bool, sink: &mut dyn ActionSink) -> Result<ActionReport, HostError>;

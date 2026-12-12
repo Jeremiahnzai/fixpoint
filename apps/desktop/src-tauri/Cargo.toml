@@ -30,6 +30,7 @@ fp-platform.workspace = true
 fp-engine.workspace = true
 fp-report.workspace = true
 fp-repair.workspace = true
+fp-drivers.workspace = true
 
 [target.'cfg(windows)'.dependencies]
 # Native "Save as" dialog for report export, called from Rust only.

@@ -17,8 +17,9 @@ const RPC_C_AUTHN_LEVEL_PKT_PRIVACY: u32 = 6;
 const RPC_C_IMP_LEVEL_IDENTIFY: u32 = 2;
 const ERROR_SERVICE_DISABLED: u32 = 1058;
 
-/// `RESTOREPOINTINFOW` (SRRestorePtAPI.h, packed to 1 byte).
+/// `RESTOREPOINTINFOW` (SRRestorePtAPI.h, packed to 1 byte). Only Windows reads it.
 #[repr(C, packed)]
+#[allow(dead_code)]
 struct Info {
     event_type: u32,
     restore_type: u32,

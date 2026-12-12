@@ -182,8 +182,8 @@ mod tests {
         let off = startup_approved(false, 0x0102);
         assert_eq!(off[0], 3);
         assert_eq!(&off[4..6], &[2, 1]);
-        assert!(!startup_is_on(Some(&off)));
-        assert!(startup_is_on(Some(&[6, 0])));
+        assert!(!startup_is_on(Some(&off[..])));
+        assert!(startup_is_on(Some(&[6u8, 0][..])));
         assert!(startup_is_on(None));
     }
 

@@ -21,7 +21,7 @@ pub mod verify;
 
 pub use host::{ActionSink, HostError, Probe, RepairHost, Target};
 pub use launch::Launcher;
-pub use offers::{guides, offers};
+pub use offers::{guides, offer_for, offers};
 pub use policy::Consent;
 pub use run::{run, Request, RunIo};
 pub use session::Session;

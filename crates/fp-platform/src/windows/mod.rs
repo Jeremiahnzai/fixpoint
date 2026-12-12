@@ -22,7 +22,7 @@ mod startup;
 mod wifi;
 mod wmi_info;
 
-pub use connectivity::connectivity;
+pub use self::connectivity::connectivity as current_connectivity;
 pub use foreground::local_today;
 
 use fp_model::{Availability, DeviceInfo, EndOutcome};

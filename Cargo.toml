@@ -16,6 +16,7 @@ fp-model = { path = "crates/fp-model" }
 fp-platform = { path = "crates/fp-platform" }
 fp-engine = { path = "crates/fp-engine" }
 fp-report = { path = "crates/fp-report" }
+fp-repair = { path = "crates/fp-repair" }
 
 # §8 performance budgets: small, fast release binaries.
 [profile.release]

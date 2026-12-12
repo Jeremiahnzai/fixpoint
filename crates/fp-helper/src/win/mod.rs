@@ -23,14 +23,15 @@ fn network_quick_fix() -> HelperEvent {
     events::step("renew");
     let renew = exec::run_quiet("ipconfig.exe", &["/renew"]);
     match (dns, renew) {
+        (Err(e), _) => done(false, e, false),
         (Ok(0), Ok(0)) => done(true, "DNS cache cleared and network addresses renewed.", false),
         (Ok(0), Ok(code)) => done(
             false,
             format!("DNS cache cleared, but some adapters couldn't renew their address (ipconfig exit code {code}). Disconnected adapters often cause this."),
             false,
         ),
+        (Ok(0), Err(e)) => done(false, format!("DNS cache cleared, but addresses couldn't be renewed: {e}"), false),
         (Ok(code), _) => done(false, format!("The DNS cache couldn't be cleared (ipconfig exit code {code})."), false),
-        (Err(e), _) | (_, Err(e)) => done(false, e, false),
     }
 }
 

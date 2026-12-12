@@ -7,6 +7,7 @@
 mod commands;
 mod device_cmds;
 mod live;
+mod repair_cmds;
 mod scan_cmds;
 mod usage_cmds;
 
@@ -35,6 +36,7 @@ pub struct AppState {
     pub processes: ProcessStream,
     pub usage: UsageTracker,
     pub scanner: Scanner,
+    pub repairs: repair_cmds::Repairs,
     pub minimized: AtomicBool,
 }
 
@@ -62,13 +64,21 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             scan_cmds::report_preview,
             scan_cmds::export_report,
             device_cmds::devices_report,
+            repair_cmds::repair_offers,
+            repair_cmds::repair_offer,
+            repair_cmds::repair_guides,
+            repair_cmds::start_repair,
+            repair_cmds::answer_repair,
+            repair_cmds::cancel_repair,
+            repair_cmds::repair_history,
+            repair_cmds::logs_status,
+            repair_cmds::logs_configure,
+            repair_cmds::logs_delete,
         ])
         // Model types the UI already renders, exported ahead of the commands that use them.
         .typ::<fp_model::Finding>()
         .typ::<fp_model::Grade>()
         .typ::<fp_model::DeviceState>()
-        .typ::<fp_model::RepairPlan>()
-        .typ::<fp_model::Outcome>()
         .typ::<fp_model::Capability>()
         .typ::<fp_model::Availability<f64>>()
 }
@@ -116,6 +126,7 @@ pub fn run() {
         // the user turns on both tracking and "keep daily summaries".
         usage: UsageTracker::new(platform.foreground_probe(), None, fp_platform::local_today, USAGE_TICK),
         scanner: Scanner::new(Arc::clone(&platform), EngineConfig::embedded()),
+        repairs: repair_cmds::Repairs::new(Arc::clone(&platform)),
         platform,
         minimized: AtomicBool::new(false),
     };
@@ -127,6 +138,8 @@ pub fn run() {
         .setup(|app| {
             if let Ok(dir) = app.path().app_local_data_dir() {
                 app.state::<AppState>().usage.set_dir(dir.join("usage"));
+                // Repair logs are only written if the user turns them on (Settings → Logs).
+                app.state::<AppState>().repairs.session.set_dir(dir.join("logs"));
             }
             Ok(())
         })
@@ -164,6 +177,16 @@ mod tests {
             "reportPreview",
             "exportReport",
             "devicesReport",
+            "repairOffers",
+            "repairOffer",
+            "repairGuides",
+            "startRepair",
+            "answerRepair",
+            "cancelRepair",
+            "repairHistory",
+            "logsStatus",
+            "logsConfigure",
+            "logsDelete",
         ] {
             assert!(text.contains(command), "{command} must be exported");
         }

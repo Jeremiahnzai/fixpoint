@@ -23,18 +23,22 @@ pub fn emit(ev: &HelperEvent) {
     let _ = f.flush();
 }
 
+#[cfg_attr(not(windows), allow(dead_code))]
 pub fn step(id: &str) {
     emit(&HelperEvent::Step { step: id.into() });
 }
 
+#[cfg_attr(not(windows), allow(dead_code))]
 pub fn progress(percent: Option<f32>, text: &str) {
     emit(&HelperEvent::Progress { percent, text: text.into() });
 }
 
+#[cfg_attr(not(windows), allow(dead_code))]
 pub fn line(text: &str) {
     emit(&HelperEvent::Line { text: text.into() });
 }
 
+#[cfg_attr(not(windows), allow(dead_code))]
 pub fn health(stage: &str, healthy: Option<bool>, text: &str) {
     emit(&HelperEvent::Health { stage: stage.into(), healthy, text: text.into() });
 }

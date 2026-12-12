@@ -117,7 +117,7 @@ pub fn connectivity() -> fp_model::Availability<Connectivity> {
     fp_model::Availability::not_supported("Connectivity is only read on Windows in this version")
 }
 #[cfg(windows)]
-pub use windows::connectivity;
+pub use windows::current_connectivity as connectivity;
 
 /// The platform adapter for the current OS.
 pub fn native() -> Arc<dyn Platform> {

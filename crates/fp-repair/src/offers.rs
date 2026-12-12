@@ -41,11 +41,11 @@ pub fn offers(host: &dyn RepairHost, findings: &[Finding], admin_declined: bool)
             if kind == PlanKind::DisableStartup && target.is_none() {
                 for (key, name) in startup.as_deref().unwrap_or_default() {
                     let reason = format!("{name} is one of the apps that start when you sign in.");
-                    push(offer(host, kind, Some(key), reason, Some(&f.id), admin_declined), &mut out);
+                    push(offer(host, kind, Some(key.as_str()), reason, Some(f.id.as_str()), admin_declined), &mut out);
                 }
                 continue;
             }
-            push(offer(host, kind, target, f.title.clone(), Some(&f.id), admin_declined), &mut out);
+            push(offer(host, kind, target, f.title.clone(), Some(f.id.as_str()), admin_declined), &mut out);
         }
     }
     let general = [
@@ -59,10 +59,16 @@ pub fn offers(host: &dyn RepairHost, findings: &[Finding], admin_declined: bool)
     if let Ok(list) = &startup {
         for (key, name) in list {
             let reason = format!("{name} starts when you sign in.");
-            push(offer(host, PlanKind::DisableStartup, Some(key), reason, None, admin_declined), &mut out);
+            push(offer(host, PlanKind::DisableStartup, Some(key.as_str()), reason, None, admin_declined), &mut out);
         }
     }
     out
+}
+
+/// The offer for one plan ID (used for History's "Undo"), or `None` if the ID is refused.
+pub fn offer_for(host: &dyn RepairHost, plan_id: &str, reason: &str, admin_declined: bool) -> Option<RepairOffer> {
+    let (kind, target) = crate::policy::admit(plan_id).ok()?;
+    Some(offer(host, kind, target.as_deref(), reason.to_owned(), None, admin_declined))
 }
 
 fn guide(id: &str, title: &str, summary: &str, steps: &[&str], why_guided: &str) -> RepairGuide {

@@ -93,7 +93,7 @@ fn ok() -> Result<ActionReport, HostError> {
     Ok(ActionReport { ok: true, detail: "done".into(), restart: false })
 }
 
-fn host(listing: Vec<Listed>, events: Vec<HelperEvent>, result: Result<ActionReport, HostError>) -> (SystemHost, Arc<Mutex<Vec<HelperRequest>>>) {
+fn setup(listing: Vec<Listed>, events: Vec<HelperEvent>, result: Result<ActionReport, HostError>) -> (SystemHost, Arc<Mutex<Vec<HelperRequest>>>) {
     let mut platform = MockPlatform::new(vec![10.0]);
     platform.devices.devices = Ok(vec![raw_device("Contoso Bluetooth", "Bluetooth", HWID, RawCondition::Working)]);
     let asked = Arc::new(Mutex::new(Vec::new()));
@@ -111,7 +111,7 @@ fn newer() -> Vec<Listed> {
 
 #[test]
 fn nothing_is_looked_up_until_allowed() {
-    let (host, asked) = host(newer(), Vec::new(), ok());
+    let (host, asked) = setup(newer(), Vec::new(), ok());
     assert!(!host.driver_status().lookups_allowed, "off by default");
     let err = host.driver_search().unwrap_err();
     assert!(err.contains("Settings"), "{err}");
@@ -122,13 +122,13 @@ fn nothing_is_looked_up_until_allowed() {
 #[test]
 fn listings_are_matched_to_devices_and_checked() {
     let older = vec![listed(UPDATE, HWID, "1.0.0.0", "2023-01-01")];
-    let (host, _) = host(older, Vec::new(), ok());
+    let (host, _) = setup(older, Vec::new(), ok());
     host.set_driver_lookups(true);
     let s = host.driver_search().unwrap();
     assert_eq!(s.candidates.len(), 1);
     assert!(matches!(&s.candidates[0].state, CandidateState::Rejected { check: TrustCheck::Newer, .. }), "{:?}", s.candidates[0].state);
 
-    let (host, _) = host(newer(), Vec::new(), ok());
+    let (host, _) = setup(newer(), Vec::new(), ok());
     host.set_driver_lookups(true);
     let s = host.driver_search().unwrap();
     assert_eq!((s.candidates.len(), s.unmatched), (1, 1), "the PCI listing is for a device this PC doesn't have");
@@ -144,7 +144,7 @@ fn a_package_that_passes_every_check_becomes_installable() {
     let mut events = vec![HelperEvent::Step { step: "download".into() }, HelperEvent::Bytes { done: 30_000.0, total: Some(60_000.0) }];
     events.extend(gate_events(None));
     events.push(staged());
-    let (host, asked) = host(newer(), events, ok());
+    let (host, asked) = setup(newer(), events, ok());
     host.set_driver_lookups(true);
     let key = host.driver_search().unwrap().candidates[0].key.clone();
 
@@ -173,7 +173,7 @@ fn a_failed_check_is_rejected_and_never_installable() {
         (TrustCheck::Signature, "The catalog's signature isn't valid"),
     ] {
         let fail = Ok(ActionReport { ok: false, detail: why.into(), restart: false });
-        let (host, _) = host(newer(), gate_events(Some((check, why))), fail);
+        let (host, _) = setup(newer(), gate_events(Some((check, why))), fail);
         host.set_driver_lookups(true);
         let key = host.driver_search().unwrap().candidates[0].key.clone();
         let (c, summary) = host.driver_check(&key, &mut |_| {}).unwrap();
@@ -189,7 +189,7 @@ fn staged_without_every_line_passing_isnt_trusted() {
     let mut events = gate_events(None);
     events.pop();
     events.push(staged());
-    let (host, _) = host(newer(), events, ok());
+    let (host, _) = setup(newer(), events, ok());
     host.set_driver_lookups(true);
     let key = host.driver_search().unwrap().candidates[0].key.clone();
     assert!(host.driver_check(&key, &mut |_| {}).is_err(), "seven of eight lines isn't enough");
@@ -198,7 +198,7 @@ fn staged_without_every_line_passing_isnt_trusted() {
 
 #[test]
 fn declining_the_prompt_downloads_nothing() {
-    let (host, _) = host(newer(), Vec::new(), Err(HostError::ElevationDenied));
+    let (host, _) = setup(newer(), Vec::new(), Err(HostError::ElevationDenied));
     host.set_driver_lookups(true);
     let key = host.driver_search().unwrap().candidates[0].key.clone();
     let err = host.driver_check(&key, &mut |_| {}).unwrap_err();
@@ -211,7 +211,7 @@ fn an_install_records_its_package_so_it_can_be_removed() {
     let mut events = gate_events(None);
     events.push(staged());
     events.push(HelperEvent::Published { inf: "oem12.inf".into() });
-    let (host, asked) = host(newer(), events, ok());
+    let (host, asked) = setup(newer(), events, ok());
     host.set_driver_lookups(true);
     let key = host.driver_search().unwrap().candidates[0].key.clone();
     host.driver_check(&key, &mut |_| {}).unwrap();

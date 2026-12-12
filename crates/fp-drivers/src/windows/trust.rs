@@ -176,7 +176,9 @@ impl CatAdmin {
 impl Drop for CatAdmin {
     fn drop(&mut self) {
         // SAFETY: releases the context acquired in `open`.
-        unsafe { CryptCATAdminReleaseContext(self.0, 0) };
+        unsafe {
+            let _ = CryptCATAdminReleaseContext(self.0, 0);
+        }
     }
 }
 

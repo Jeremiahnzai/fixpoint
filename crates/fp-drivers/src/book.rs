@@ -22,7 +22,7 @@ pub struct Entry {
 /// An opaque, stable key for one update on one device.
 pub fn candidate_key(update_id: &str, instance_id: &str) -> String {
     let mut h: u64 = 0xcbf2_9ce4_8422_2325;
-    for b in update_id.bytes().chain([b'|']).chain(instance_id.bytes()) {
+    for b in update_id.bytes().chain(*b"|").chain(instance_id.bytes()) {
         h ^= u64::from(b);
         h = h.wrapping_mul(0x0100_0000_01b3);
     }

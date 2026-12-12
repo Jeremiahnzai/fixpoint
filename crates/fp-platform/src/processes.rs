@@ -257,6 +257,12 @@ mod tests {
     fn refuses_to_end_itself_and_reports_gone_pids() {
         let platform = crate::native();
         assert!(matches!(platform.end_process(std::process::id(), None), EndOutcome::Refused { .. }));
-        assert_eq!(platform.end_process(u32::MAX - 1, None), EndOutcome::NotRunning);
+        let gone = platform.end_process(u32::MAX - 1, None);
+        if cfg!(target_os = "macos") {
+            // Read-only on macOS: every request is refused before any lookup.
+            assert!(matches!(gone, EndOutcome::Refused { .. }), "{gone:?}");
+        } else {
+            assert_eq!(gone, EndOutcome::NotRunning);
+        }
     }
 }

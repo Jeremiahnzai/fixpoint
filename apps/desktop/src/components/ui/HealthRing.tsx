@@ -39,6 +39,7 @@ export function HealthRing({ segments, overall, size = 120 }: HealthRingProps) {
           <Tooltip key={s.id} content={<SegmentTip segment={s} />}>
             <circle
               tabIndex={0}
+              role="img"
               aria-label={`${s.label}: ${gradeLabel(s.grade)}`}
               cx={60}
               cy={60}

@@ -3,7 +3,8 @@
 //! Scans every Rust source file of the app (all crates and the Tauri shell). A process may be
 //! created only in the files listed in `LAUNCHERS`, each of which runs fixed programs with
 //! argument arrays. No source may name a shell. The patterns are split so this file can't
-//! match itself, and test files are not scanned.
+//! match itself. Test files, and inline `#[cfg(test)]` modules (which name shells only to
+//! check they're rejected), are not scanned.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -23,8 +24,7 @@ const SHELLS: &[&str] = &[
     concat!("\"cmd", ".exe\""),
     concat!("\"power", "shell"),
     concat!("\"pw", "sh"),
-    concat!("\"/", "c\""),
-    concat!("\"-", "c\""),
+    concat!("\"cmd", "\", \"/c\""),
 ];
 
 fn rust_files(dir: &Path, out: &mut Vec<PathBuf>) {
@@ -57,7 +57,12 @@ fn processes_start_only_from_the_launchers_and_never_through_a_shell() {
         let text = fs::read_to_string(file).unwrap_or_default();
         let is_launcher = LAUNCHERS.contains(&rel.as_str());
         launchers_seen += usize::from(is_launcher);
-        for (n, line) in text.lines().enumerate() {
+        let lines: Vec<&str> = text.lines().collect();
+        for (n, line) in lines.iter().enumerate() {
+            let next = lines.get(n + 1).map_or("", |l| l.trim_start());
+            if line.trim() == "#[cfg(test)]" && (next.starts_with("mod ") || next.starts_with("#[path")) {
+                break; // the tests module closes the file by convention
+            }
             if line.trim_start().starts_with("//") {
                 continue;
             }

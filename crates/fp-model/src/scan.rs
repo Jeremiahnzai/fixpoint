@@ -54,7 +54,10 @@ pub enum CheckStatus {
     /// Nothing wrong; `summary` says what was measured.
     Passed { summary: String },
     /// Raised one or more findings.
-    Found { finding_ids: Vec<String> },
+    Found {
+        #[serde(rename = "findingIds")]
+        finding_ids: Vec<String>,
+    },
     /// Couldn't be checked, and why. Never counted as healthy.
     Unavailable { reason: String },
 }
@@ -121,11 +124,20 @@ pub struct ScanReport {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Type)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum ScanMessage {
-    Started { scan: ScanKind, stages: Vec<ScanStage>, expected_ms: u32 },
+    Started {
+        scan: ScanKind,
+        stages: Vec<ScanStage>,
+        #[serde(rename = "expectedMs")]
+        expected_ms: u32,
+    },
     StageStarted { stage: ScanStage },
     /// `note` explains a stage that could only partly run.
     StageDone { stage: ScanStage, note: Option<String> },
-    Progress { elapsed_ms: u32, percent: f32 },
+    Progress {
+        #[serde(rename = "elapsedMs")]
+        elapsed_ms: u32,
+        percent: f32,
+    },
     Finding { finding: Finding },
     Finished { report: Box<ScanReport> },
     Cancelled,
@@ -205,5 +217,9 @@ mod tests {
         assert_eq!(v["elapsedMs"], 500);
         let s = CheckStatus::Unavailable { reason: "x".into() };
         assert_eq!(serde_json::to_value(&s).unwrap()["kind"], "unavailable");
+        let f = CheckStatus::Found { finding_ids: vec!["a".into()] };
+        assert_eq!(serde_json::to_value(&f).unwrap()["findingIds"][0], "a");
+        let st = ScanMessage::Started { scan: ScanKind::Quick, stages: vec![], expected_ms: 1 };
+        assert_eq!(serde_json::to_value(&st).unwrap()["expectedMs"], 1);
     }
 }

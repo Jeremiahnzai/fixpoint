@@ -2,7 +2,28 @@
 
 Legend: **Implemented** · **Partial** · **Not started** · **Not supported** (platform can't do it) · **Not tested** (code exists but hasn't been built or run on that OS).
 
-Current milestone: **M4: diagnostics engine, Quick/Full scans, grades, report export. Done on Windows (2026-12-12).** Next: M5 (devices and dependency graphs).
+Current milestone: **M5: devices, problem codes, dependency graphs and guided checks. Done on Windows (2026-12-12).** Next: M6 (repairs and the elevated helper).
+
+## M5 deliverables
+
+| Item | Windows | Linux | macOS |
+|---|---|---|---|
+| Device enumeration (read-only): every present device incl. disabled ones, class, hardware IDs, node status, problem code, driver version / date / provider | Implemented (SetupAPI) | Implemented, **CI only** (sysfs: network, Bluetooth, sound, cameras, touchpads, keyboards; bound driver module) | Not started |
+| Classification (§5): problem code → state, plain explanation, advice that matches the cause; `PossiblyOutdated` / `UpdateAvailable` wait for M7 | Implemented | Implemented (CI) | — |
+| Feature dependency graphs (§6.5) for Wi-Fi, Bluetooth, Mobile hotspot, Sound output, Microphone, Camera, Touchpad, Keyboard Fn/backlight; lowest failed node reported | Implemented | Implemented (CI); services and privacy switches say they aren't supported | — |
+| Service state (read-only, connect + query rights), camera / microphone privacy switches, Wi-Fi link state | Implemented | Wi-Fi link state only | — |
+| Guided checks for nodes that can't be verified | Implemented | Implemented | — |
+| Scan stage "Devices": device-problem and feature-dependency checks, graded under Drivers & devices | Implemented | Implemented (CI) | — |
+| Drivers & Devices page: feature list + grouped device tree, detail pane (state, driver, masked hardware ID, chain with ✓ / ✗ / ?), "only problems" filter; Overview Drivers card (count by state) | Implemented | Not tested | Not tested |
+| Report redaction of hardware IDs (the switch is now live) | Implemented | Implemented | — |
+| Disabled-device test in a VM (`--features vm-tests`, CI runner only) | Implemented, runs on every push | — | — |
+
+M5 Definition of Done:
+- **A disabled device is detected as `Disabled` (tested in a VM)** ✅: on the CI Windows runner (a throwaway VM), `tests/vm_disabled_device.rs` disabled `ROOT\KDNIC\0000` (the kernel debugger's network adapter) with `pnputil`, read it back as `Disabled`, problem code 22, advice "turn it back on" (not driver advice), re-enabled it and checked it was back as before. It runs on every push and is gated by `--features vm-tests` plus `FIXPOINT_VM=1`, so it can't run on a real PC. Nothing was disabled on the dev machine.
+- **The graph pinpoints the lowest failed node** ✅: 16 table-driven cases in `graphs_tests.rs`, including two with failures on two layers (disabled adapter + stopped WLAN service → the driver node; camera driver error + privacy block → the driver node). The page marks that node "Lowest failure, start here" (UI test).
+- **Nothing recommends a driver update for a configuration problem** ✅: advice comes from the lowest failed node, and a test checks every case × every feature that a service or setting failure never carries driver advice, and that driver advice only ever comes from a driver node. Codes 22, 29 and 32 (settings) are tested to give non-driver advice; the UI test checks the wording too. On the dev machine the only driver advice was for a device with no driver at all (Intel sensor, code 28).
+
+Real machine (HP laptop, read-only): 215 devices in 0.57–0.70 s; 198 working, 16 can't verify, 1 driver missing. Wi-Fi verified working end to end (adapter, driver, WLAN AutoConfig, connected); the other 7 features need a short manual check. Quick scan 11.1 s with the Devices stage (budget 15 s). Measurements: [SIZE_REPORT.md](SIZE_REPORT.md#windows-x64-m5-2026-12-12). Tests in CI: 161 Rust on Windows (+1 VM test), 138 on Linux, 173 frontend.
 
 ## M4 deliverables
 
@@ -21,7 +42,7 @@ M4 Definition of Done (Windows, dev machine, with my own CPU load on every core)
 - **An 8 s spike produces no finding** ✅: the Quick scan right after the spike reported "Processor load · Passed, above 85 % for 12 % of the last 60 s". Unit-tested for spikes under 10 s in a 60 s window (`perf_tests.rs`, `scan_tests.rs`).
 - **A 60 s sustained load does produce a finding** ✅: "The processor has been under heavy load", Medium, 5 evidence rows (above 85 % for 97 % of 49 s, p95 94 %).
 - **Every finding has evidence and a confidence** ✅: enforced in `Draft::finish`, which refuses a finding without evidence or with zero confidence. The cards show "High / Medium confidence · N signals".
-- **Engine unit tests cover the scoring edge cases** ✅: the priority formula, the grade table (Medium, 2 × Low, High below and above confidence 0.6), unchecked categories never counted as Healthy, the unavailable-signal penalty, empty input, and graded reasons. 246 Rust tests pass in CI (Windows), 159 frontend tests.
+- **Engine unit tests cover the scoring edge cases** ✅: the priority formula, the grade table (Medium, 2 × Low, High below and above confidence 0.6), unchecked categories never counted as Healthy, the unavailable-signal penalty, empty input, and graded reasons. 133 Rust tests on Windows and 115 on Linux (an earlier version of this line said 246 on Windows; that was both runners added together), 159 frontend tests.
 
 Measurements: [SIZE_REPORT.md](SIZE_REPORT.md#windows-x64-m4-2026-12-12).
 
@@ -71,7 +92,7 @@ M1 Definition of Done: launches without login ✅ · theme toggle works and pers
 
 ## What the app shows today
 
-Overview shows live CPU, memory, storage and battery (once a second, last 60 s as sparklines), device facts, battery health and network, plus the health grade and top issues from the last scan. Quick and Full scans check free space, startup apps, power settings, pending restarts, processor, memory and (Full scan) disk activity, and explain each finding with its evidence. Reports previews and exports the last scan, with personal details hidden by default. Apps & Screen Time lists running processes and can end eligible apps after confirmation; screen time is opt-in. Drivers, devices and security checks are reported as "not checked" until later milestones. Repair controls are disabled and say why.
+Overview shows live CPU, memory, storage and battery (once a second, last 60 s as sparklines), device facts, battery health and network, plus the health grade and top issues from the last scan. Quick and Full scans check free space, startup apps, power settings, pending restarts, processor, memory and (Full scan) disk activity, and explain each finding with its evidence. Reports previews and exports the last scan, with personal details hidden by default. Apps & Screen Time lists running processes and can end eligible apps after confirmation; screen time is opt-in. Drivers & Devices lists every device with its state and driver, and shows what each feature (Wi-Fi, Bluetooth, hotspot, sound, microphone, camera, touchpad, keyboard backlight) depends on, with a short manual check for what can't be read. Security checks are reported as "not checked" until a later milestone. Repair controls are disabled and say why.
 
 ## Features
 
@@ -80,12 +101,18 @@ Overview shows live CPU, memory, storage and battery (once a second, last 60 s a
 | Live metrics, device/OS/battery info | Implemented (M2) | Implemented, not run on a real Linux desktop (CI only) | Not started |
 | Apps & screen time | Implemented (M3) | Implemented, not run on a real Linux desktop (CI only) | Not started |
 | Diagnostics engine and scans | Implemented (M4) | Implemented, CI only | Not started |
-| Devices and dependency graphs | Not started (M5) | Not started | Not started |
+| Devices and dependency graphs | Implemented (M5) | Implemented, CI only | Not started |
 | Repairs and elevated helper | Not started (M6) | Not started | Not started |
 | Driver updates | Not started (M7) | Not started | Not started |
 | Report export | Implemented (M4) | Preview only; export not wired | Not started |
 
 ## Known issues
+
+- **Several settings can't be read yet, so most features end as "Needs a quick check":** Airplane mode and the Wi-Fi radio switch (inferred only when connected), the Bluetooth switch, the touchpad switch, and Fn/backlight state. Each has a guided check instead of a guess.
+- Touchpads are found by name ("touchpad", "PTP", "pointing device" and similar). One listed under a generic name ("I2C HID Device") shows as "can't verify", not "absent".
+- A sound output turned off in Sound settings is judged from its device state; that path is unit-tested but hasn't been seen on a real machine yet.
+- Overview reads the device list once at startup (about 0.6 s on a background thread, after the window is shown).
+- Linux: service and privacy-switch checks say they aren't supported yet; device detection is CI-tested only.
 
 - **Under a load that saturates every core, the busiest process can be missing from the CPU finding's evidence.** With my test load on all 8 threads, the finding was raised correctly, but its "top processes" named VS Code and WebView2 instead of the load. The Apps list also stopped updating until the load ended. With the load on 2 threads, the Apps list showed it correctly (23.4 %). Cause not found yet; the next step is a CI test that saturates the runner and checks the process list.
 - **One long frame when a scan starts.** In 3 of 4 idle Quick scans, one frame took 51–56 ms right after Start (no page script ran in it); every other frame during the scan was on time (p99 16.8–17.0 ms). Not yet explained.

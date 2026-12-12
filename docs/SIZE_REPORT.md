@@ -2,6 +2,23 @@
 
 Budgets from spec §8. CI fails if the installer or the initial JS bundle goes over budget.
 
+## Windows x64 (M5, 2026-12-12)
+
+Build: CI run 48961857342, commit `daaebcd` (size check repeated on run 48962886094, commit `ca93272`), rustc 1.100.1. Same dev machine, same method as M4 (a copy of `fixpoint.exe` extracted from the installer, own WebView2 profile, local DevTools port). Device checks on the dev machine were read-only; nothing was disabled there.
+
+| Metric | Budget | Measured | Result |
+|---|---|---|---|
+| Installer (NSIS, x64) | ≤ 15 MB | **1.62 MB** | ✅ |
+| `fixpoint.exe` | — | 4.27 MB | |
+| Initial JS bundle (gzip) | ≤ 250 KB | **96.7 KB** | ✅ |
+| Devices route chunks (gzip, lazy) | — | 3.4 KB page + 3.1 KB store/view | |
+| `devices_report` (215 devices, 8 graphs), 5 calls | — | 566 / 586 / 601 / 622 / 700 ms; 91 KB JSON | |
+| Devices page, Refresh → re-rendered | — | 570–650 ms | |
+| Quick scan with the Devices stage | ≤ 15 s | **11.1 s** (M4: 10.4–10.7 s) | ✅ |
+| Idle CPU, Devices page visible | ≤ 1 % | **0.01 / 0.02 %** | ✅ |
+| Idle RAM (private working set, app + WebView2) | ≤ 150 MB | 107.5–107.9 MB | ✅ |
+| Instance IDs in the IPC payload | 0 | 0 (only FNV keys and masked hardware IDs) | ✅ |
+
 ## Windows x64 (M4, 2026-12-12)
 
 Build: CI run 48956111484, commit `6ec38f7`, rustc 1.100.1. Same dev machine (i7-8650U, 4 cores / 8 threads), 30–55 % background CPU load from other apps. Measured on a copy of `fixpoint.exe` extracted from the installer, with its own WebView2 profile and the local DevTools port enabled to drive the UI. Frame timing is the interval between `requestAnimationFrame` callbacks (60 Hz display) plus Long Animation Frame entries (> 50 ms). CPU loads were Node scripts I started and stopped myself, busy-looping on every core.

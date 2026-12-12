@@ -9,6 +9,7 @@ mod finding;
 mod live;
 mod process;
 mod repair;
+mod scan;
 mod system;
 mod usage;
 
@@ -23,6 +24,10 @@ pub use process::{EndOutcome, EndPolicy, ProcessInfo, ProcessKind, ProcessMessag
 pub use repair::{
     Check, Outcome, RepairPlan, RepairPlanId, RestartNeed, Risk, RollbackMethod, Step,
     VerificationSpec,
+};
+pub use scan::{
+    Bottleneck, CategoryResult, CategoryStatus, CheckResult, CheckStatus, ExportOutcome, Redaction,
+    ReportFormat, ScanKind, ScanMessage, ScanReport, ScanStage,
 };
 pub use system::{AppInfo, BuildKind, Capability, CapabilityLevel, Os, PrivilegeMode};
 pub use usage::{

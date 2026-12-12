@@ -1,0 +1,73 @@
+# FixPoint diagnostics engine: thresholds and scoring weights (spec §6.2).
+# Compiled into the app. The formulas that use these are in docs/ARCHITECTURE.md.
+
+[scoring]
+# priority = severity/5 × (evidence·e + persistence·p + user_impact·u); the three sum to 1.
+evidence = 0.35
+persistence = 0.25
+user_impact = 0.40
+# Confidence is multiplied by this when a signal the rule expected was unavailable.
+unavailable_penalty = 0.7
+# A High or Critical finding makes its category Critical only at this confidence or above.
+critical_confidence = 0.6
+
+[window]
+# Seconds of recent performance data the rules judge (scan samples plus live history).
+seconds = 60
+# A metric must stay above its threshold for this share of the window (§6.1).
+sustained_ratio = 0.6
+
+[cpu]
+threshold_percent = 85.0
+high_percent = 95.0
+# Less data than this can't tell a spike from sustained load: the check is skipped.
+min_window_s = 20
+user_impact = 0.8
+w_sustained = 0.6
+w_processes = 0.3
+w_peak = 0.2
+
+[memory]
+threshold_percent = 90.0
+high_percent = 95.0
+min_window_s = 8
+low_available_gb = 1.0
+user_impact = 0.8
+w_sustained = 0.6
+w_low_available = 0.3
+
+[disk]
+busy_percent = 90.0
+min_window_s = 20
+user_impact = 0.7
+w_sustained = 0.7
+
+[space]
+# A drive is low on space when both limits are crossed (small and large drives alike).
+medium_free_percent = 10.0
+medium_free_gb = 25.0
+high_free_percent = 5.0
+high_free_gb = 10.0
+critical_free_gb = 1.0
+# Other drives smaller than this (recovery, EFI, /boot) aren't judged.
+min_volume_gb = 32.0
+user_impact = 0.7
+# Free space is read directly from the file system.
+w_reading = 0.95
+
+[startup]
+low_count = 10
+medium_count = 20
+user_impact = 0.4
+# The count is read directly, but "it slows sign-in" is a rule of thumb.
+w_count = 0.6
+
+[power]
+user_impact = 0.4
+w_saver = 0.6
+w_mode = 0.6
+
+[restart]
+user_impact = 0.3
+w_strong = 0.7
+w_weak = 0.3

@@ -8,7 +8,6 @@ struct SystemPowerStatus {
     ac_line_status: u8,
     battery_flag: u8,
     battery_life_percent: u8,
-    #[allow(dead_code)] // written by the OS, not used
     system_status_flag: u8,
     battery_life_time: u32,
     #[allow(dead_code)] // written by the OS, not used
@@ -30,6 +29,23 @@ fn status() -> Option<SystemPowerStatus> {
     // SAFETY: `s` is a valid, correctly laid out out-parameter.
     let ok = unsafe { GetSystemPowerStatus(&mut s) } != 0;
     ok.then_some(s)
+}
+
+/// Battery saver ("Energy saver" on Windows 11) is on.
+const SAVER_ON: u8 = 1;
+
+/// `(saver on, on AC power)` for the scan's power check.
+pub(crate) fn saver_and_ac() -> (Availability<bool>, Availability<bool>) {
+    let Some(s) = status() else {
+        let e = || Availability::Error("Windows didn't return the power status".into());
+        return (e(), e());
+    };
+    let on_ac = match s.ac_line_status {
+        0 => Availability::Value(false),
+        1 => Availability::Value(true),
+        _ => Availability::Error("Windows reports the power source as unknown".into()),
+    };
+    (Availability::Value(s.system_status_flag & SAVER_ON != 0), on_ac)
 }
 
 pub(crate) fn has_battery() -> bool {

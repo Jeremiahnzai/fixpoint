@@ -9,11 +9,14 @@ mod common;
 mod encode;
 pub mod mock;
 mod processes;
+mod scan;
 
 #[cfg(target_os = "linux")]
 mod linux;
 #[cfg(target_os = "linux")]
 mod linux_apps;
+#[cfg(target_os = "linux")]
+mod linux_scan;
 #[cfg(not(any(windows, target_os = "linux")))]
 mod other;
 #[cfg(windows)]
@@ -21,8 +24,10 @@ mod windows;
 
 use std::sync::Arc;
 
-use fp_model::{
-    DeviceInfo, EndOutcome, MetricsSample, Os, ProcessInfo, TrackingSupport,
+use fp_model::{DeviceInfo, EndOutcome, MetricsSample, Os, ProcessInfo, TrackingSupport};
+
+pub use scan::{
+    PowerMode, PowerProfile, PowerState, RestartSignal, ScanProbe, StartupItem, StartupList, VolumeInfo,
 };
 
 /// Identity of the machine the app is running on.
@@ -60,6 +65,8 @@ pub trait Platform: Send + Sync {
     fn end_process(&self, pid: u32, started_unix_s: Option<u32>) -> EndOutcome;
     /// The executable's icon as a `data:image/png;base64,…` URL, if it has one.
     fn app_icon(&self, exe_path: &str) -> Option<String>;
+    /// Probes for a diagnostics scan. Cheap: nothing is read until a probe method runs.
+    fn scan_probe(&self) -> Box<dyn ScanProbe>;
 }
 
 /// Lists running processes. CPU shares are computed between consecutive calls.

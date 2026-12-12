@@ -6,13 +6,14 @@
 
 mod commands;
 mod live;
+mod scan_cmds;
 mod usage_cmds;
 
 use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
 use std::time::Duration;
 
-use fp_engine::{LiveSampler, ProcessStream, UsageTracker};
+use fp_engine::{EngineConfig, LiveSampler, ProcessStream, Scanner, UsageTracker};
 use fp_platform::Platform;
 use tauri::{Manager, RunEvent};
 use tauri_specta::{collect_commands, Builder};
@@ -32,6 +33,7 @@ pub struct AppState {
     pub live: LiveSampler,
     pub processes: ProcessStream,
     pub usage: UsageTracker,
+    pub scanner: Scanner,
     pub minimized: AtomicBool,
 }
 
@@ -53,6 +55,11 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             usage_cmds::usage_configure,
             usage_cmds::usage_summary,
             usage_cmds::usage_clear,
+            scan_cmds::start_scan,
+            scan_cmds::cancel_scan,
+            scan_cmds::last_scan,
+            scan_cmds::report_preview,
+            scan_cmds::export_report,
         ])
         // Model types the UI already renders, exported ahead of the commands that use them.
         .typ::<fp_model::Finding>()
@@ -106,6 +113,7 @@ pub fn run() {
         // Folder set in `setup`, once Tauri has resolved it. Nothing is written unless
         // the user turns on both tracking and "keep daily summaries".
         usage: UsageTracker::new(platform.foreground_probe(), None, fp_platform::local_today, USAGE_TICK),
+        scanner: Scanner::new(Arc::clone(&platform), EngineConfig::embedded()),
         platform,
         minimized: AtomicBool::new(false),
     };
@@ -148,6 +156,11 @@ mod tests {
             "usageConfigure",
             "usageSummary",
             "usageClear",
+            "startScan",
+            "cancelScan",
+            "lastScan",
+            "reportPreview",
+            "exportReport",
         ] {
             assert!(text.contains(command), "{command} must be exported");
         }

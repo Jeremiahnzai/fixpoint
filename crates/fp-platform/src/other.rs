@@ -10,7 +10,11 @@ use sysinfo::System;
 
 use crate::common::{self, NetFilter, SysinfoSampler};
 use crate::processes::{FileInfo, ProcessHooks, Raw, SysinfoLister};
-use crate::{ForegroundProbe, MetricsSampler, Platform, ProcessLister};
+use crate::scan::{fixed_volumes, uptime};
+use crate::{
+    ForegroundProbe, MetricsSampler, Platform, PowerState, ProcessLister, RestartSignal, ScanProbe, StartupList,
+    VolumeInfo,
+};
 
 pub(crate) struct OtherPlatform;
 
@@ -58,6 +62,50 @@ impl Platform for OtherPlatform {
 
     fn app_icon(&self, _exe_path: &str) -> Option<String> {
         None
+    }
+
+    fn scan_probe(&self) -> Box<dyn ScanProbe> {
+        Box::new(OtherScanProbe)
+    }
+}
+
+/// Free space and uptime come from sysinfo; the rest has no adapter on this OS yet.
+struct OtherScanProbe;
+
+impl ScanProbe for OtherScanProbe {
+    fn prime(&mut self) {}
+
+    fn disk_busy_percent(&mut self) -> Availability<f64> {
+        Availability::not_supported(NOT_YET)
+    }
+
+    fn volumes(&mut self) -> Availability<Vec<VolumeInfo>> {
+        fixed_volumes("/")
+    }
+
+    fn startup_items(&mut self) -> Availability<StartupList> {
+        Availability::not_supported(NOT_YET)
+    }
+
+    fn power(&mut self) -> PowerState {
+        PowerState {
+            mode: Availability::not_supported(NOT_YET),
+            saver_on: Availability::not_supported(NOT_YET),
+            on_ac: Availability::not_supported(NOT_YET),
+        }
+    }
+
+    fn restart_signals(&mut self) -> Vec<RestartSignal> {
+        vec![RestartSignal {
+            name: "Restart-needed flag",
+            source: "none",
+            strong: true,
+            present: Availability::not_supported(NOT_YET),
+        }]
+    }
+
+    fn uptime_s(&mut self) -> Availability<u64> {
+        uptime()
     }
 }
 

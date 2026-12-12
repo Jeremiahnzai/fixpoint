@@ -12,13 +12,13 @@ use sysinfo::System;
 use crate::common::{self, firmware_string, NetFilter, SysinfoSampler};
 use crate::linux_apps::{LinuxHooks, X11Foreground};
 use crate::processes::SysinfoLister;
-use crate::{ForegroundProbe, MetricsSampler, Platform, ProcessLister};
+use crate::{ForegroundProbe, MetricsSampler, Platform, ProcessLister, ScanProbe};
 
 pub use crate::linux_apps::local_today;
 
 pub(crate) struct LinuxPlatform;
 
-fn read(p: impl AsRef<Path>) -> Option<String> {
+pub(crate) fn read(p: impl AsRef<Path>) -> Option<String> {
     fs::read_to_string(p)
         .ok()
         .map(|s| s.trim().to_owned())
@@ -70,6 +70,10 @@ impl Platform for LinuxPlatform {
     fn app_icon(&self, _exe_path: &str) -> Option<String> {
         None // icons live in .desktop files and icon themes, not in executables
     }
+
+    fn scan_probe(&self) -> Box<dyn ScanProbe> {
+        Box::new(crate::linux_scan::LinuxScanProbe::default())
+    }
 }
 
 fn power_supplies() -> Vec<PathBuf> {
@@ -84,7 +88,7 @@ fn battery_dir() -> Option<PathBuf> {
     })
 }
 
-fn ac_online() -> Option<bool> {
+pub(crate) fn ac_online() -> Option<bool> {
     power_supplies()
         .into_iter()
         .find(|p| read(p.join("type")).as_deref() == Some("Mains"))

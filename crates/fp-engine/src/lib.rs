@@ -2,15 +2,24 @@
 //! (spec §6.1, §6.2, §6.5).
 //!
 //! M2: live metrics stream and ring-buffer statistics. M3: the process stream and opt-in
-//! screen time. Rules and scoring land in M4, dependency graphs in M5. This crate must
-//! never depend on Tauri.
+//! screen time. M4: rules, evidence fusion, scoring and scans. Dependency graphs land in M5.
+//! This crate must never depend on Tauri.
 
+pub mod config;
+pub mod fusion;
 pub mod metrics;
 pub mod processes;
 pub mod ring;
+pub mod rules;
+pub mod scan;
+pub mod scoring;
 pub mod stats;
 pub mod stream;
+pub mod timed;
 pub mod usage;
+
+pub use config::EngineConfig;
+pub use scan::{ScanPlan, Scanner};
 
 pub use metrics::{live_sampler, LiveSampler};
 pub use processes::{process_stream, ProcessStream};

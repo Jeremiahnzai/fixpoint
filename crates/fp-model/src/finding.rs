@@ -25,6 +25,16 @@ pub enum Severity {
 }
 
 impl Severity {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Info => "Info",
+            Self::Low => "Low",
+            Self::Medium => "Medium",
+            Self::High => "High",
+            Self::Critical => "Critical",
+        }
+    }
+
     /// Internal 0–5 scale used by the scoring formula (§6.2): `priority = severity/5 × …`.
     /// 0 is reserved for "no finding"; Info is the lowest real severity.
     pub fn score(self) -> u8 {
@@ -50,6 +60,32 @@ pub enum Category {
     SecurityPosture,
 }
 
+impl Category {
+    /// Every category, in the order the UI and reports list them.
+    pub const ALL: [Category; 7] = [
+        Self::Performance,
+        Self::Storage,
+        Self::Memory,
+        Self::CpuGpu,
+        Self::Power,
+        Self::DriversDevices,
+        Self::SecurityPosture,
+    ];
+
+    /// Same wording as the UI (`lib/status.ts`).
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Performance => "Performance",
+            Self::Storage => "Storage",
+            Self::Memory => "Memory",
+            Self::CpuGpu => "CPU & GPU",
+            Self::Power => "Power",
+            Self::DriversDevices => "Drivers & devices",
+            Self::SecurityPosture => "Security settings",
+        }
+    }
+}
+
 /// Category / overall grade (§6.2). Shown as a word, never as a percentage.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, Type)]
 #[serde(rename_all = "camelCase")]
@@ -57,6 +93,16 @@ pub enum Grade {
     Healthy,
     Attention,
     Critical,
+}
+
+impl Grade {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Healthy => "Healthy",
+            Self::Attention => "Attention",
+            Self::Critical => "Critical",
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]

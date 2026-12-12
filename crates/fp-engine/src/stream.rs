@@ -136,6 +136,12 @@ impl<S: Source> Stream<S> {
         lock(&self.shared).running
     }
 
+    /// Read what the stream remembers (e.g. recent samples for a scan). Keep `f` cheap: it
+    /// runs under the stream's lock.
+    pub fn with_memory<R>(&self, f: impl FnOnce(&S::Memory) -> R) -> R {
+        f(&lock(&self.shared).memory)
+    }
+
     pub fn subscriber_count(&self) -> usize {
         lock(&self.shared).subs.len()
     }

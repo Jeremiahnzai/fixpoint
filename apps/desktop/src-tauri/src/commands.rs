@@ -81,12 +81,14 @@ pub fn unsubscribe_processes(state: State<'_, AppState>, id: u32) {
     state.processes.unsubscribe(id);
 }
 
-/// Drop every stream subscription. The page calls this once at startup, before subscribing:
-/// a reloaded page's old channels can't receive, but sends to them still succeed.
+/// Drop every stream subscription and cancel a running scan. The page calls this once at
+/// startup, before subscribing: a reloaded page's old channels can't receive, but sends to
+/// them still succeed.
 #[tauri::command]
 pub fn reset_streams(state: State<'_, AppState>) {
     state.live.unsubscribe_all();
     state.processes.unsubscribe_all();
+    state.scanner.cancel();
 }
 
 /// End a process the user confirmed in the UI. The backend re-checks everything: the pid

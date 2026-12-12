@@ -8,7 +8,10 @@ use fp_model::{
     ProcessKind, TrackingSupport,
 };
 
-use crate::{ForegroundProbe, MetricsSampler, Platform, ProcessLister, SystemIdentity};
+use crate::{
+    ForegroundProbe, MetricsSampler, Platform, PowerState, ProcessLister, RestartSignal, ScanProbe, StartupList,
+    SystemIdentity, VolumeInfo,
+};
 
 #[derive(Debug, Clone)]
 pub struct MockSystem {
@@ -37,6 +40,85 @@ pub struct MockPlatform {
     pub process_frames: Vec<Vec<ProcessInfo>>,
     /// Successive foreground executables, cycled.
     pub foreground: Vec<Option<String>>,
+    /// What scan probes report.
+    pub scan: MockScan,
+}
+
+/// Scripted scan readings. The defaults describe a healthy machine.
+#[derive(Clone)]
+pub struct MockScan {
+    /// Disk active time, cycled; empty means "not supported".
+    pub disk_busy: Vec<f64>,
+    pub volumes: Availability<Vec<VolumeInfo>>,
+    pub startup: Availability<StartupList>,
+    pub power: PowerState,
+    pub restart: Vec<RestartSignal>,
+    pub uptime_s: Availability<u64>,
+}
+
+impl Default for MockScan {
+    fn default() -> Self {
+        Self {
+            disk_busy: vec![5.0],
+            volumes: Availability::Value(vec![VolumeInfo {
+                mount: "C:\\".into(),
+                total_bytes: 500e9,
+                available_bytes: 200e9,
+                is_system: true,
+            }]),
+            startup: Availability::Value(StartupList { enabled: Vec::new(), disabled: 0, source: "mock".into() }),
+            power: PowerState {
+                mode: Availability::not_supported("mock"),
+                saver_on: Availability::Value(false),
+                on_ac: Availability::Value(true),
+            },
+            restart: vec![RestartSignal {
+                name: "Mock flag",
+                source: "mock",
+                strong: true,
+                present: Availability::Value(false),
+            }],
+            uptime_s: Availability::Value(3600),
+        }
+    }
+}
+
+struct MockScanProbe {
+    script: MockScan,
+    next: usize,
+}
+
+impl ScanProbe for MockScanProbe {
+    fn prime(&mut self) {}
+
+    fn disk_busy_percent(&mut self) -> Availability<f64> {
+        if self.script.disk_busy.is_empty() {
+            return Availability::not_supported("mock: no disk series");
+        }
+        let v = self.script.disk_busy[self.next % self.script.disk_busy.len()];
+        self.next += 1;
+        Availability::Value(v)
+    }
+
+    fn volumes(&mut self) -> Availability<Vec<VolumeInfo>> {
+        self.script.volumes.clone()
+    }
+
+    fn startup_items(&mut self) -> Availability<StartupList> {
+        self.script.startup.clone()
+    }
+
+    fn power(&mut self) -> PowerState {
+        self.script.power.clone()
+    }
+
+    fn restart_signals(&mut self) -> Vec<RestartSignal> {
+        self.script.restart.clone()
+    }
+
+    fn uptime_s(&mut self) -> Availability<u64> {
+        self.script.uptime_s.clone()
+    }
 }
 
 impl MockPlatform {
@@ -47,6 +129,7 @@ impl MockPlatform {
             samples_taken: Arc::new(AtomicUsize::new(0)),
             process_frames: Vec::new(),
             foreground: Vec::new(),
+            scan: MockScan::default(),
         }
     }
 }
@@ -79,6 +162,10 @@ impl Platform for MockPlatform {
 
     fn app_icon(&self, _exe_path: &str) -> Option<String> {
         None
+    }
+
+    fn scan_probe(&self) -> Box<dyn ScanProbe> {
+        Box::new(MockScanProbe { script: self.scan.clone(), next: 0 })
     }
 }
 

@@ -1,0 +1,135 @@
+//! What the Repair Centre offers: repairs recommended by the last scan's findings, the
+//! other repairs FixPoint can run, and guides for what it won't do itself.
+
+use fp_model::{Finding, PlanKind, RepairGuide, RepairOffer};
+
+use crate::host::RepairHost;
+use crate::plans::{self, Subject};
+
+fn offer(host: &dyn RepairHost, kind: PlanKind, target: Option<&str>, reason: String, finding: Option<&str>, admin_declined: bool) -> RepairOffer {
+    let (plan, label, unavailable) = match host.resolve(kind, target) {
+        Ok(t) => (plans::plan(kind, target, &t.subject), Some(t.subject.label), None),
+        Err(why) => {
+            let fallback = Subject { label: "this item".into(), elevated: true };
+            (plans::plan(kind, target, &fallback), None, Some(why))
+        }
+    };
+    RepairOffer {
+        requires_admin: admin_declined && plan.needs_elevation,
+        target: label.filter(|_| kind.has_target()),
+        plan,
+        reason,
+        finding_id: finding.map(str::to_owned),
+        unavailable,
+    }
+}
+
+fn push(o: RepairOffer, out: &mut Vec<RepairOffer>) {
+    if !out.iter().any(|x| x.plan.id == o.plan.id) {
+        out.push(o);
+    }
+}
+
+/// Offers for the findings first (in the findings' order), then everything else FixPoint
+/// can run. Startup entries are listed one by one so the user picks which to switch off.
+pub fn offers(host: &dyn RepairHost, findings: &[Finding], admin_declined: bool) -> Vec<RepairOffer> {
+    let mut out: Vec<RepairOffer> = Vec::new();
+    let startup = host.startup_targets();
+    for f in findings {
+        for id in &f.recommended {
+            let Some((kind, target)) = PlanKind::parse(&id.0) else { continue };
+            if kind == PlanKind::DisableStartup && target.is_none() {
+                for (key, name) in startup.as_deref().unwrap_or_default() {
+                    let reason = format!("{name} is one of the apps that start when you sign in.");
+                    push(offer(host, kind, Some(key), reason, Some(&f.id), admin_declined), &mut out);
+                }
+                continue;
+            }
+            push(offer(host, kind, target, f.title.clone(), Some(&f.id), admin_declined), &mut out);
+        }
+    }
+    let general = [
+        (PlanKind::NetworkQuickFix, "For when websites won't load or the connection keeps dropping."),
+        (PlanKind::Cleanup, "Frees space taken by temporary files and caches."),
+        (PlanKind::SystemFiles, "For crashes or errors that may come from damaged Windows files."),
+    ];
+    for (kind, reason) in general {
+        push(offer(host, kind, None, reason.into(), None, admin_declined), &mut out);
+    }
+    if let Ok(list) = &startup {
+        for (key, name) in list {
+            let reason = format!("{name} starts when you sign in.");
+            push(offer(host, PlanKind::DisableStartup, Some(key), reason, None, admin_declined), &mut out);
+        }
+    }
+    out
+}
+
+fn guide(id: &str, title: &str, summary: &str, steps: &[&str], why_guided: &str) -> RepairGuide {
+    RepairGuide {
+        id: id.into(),
+        title: title.into(),
+        summary: summary.into(),
+        steps: steps.iter().map(|s| (*s).to_owned()).collect(),
+        why_guided: why_guided.into(),
+    }
+}
+
+/// Step-by-step guides for high-risk or personal choices FixPoint won't make (H6).
+pub fn guides() -> Vec<RepairGuide> {
+    vec![
+        guide(
+            "network-reset",
+            "Reset all network settings",
+            "When the quick network refresh didn't help: Windows removes and reinstalls every network adapter.",
+            &[
+                "Open Settings, then Network & internet.",
+                "Select Advanced network settings, then Network reset.",
+                "Select Reset now and confirm. Windows restarts after 5 minutes.",
+                "After the restart, reconnect to Wi-Fi and set up any VPN again.",
+            ],
+            "It deletes saved Wi-Fi passwords, VPNs and virtual adapters and restarts the PC. That's high risk, so FixPoint only guides it.",
+        ),
+        guide(
+            "storage-sense",
+            "Turn on Storage Sense",
+            "Windows can clear temporary files and old Recycle Bin items on a schedule.",
+            &[
+                "Open Settings, then System, then Storage.",
+                "Turn on Storage Sense.",
+                "Select Storage Sense to choose how often it runs and what it may clear.",
+            ],
+            "It's a setting about your files (the Recycle Bin and Downloads can be included), so you choose it.",
+        ),
+        guide(
+            "restart",
+            "Restart to finish updates",
+            "Some updates and repairs only take effect after a restart.",
+            &["Save your work.", "Open Start, select Power, then Update and restart (or Restart)."],
+            "FixPoint never restarts your PC; you choose when.",
+        ),
+        guide(
+            "system-restore",
+            "Undo changes with System Restore",
+            "Takes Windows back to a restore point, such as the one FixPoint makes before system-file repairs.",
+            &[
+                "Open Start and type \"Create a restore point\", then open it.",
+                "Select System Restore, then Next.",
+                "Pick the restore point (FixPoint's start with \"FixPoint:\"), then Next and Finish.",
+                "Windows restarts and restores system files and settings. Your documents aren't changed.",
+            ],
+            "It changes many system files and restarts the PC, so only you should start it.",
+        ),
+        guide(
+            "driver-update",
+            "Get a driver from an official source",
+            "For devices whose driver is missing, damaged or reports an error.",
+            &[
+                "Open Settings, then Windows Update, then Advanced options, then Optional updates.",
+                "Under Driver updates, select the driver for the device and install it.",
+                "If none is listed, get it from your PC or device maker's support website.",
+            ],
+            "Drivers only come from Windows Update or the device maker; FixPoint doesn't download or install them.",
+        ),
+    ]
+}

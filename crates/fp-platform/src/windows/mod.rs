@@ -3,6 +3,7 @@
 //! `GetSystemPowerStatus` for live battery state and WMI for static facts (model, OS
 //! edition, battery capacity, network adapters).
 
+mod connectivity;
 mod device_probe;
 mod devices;
 mod disk;
@@ -21,6 +22,7 @@ mod startup;
 mod wifi;
 mod wmi_info;
 
+pub use connectivity::connectivity;
 pub use foreground::local_today;
 
 use fp_model::{Availability, DeviceInfo, EndOutcome};

@@ -1,0 +1,199 @@
+//! The elevated helper's protocol (spec §6.3). The app sends one action ID plus typed JSON
+//! parameters; the helper validates both against this allowlist, does the work and writes
+//! JSON-line events. No free-form commands exist in this protocol (H2, H3).
+
+use serde::{Deserialize, Serialize};
+
+/// Services a repair may start or restart: the ones the feature graphs depend on, none of
+/// them critical to keeping Windows running.
+pub const RESTARTABLE_SERVICES: [&str; 6] =
+    ["WlanSvc", "bthserv", "icssvc", "Audiosrv", "AudioEndpointBuilder", "FrameServer"];
+
+/// `StartupApproved` subkeys a startup entry can live under.
+pub const STARTUP_SUBKEYS: [&str; 3] = ["Run", "Run32", "StartupFolder"];
+
+/// Every action the helper can perform. Anything else fails to parse.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "action", rename_all = "kebab-case", deny_unknown_fields)]
+pub enum HelperRequest {
+    RestartService { name: String },
+    /// `instance` is the OS device instance ID; it never leaves the machine.
+    EnableDevice { instance: String },
+    CreateRestorePoint { description: String },
+    /// Disk Cleanup with FixPoint's fixed preset of cache categories on one drive.
+    Cleanup { drive: String },
+    /// Flush the DNS cache and renew network addresses (`ipconfig`).
+    NetworkQuickFix,
+    /// Check the component store, repair it (DISM RestoreHealth), run System File Checker,
+    /// then check again. One elevation for the whole sequence; the checks are reported as
+    /// [`HelperEvent::Health`] so the app can compare before and after.
+    SystemFiles,
+    /// Switch a startup entry on or off in `StartupApproved`, the way Task Manager does.
+    /// `machine` entries (all users, `HKLM`) need elevation; the others run unelevated.
+    SetStartup { sub: String, value: String, enabled: bool, machine: bool },
+}
+
+impl HelperRequest {
+    pub fn action_id(&self) -> &'static str {
+        match self {
+            Self::RestartService { .. } => "restart-service",
+            Self::EnableDevice { .. } => "enable-device",
+            Self::CreateRestorePoint { .. } => "create-restore-point",
+            Self::Cleanup { .. } => "cleanup",
+            Self::NetworkQuickFix => "network-quick-fix",
+            Self::SystemFiles => "system-files",
+            Self::SetStartup { .. } => "set-startup",
+        }
+    }
+
+    /// The JSON parameters, without the action ID (the second command-line argument).
+    pub fn params_json(&self) -> String {
+        let mut v = serde_json::to_value(self).unwrap_or_default();
+        if let Some(map) = v.as_object_mut() {
+            map.remove("action");
+        }
+        v.to_string()
+    }
+
+    /// Parses the two command-line arguments and validates the parameters.
+    pub fn from_args(action: &str, params: &str) -> Result<Self, String> {
+        let mut v: serde_json::Value = serde_json::from_str(params).map_err(|e| format!("parameters aren't JSON: {e}"))?;
+        let map = v.as_object_mut().ok_or("parameters must be a JSON object")?;
+        if map.contains_key("action") {
+            return Err("parameters can't name an action".into());
+        }
+        map.insert("action".into(), serde_json::Value::String(action.to_owned()));
+        let req: Self = serde_json::from_value(v).map_err(|e| format!("not an allowed action: {e}"))?;
+        req.validate()?;
+        Ok(req)
+    }
+
+    pub fn validate(&self) -> Result<(), String> {
+        match self {
+            Self::RestartService { name } if RESTARTABLE_SERVICES.contains(&name.as_str()) => Ok(()),
+            Self::RestartService { name } => Err(format!("{name} isn't a service FixPoint may restart")),
+            Self::EnableDevice { instance } => instance_id(instance),
+            Self::CreateRestorePoint { description } => plain_text(description, 64),
+            Self::Cleanup { drive } => {
+                let b = drive.as_bytes();
+                if b.len() == 2 && b[0].is_ascii_uppercase() && b[1] == b':' {
+                    Ok(())
+                } else {
+                    Err(format!("{drive} isn't a drive letter like C:"))
+                }
+            }
+            Self::NetworkQuickFix | Self::SystemFiles => Ok(()),
+            Self::SetStartup { sub, value, .. } => {
+                if !STARTUP_SUBKEYS.contains(&sub.as_str()) {
+                    return Err(format!("{sub} isn't a startup location"));
+                }
+                if sub == "StartupFolder" && (value.contains(['\\', '/']) || value.contains("..")) {
+                    return Err("a Startup-folder entry is a file name, not a path".into());
+                }
+                plain_text(value, 260)
+            }
+        }
+    }
+}
+
+/// The 12-byte `StartupApproved` value: `02` on, `03` off plus the time it was switched off
+/// (a FILETIME), which is what Task Manager writes.
+pub fn startup_approved(enabled: bool, filetime: u64) -> [u8; 12] {
+    let mut v = [0u8; 12];
+    if enabled {
+        v[0] = 0x02;
+    } else {
+        v[0] = 0x03;
+        v[4..].copy_from_slice(&filetime.to_le_bytes());
+    }
+    v
+}
+
+/// Whether a `StartupApproved` value means "on". Task Manager treats an even first byte as
+/// on (02, 06) and an odd one as off (03, 07); a missing value is on.
+pub fn startup_is_on(value: Option<&[u8]>) -> bool {
+    value.and_then(|v| v.first()).is_none_or(|b| b & 1 == 0)
+}
+
+fn plain_text(s: &str, max: usize) -> Result<(), String> {
+    if s.is_empty() || s.chars().count() > max || s.chars().any(char::is_control) {
+        return Err(format!("text must be 1–{max} printable characters"));
+    }
+    Ok(())
+}
+
+/// Device instance IDs: bus\\ids\\instance, from a small character set, no `..`.
+fn instance_id(s: &str) -> Result<(), String> {
+    let ok_char = |c: char| c.is_ascii_alphanumeric() || "\\_&.{}#-".contains(c);
+    if s.is_empty() || s.len() > 200 || !s.contains('\\') || s.contains("..") || !s.chars().all(ok_char) {
+        return Err("not a device instance ID".into());
+    }
+    Ok(())
+}
+
+/// What the helper writes, one JSON object per line.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "event", rename_all = "camelCase")]
+pub enum HelperEvent {
+    Started { action: String },
+    /// The action moved on to one of the plan's steps (same IDs as the plan).
+    Step { step: String },
+    /// `percent` only when the tool reports one.
+    Progress { percent: Option<f32>, text: String },
+    Line { text: String },
+    /// A health check's verdict. `stage` is `before` or `after`; `healthy` is `None` when
+    /// the check couldn't decide.
+    Health { stage: String, healthy: Option<bool>, text: String },
+    Done { ok: bool, detail: String, restart: bool },
+    Rejected { reason: String },
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_allowlisted_actions_only() {
+        let r = HelperRequest::from_args("restart-service", r#"{"name":"WlanSvc"}"#).unwrap();
+        assert_eq!(r, HelperRequest::RestartService { name: "WlanSvc".into() });
+        assert_eq!(HelperRequest::from_args("system-files", "{}").unwrap(), HelperRequest::SystemFiles);
+        let rejected = [
+            ("restart-service", r#"{"name":"WinDefend"}"#),
+            ("restart-service", r#"{"name":"WlanSvc","extra":1}"#),
+            ("cmd", r#"{"line":"del /s c:\\"}"#),
+            ("system-files", r#"{"action":"cleanup"}"#),
+            ("sfc", "{}"),
+            ("enable-device", r#"{"instance":"..\\..\\x"}"#),
+            ("enable-device", r#"{"instance":"PCI\\VEN_1 & calc"}"#),
+            ("cleanup", r#"{"drive":"C:\\Users"}"#),
+            ("set-startup", r#"{"sub":"RunOnce","value":"x","enabled":false,"machine":false}"#),
+            ("create-restore-point", r#"{"description":"line\nbreak"}"#),
+            ("set-startup", r#"{"sub":"StartupFolder","value":"..\\x.lnk","enabled":false,"machine":false}"#),
+            ("system-files", "not json"),
+        ];
+        for (action, params) in rejected {
+            assert!(HelperRequest::from_args(action, params).is_err(), "{action} {params}");
+        }
+    }
+
+    #[test]
+    fn startup_values() {
+        assert_eq!(startup_approved(true, 99), [2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+        let off = startup_approved(false, 0x0102);
+        assert_eq!(off[0], 3);
+        assert_eq!(&off[4..6], &[2, 1]);
+        assert!(!startup_is_on(Some(&off)));
+        assert!(startup_is_on(Some(&[6, 0])));
+        assert!(startup_is_on(None));
+    }
+
+    #[test]
+    fn params_round_trip_without_the_action() {
+        let r = HelperRequest::SetStartup { sub: "Run".into(), value: "Contoso".into(), enabled: false, machine: true };
+        let params = r.params_json();
+        assert!(!params.contains("action"));
+        assert_eq!(HelperRequest::from_args(r.action_id(), &params).unwrap(), r);
+        let device = HelperRequest::EnableDevice { instance: r"ROOT\KDNIC\0000".into() };
+        assert_eq!(HelperRequest::from_args("enable-device", &device.params_json()).unwrap(), device);
+    }
+}

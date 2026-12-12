@@ -98,6 +98,7 @@ impl DeviceProbe for LinuxDeviceProbe {
         };
         ServiceReading {
             display: display.to_owned(),
+            name: String::new(),
             status: Availability::not_supported("Service checks on Linux come in a later update"),
         }
     }

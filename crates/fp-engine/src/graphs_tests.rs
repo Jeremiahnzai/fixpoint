@@ -81,7 +81,7 @@ fn cases() -> Vec<Case> {
     use FeatureVerdict as V;
     use NodeLayer as L;
     let setting = |s: &str| Advice::ChangeSetting { setting: s.into() };
-    let start = Advice::StartService { service: "Wlan service".into() };
+    let start = Advice::StartService { service: "Wlan service".into(), name: "WlanSvc".into() };
     vec![
         Case { name: "healthy Wi-Fi", mutate: |_| {}, feature: F::Wifi, verdict: V::Working, lowest: None, advice: Advice::NoAction },
         Case {
@@ -176,7 +176,7 @@ fn cases() -> Vec<Case> {
             feature: F::AudioOut,
             verdict: V::Failing,
             lowest: Some(L::Service),
-            advice: Advice::StartService { service: "Audio service".into() },
+            advice: Advice::StartService { service: "Audio service".into(), name: "Audiosrv".into() },
         },
         Case {
             name: "Bluetooth radio reports a fault",
@@ -328,6 +328,17 @@ mod rules {
         assert!(f.title.contains("turned off"), "{}", f.title);
         assert!(!f.plain_summary.to_lowercase().contains("driver"), "{}", f.plain_summary);
         assert!(f.evidence[0].observed.contains("22"));
+        assert_eq!(f.recommended, [fp_model::PlanKind::EnableDevice.id(Some(&f.id["devices.problem:".len()..]))]);
+        assert_eq!(f.action_kind, fp_model::ActionKind::Confirm);
+    }
+
+    #[test]
+    fn a_stopped_service_recommends_restarting_it() {
+        let mut m = laptop();
+        service(&mut m, ServiceRole::Wlan, RunState::Stopped, StartType::OnDemand);
+        let out = feature_failures(&all(&facts(m)), &EngineConfig::embedded());
+        let f = out.findings.iter().find(|f| f.id == "devices.feature:wifi").expect("wifi finding");
+        assert_eq!(f.recommended, [fp_model::PlanKind::RestartService.id(Some("WlanSvc"))]);
     }
 
     #[test]

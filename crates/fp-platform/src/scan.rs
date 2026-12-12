@@ -21,6 +21,25 @@ pub struct StartupItem {
     pub name: String,
     /// Where it's registered, e.g. "Registry (this user)".
     pub location: &'static str,
+    /// How to switch it off and on again, where FixPoint can (M6).
+    pub switch: Option<StartupSwitch>,
+}
+
+impl StartupItem {
+    pub fn new(name: impl Into<String>, location: &'static str) -> Self {
+        Self { name: name.into(), location, switch: None }
+    }
+}
+
+/// Windows: the `StartupApproved` value Task Manager writes to switch an entry off.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StartupSwitch {
+    /// `HKLM` (all users, needs administrator) rather than `HKCU`.
+    pub machine: bool,
+    /// `Run`, `Run32` or `StartupFolder`.
+    pub sub: &'static str,
+    /// The registry value name or the Startup-folder file name, exactly as stored.
+    pub value: String,
 }
 
 /// Startup items that are switched on, and where they were looked for.
@@ -67,6 +86,17 @@ pub struct RestartSignal {
     /// A strong signal is enough on its own; weak ones only count when another agrees.
     pub strong: bool,
     pub present: Availability<bool>,
+}
+
+/// What the OS says about internet access (Windows' network connectivity hint).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Connectivity {
+    None,
+    /// Connected to a network, but it doesn't reach the internet.
+    LocalOnly,
+    /// Internet behind a sign-in page (captive portal) or otherwise limited.
+    Constrained,
+    Internet,
 }
 
 /// Probes a scan runs. Cheap to create; nothing is read until a method is called.

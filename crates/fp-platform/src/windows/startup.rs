@@ -8,7 +8,7 @@ use std::path::PathBuf;
 use fp_model::Availability;
 
 use super::registry::{self, Hkey, RegError, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE};
-use crate::{StartupItem, StartupList};
+use crate::{StartupItem, StartupList, StartupSwitch};
 
 const RUN: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
 const RUN32: &str = r"Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Run";
@@ -53,6 +53,21 @@ fn folder_entries(dir: Option<PathBuf>) -> Result<Vec<String>, String> {
     }
 }
 
+/// Where an entry lives, and which `StartupApproved` value switches it.
+#[derive(Clone, Copy)]
+struct Place {
+    location: &'static str,
+    machine: bool,
+    sub: &'static str,
+    folder: bool,
+}
+
+impl Place {
+    const fn new(location: &'static str, machine: bool, sub: &'static str, folder: bool) -> Self {
+        Self { location, machine, sub, folder }
+    }
+}
+
 fn display_name(file: &str) -> String {
     file.strip_suffix(".lnk").or_else(|| file.strip_suffix(".LNK")).unwrap_or(file).to_owned()
 }
@@ -60,11 +75,12 @@ fn display_name(file: &str) -> String {
 pub(crate) fn startup_items() -> Availability<StartupList> {
     let mut list = StartupList { enabled: Vec::new(), disabled: 0, source: SOURCE.to_owned() };
     let mut failures: Vec<String> = Vec::new();
-    let mut add = |names: Vec<String>, own: &Approvals, other: &Approvals, location: &'static str, folder: bool| {
+    let mut add = |names: Vec<String>, own: &Approvals, other: &Approvals, place: Place| {
         for name in names.into_iter().filter(|n| !n.is_empty()) {
             if enabled(own, other, &name) {
-                let name = if folder { display_name(&name) } else { name };
-                list.enabled.push(StartupItem { name, location });
+                let shown = if place.folder { display_name(&name) } else { name.clone() };
+                let switch = StartupSwitch { machine: place.machine, sub: place.sub, value: name };
+                list.enabled.push(StartupItem { name: shown, location: place.location, switch: Some(switch) });
             } else {
                 list.disabled += 1;
             }
@@ -74,14 +90,15 @@ pub(crate) fn startup_items() -> Availability<StartupList> {
     let (cu_run, lm_run) = (approvals(HKEY_CURRENT_USER, "Run"), approvals(HKEY_LOCAL_MACHINE, "Run"));
     let (cu_run32, lm_run32) = (approvals(HKEY_CURRENT_USER, "Run32"), approvals(HKEY_LOCAL_MACHINE, "Run32"));
     let registry_keys = [
-        (HKEY_CURRENT_USER, RUN, &cu_run, &lm_run, "Registry (this user)"),
-        (HKEY_LOCAL_MACHINE, RUN, &lm_run, &cu_run, "Registry (all users)"),
-        (HKEY_LOCAL_MACHINE, RUN32, &lm_run32, &cu_run32, "Registry (all users, 32-bit)"),
+        (HKEY_CURRENT_USER, RUN, &cu_run, &lm_run, Place::new("Registry (this user)", false, "Run", false)),
+        (HKEY_LOCAL_MACHINE, RUN, &lm_run, &cu_run, Place::new("Registry (all users)", true, "Run", false)),
+        (HKEY_LOCAL_MACHINE, RUN32, &lm_run32, &cu_run32, Place::new("Registry (all users, 32-bit)", true, "Run32", false)),
     ];
     let locations = registry_keys.len() + 2;
-    for (root, path, own, other, location) in registry_keys {
+    for (root, path, own, other, place) in registry_keys {
+        let location = place.location;
         match registry::values(root, path) {
-            Ok(values) => add(values.into_iter().map(|(n, _)| n).collect(), own, other, location, false),
+            Ok(values) => add(values.into_iter().map(|(n, _)| n).collect(), own, other, place),
             Err(RegError::AccessDenied) => failures.push(format!("{location}: access denied")),
             Err(RegError::Other(code)) => failures.push(format!("{location}: registry error {code}")),
         }
@@ -90,12 +107,23 @@ pub(crate) fn startup_items() -> Availability<StartupList> {
     let (cu_folder, lm_folder) =
         (approvals(HKEY_CURRENT_USER, "StartupFolder"), approvals(HKEY_LOCAL_MACHINE, "StartupFolder"));
     let folders = [
-        (startup_folder("APPDATA", r"Microsoft\Windows\Start Menu\Programs\Startup"), &cu_folder, &lm_folder, "Startup folder (this user)"),
-        (startup_folder("ProgramData", r"Microsoft\Windows\Start Menu\Programs\StartUp"), &lm_folder, &cu_folder, "Startup folder (all users)"),
+        (
+            startup_folder("APPDATA", r"Microsoft\Windows\Start Menu\Programs\Startup"),
+            &cu_folder,
+            &lm_folder,
+            Place::new("Startup folder (this user)", false, "StartupFolder", true),
+        ),
+        (
+            startup_folder("ProgramData", r"Microsoft\Windows\Start Menu\Programs\StartUp"),
+            &lm_folder,
+            &cu_folder,
+            Place::new("Startup folder (all users)", true, "StartupFolder", true),
+        ),
     ];
-    for (dir, own, other, location) in folders {
+    for (dir, own, other, place) in folders {
+        let location = place.location;
         match folder_entries(dir) {
-            Ok(names) => add(names, own, other, location, true),
+            Ok(names) => add(names, own, other, place),
             Err(e) => failures.push(format!("{location}: {e}")),
         }
     }

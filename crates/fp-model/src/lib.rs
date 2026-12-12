@@ -6,9 +6,11 @@
 mod availability;
 mod device;
 mod finding;
+pub mod helper;
 mod live;
 mod process;
 mod repair;
+mod repair_run;
 mod scan;
 mod system;
 mod usage;
@@ -27,6 +29,10 @@ pub use process::{EndOutcome, EndPolicy, ProcessInfo, ProcessKind, ProcessMessag
 pub use repair::{
     Check, Outcome, RepairPlan, RepairPlanId, RestartNeed, Risk, RollbackMethod, Step,
     VerificationSpec,
+};
+pub use repair_run::{
+    LogConfig, LogLine, LogStatus, PlanKind, RepairEnd, RepairGuide, RepairMessage, RepairOffer, RepairPhase,
+    RepairResult, StepState,
 };
 pub use scan::{
     Bottleneck, CategoryResult, CategoryStatus, CheckResult, CheckStatus, ExportOutcome, Redaction,

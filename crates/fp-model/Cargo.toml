@@ -9,6 +9,5 @@ publish.workspace = true
 [dependencies]
 serde.workspace = true
 specta.workspace = true
-
-[dev-dependencies]
+# The elevated helper's request parsing (M6). Already in the tree for every other crate.
 serde_json.workspace = true

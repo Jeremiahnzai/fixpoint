@@ -13,14 +13,7 @@ pub(crate) struct WinDeviceProbe;
 
 /// The service behind each role, and the name Services (services.msc) shows for it.
 pub(crate) fn service_name(role: ServiceRole) -> (&'static str, &'static str) {
-    match role {
-        ServiceRole::Wlan => ("WlanSvc", "WLAN AutoConfig"),
-        ServiceRole::Bluetooth => ("bthserv", "Bluetooth Support Service"),
-        ServiceRole::Hotspot => ("icssvc", "Windows Mobile Hotspot Service"),
-        ServiceRole::Audio => ("Audiosrv", "Windows Audio"),
-        ServiceRole::AudioEndpoints => ("AudioEndpointBuilder", "Windows Audio Endpoint Builder"),
-        ServiceRole::Camera => ("FrameServer", "Windows Camera Frame Server"),
-    }
+    role.windows_service()
 }
 
 fn denied(root: registry::Hkey, path: &str) -> Result<bool, RegError> {
@@ -49,7 +42,7 @@ impl DeviceProbe for WinDeviceProbe {
 
     fn service(&mut self, role: ServiceRole) -> ServiceReading {
         let (name, display) = service_name(role);
-        ServiceReading { display: format!("{display} ({name})"), status: services::status(name) }
+        ServiceReading { display: format!("{display} ({name})"), name: name.to_owned(), status: services::status(name) }
     }
 
     fn consent(&mut self, kind: ConsentKind) -> Availability<Consent> {

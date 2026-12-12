@@ -143,7 +143,7 @@ impl ScanProbe for LinuxScanProbe {
                 continue;
             }
             let stem = path.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
-            list.enabled.push(StartupItem { name: name.unwrap_or(stem), location: "Autostart folder" });
+            list.enabled.push(StartupItem::new(name.unwrap_or(stem), "Autostart folder"));
         }
         Availability::Value(list)
     }

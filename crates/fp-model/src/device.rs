@@ -62,8 +62,9 @@ pub enum Advice {
     ReinstallDriver,
     /// The device reports a fault the driver can't fix.
     CheckHardware,
-    /// A system service the feature needs isn't running.
-    StartService { service: String },
+    /// A system service the feature needs isn't running. `service` is the name shown to
+    /// people, `name` the OS service name a repair acts on.
+    StartService { service: String, name: String },
     /// A setting turns the feature off, e.g. camera privacy.
     ChangeSetting { setting: String },
     /// Nothing failed that FixPoint can see; a short manual check settles it.
@@ -230,8 +231,8 @@ mod tests {
         );
         assert_eq!(serde_json::to_value(DeviceState::Disabled).unwrap(), json!({"kind": "disabled"}));
         assert_eq!(
-            serde_json::to_value(Advice::StartService { service: "Audiosrv".into() }).unwrap(),
-            json!({"kind": "startService", "service": "Audiosrv"})
+            serde_json::to_value(Advice::StartService { service: "Windows Audio".into(), name: "Audiosrv".into() }).unwrap(),
+            json!({"kind": "startService", "service": "Windows Audio", "name": "Audiosrv"})
         );
         assert_eq!(
             serde_json::to_value(NodeStatus::Unknown { reason: "r".into() }).unwrap(),
@@ -247,7 +248,7 @@ mod tests {
             Advice::NoAction,
             Advice::ReEnableDevice,
             Advice::CheckHardware,
-            Advice::StartService { service: "x".into() },
+            Advice::StartService { service: "x".into(), name: "x".into() },
             Advice::ChangeSetting { setting: "x".into() },
             Advice::FollowGuidedCheck,
         ] {

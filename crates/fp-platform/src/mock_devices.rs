@@ -60,6 +60,7 @@ impl DeviceProbe for MockDeviceProbe {
     fn service(&mut self, role: ServiceRole) -> ServiceReading {
         ServiceReading {
             display: format!("{role:?} service"),
+            name: role.windows_service().0.to_owned(),
             status: self.0.services.get(&role).cloned().unwrap_or(Availability::Value(Some(RUNNING))),
         }
     }

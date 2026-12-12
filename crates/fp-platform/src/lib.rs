@@ -35,7 +35,8 @@ pub use devices::{
     StartType,
 };
 pub use scan::{
-    PowerMode, PowerProfile, PowerState, RestartSignal, ScanProbe, StartupItem, StartupList, VolumeInfo,
+    Connectivity, PowerMode, PowerProfile, PowerState, RestartSignal, ScanProbe, StartupItem, StartupList, StartupSwitch,
+    VolumeInfo,
 };
 
 /// Identity of the machine the app is running on.
@@ -109,6 +110,14 @@ pub trait MetricsSampler: Send {
     fn prime(&mut self);
     fn sample(&mut self) -> MetricsSample;
 }
+
+/// Whether this PC reaches the internet, as the OS judges it. Windows only for now.
+#[cfg(not(windows))]
+pub fn connectivity() -> fp_model::Availability<Connectivity> {
+    fp_model::Availability::not_supported("Connectivity is only read on Windows in this version")
+}
+#[cfg(windows)]
+pub use windows::connectivity;
 
 /// The platform adapter for the current OS.
 pub fn native() -> Arc<dyn Platform> {

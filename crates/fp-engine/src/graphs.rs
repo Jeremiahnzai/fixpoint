@@ -133,7 +133,7 @@ pub fn service(reading: Option<&ServiceReading>, must_run: bool) -> Step {
     let Some(r) = reading else {
         return unknown(NodeLayer::Service, LABEL, "Not checked", Vec::new());
     };
-    let start = Advice::StartService { service: r.display.clone() };
+    let start = Advice::StartService { service: r.display.clone(), name: r.name.clone() };
     match &r.status {
         Availability::Value(Some(s)) if s.start == StartType::Disabled => {
             failed(NodeLayer::Service, LABEL, format!("{} is disabled", r.display), start, Vec::new())

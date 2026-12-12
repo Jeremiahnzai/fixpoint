@@ -84,7 +84,7 @@ impl crate::DeviceProbe for OtherDeviceProbe {
     }
 
     fn service(&mut self, _role: crate::ServiceRole) -> crate::ServiceReading {
-        crate::ServiceReading { display: String::new(), status: Availability::not_supported(NOT_YET) }
+        crate::ServiceReading { display: String::new(), name: String::new(), status: Availability::not_supported(NOT_YET) }
     }
 
     fn consent(&mut self, _kind: crate::ConsentKind) -> Availability<crate::Consent> {

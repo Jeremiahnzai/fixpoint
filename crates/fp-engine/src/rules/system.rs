@@ -1,6 +1,6 @@
 //! Steady-state rules: free space, startup apps, power settings and pending restarts.
 
-use fp_model::{Availability, Category, Severity};
+use fp_model::{Availability, Category, PlanKind, Severity};
 use fp_platform::{PowerProfile, PowerState, RestartSignal, StartupList, VolumeInfo};
 
 use super::{bytes_from_gb, ev, gb, CheckId, Draft, RuleOutput};
@@ -103,6 +103,8 @@ pub fn space(volumes: &Availability<Vec<VolumeInfo>>, cfg: &EngineConfig) -> Rul
             signals: vec![Signal::new("space.reading", s.w_reading, SignalState::Fired)],
             persistence: 1.0,
             user_impact: if v.is_system { s.user_impact } else { s.user_impact * 0.6 },
+            // The OS cleanup FixPoint runs only covers the system drive.
+            fix: v.is_system.then(|| PlanKind::Cleanup.id(None)),
         });
     }
     if drafts.is_empty() {
@@ -143,6 +145,8 @@ pub fn startup(list: &Availability<StartupList>, cfg: &EngineConfig) -> RuleOutp
             signals: vec![Signal::new("startup.count", s.w_count, SignalState::Fired)],
             persistence: 1.0,
             user_impact: s.user_impact,
+            // The Repair Centre lists each entry; the user picks which to switch off.
+            fix: Some(PlanKind::DisableStartup.id(None)),
         }],
         cfg,
     )
@@ -203,6 +207,7 @@ pub fn power(state: &PowerState, cfg: &EngineConfig) -> RuleOutput {
             signals,
             persistence: 1.0,
             user_impact: p.user_impact,
+            fix: None,
         }],
         cfg,
     )
@@ -264,6 +269,7 @@ pub fn restart(flags: &[RestartSignal], uptime: &Availability<u64>, cfg: &Engine
             signals,
             persistence: 1.0,
             user_impact: r.user_impact,
+            fix: None,
         }],
         cfg,
     )

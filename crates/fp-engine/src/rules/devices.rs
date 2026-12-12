@@ -2,7 +2,10 @@
 //! graph failed at a service or a setting. A feature that fails at its driver is already
 //! covered by the device finding, so it isn't reported twice.
 
-use fp_model::{Advice, Category, Device, DeviceState, FeatureGraph, FeatureVerdict, NodeLayer, NodeStatus, Severity};
+use fp_model::helper::RESTARTABLE_SERVICES;
+use fp_model::{
+    Advice, Category, Device, DeviceState, FeatureGraph, FeatureVerdict, NodeLayer, NodeStatus, PlanKind, Severity,
+};
 
 use super::{ev, CheckId, Draft, RuleOutput};
 use crate::config::EngineConfig;
@@ -22,7 +25,7 @@ pub fn advice_text(a: &Advice) -> String {
         Advice::InstallDriver => "Install the driver from the PC or device maker.".into(),
         Advice::ReinstallDriver => "Reinstall the driver from the PC or device maker.".into(),
         Advice::CheckHardware => "Reconnect the device or restart the PC; if it keeps happening, have it checked.".into(),
-        Advice::StartService { service } => format!("Start the {service} service."),
+        Advice::StartService { service, .. } => format!("Start the {service} service."),
         Advice::ChangeSetting { setting } => format!("Change it in {setting}."),
         Advice::FollowGuidedCheck => "Try the short manual check on the Drivers & Devices page.".into(),
     }
@@ -64,6 +67,8 @@ fn device_draft(d: &Device, severity: Severity, cfg: &EngineConfig) -> Draft {
         signals: vec![Signal::new("devices.problem-code", cfg.devices.w_problem_code, SignalState::Fired)],
         persistence: 1.0,
         user_impact: cfg.devices.user_impact,
+        // Code 29 (off in firmware) is also "disabled", but only the user can change that (H6).
+        fix: (d.problem_code == Some(22)).then(|| PlanKind::EnableDevice.id(Some(&d.key))),
     }
 }
 
@@ -118,6 +123,12 @@ fn feature_draft(g: &FeatureGraph, cfg: &EngineConfig) -> Option<Draft> {
         signals: vec![Signal::new("devices.graph", cfg.devices.w_graph, SignalState::Fired)],
         persistence: 1.0,
         user_impact: cfg.devices.user_impact,
+        fix: match &g.advice {
+            Advice::StartService { name, .. } if RESTARTABLE_SERVICES.contains(&name.as_str()) => {
+                Some(PlanKind::RestartService.id(Some(name)))
+            }
+            _ => None,
+        },
     })
 }
 

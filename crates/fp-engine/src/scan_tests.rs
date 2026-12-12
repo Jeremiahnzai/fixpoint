@@ -102,7 +102,7 @@ fn troubled() -> MockPlatform {
         is_system: true,
     }]);
     p.scan.startup = Availability::Value(StartupList {
-        enabled: (0..22).map(|i| StartupItem { name: format!("App {i}"), location: "mock" }).collect(),
+        enabled: (0..22).map(|i| StartupItem::new(format!("App {i}"), "mock")).collect(),
         disabled: 0,
         source: "mock".into(),
     });

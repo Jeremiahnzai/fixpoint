@@ -40,6 +40,28 @@ pub enum ServiceRole {
     Camera,
 }
 
+impl ServiceRole {
+    pub const ALL: [ServiceRole; 6] =
+        [Self::Wlan, Self::Bluetooth, Self::Hotspot, Self::Audio, Self::AudioEndpoints, Self::Camera];
+
+    /// The Windows service behind the role, and the name Services (services.msc) shows.
+    pub fn windows_service(self) -> (&'static str, &'static str) {
+        match self {
+            Self::Wlan => ("WlanSvc", "WLAN AutoConfig"),
+            Self::Bluetooth => ("bthserv", "Bluetooth Support Service"),
+            Self::Hotspot => ("icssvc", "Windows Mobile Hotspot Service"),
+            Self::Audio => ("Audiosrv", "Windows Audio"),
+            Self::AudioEndpoints => ("AudioEndpointBuilder", "Windows Audio Endpoint Builder"),
+            Self::Camera => ("FrameServer", "Windows Camera Frame Server"),
+        }
+    }
+
+    /// The role whose Windows service is `name` (case-insensitive).
+    pub fn from_windows_service(name: &str) -> Option<ServiceRole> {
+        Self::ALL.into_iter().find(|r| r.windows_service().0.eq_ignore_ascii_case(name))
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RunState {
     Running,
@@ -67,6 +89,8 @@ pub struct ServiceStatus {
 pub struct ServiceReading {
     /// The OS name shown to the user, e.g. "WLAN AutoConfig (WlanSvc)".
     pub display: String,
+    /// The OS service name, e.g. `WlanSvc`. Empty where services aren't checked.
+    pub name: String,
     /// `Value(None)`: the service isn't installed.
     pub status: Availability<Option<ServiceStatus>>,
 }

@@ -50,12 +50,15 @@ fn free_space_ids_titles_and_unavailability() {
     assert_eq!(ids, ["storage.low-space:C", "storage.low-space:home"]);
     assert_eq!(out.findings[0].title, "Drive C: is almost full");
     assert_eq!(out.findings[1].title, "The drive at /home is almost full");
+    // The OS cleanup only covers the system drive.
+    assert_eq!(out.findings[0].recommended, [fp_model::PlanKind::Cleanup.id(None)]);
+    assert!(out.findings[1].recommended.is_empty());
     let none = space(&Availability::Error("boom".into()), &cfg());
     assert_eq!(none.check.status, CheckStatus::Unavailable { reason: "boom".into() });
 }
 
 fn startup_list(n: usize, disabled: usize) -> Availability<StartupList> {
-    let enabled = (0..n).map(|i| StartupItem { name: format!("App {i}"), location: "test" }).collect();
+    let enabled = (0..n).map(|i| StartupItem::new(format!("App {i}"), "test")).collect();
     Availability::Value(StartupList { enabled, disabled, source: "test".into() })
 }
 

@@ -173,6 +173,7 @@ pub fn cpu(input: &PerfInputs, cfg: &EngineConfig) -> RuleOutput {
             signals,
             persistence: share,
             user_impact: c.user_impact,
+            fix: None,
         }],
         cfg,
     )
@@ -237,6 +238,7 @@ pub fn memory(input: &PerfInputs, cfg: &EngineConfig) -> RuleOutput {
             signals,
             persistence: share,
             user_impact: m.user_impact,
+            fix: None,
         }],
         cfg,
     )
@@ -285,6 +287,7 @@ pub fn disk(input: &PerfInputs, cfg: &EngineConfig) -> RuleOutput {
             signals,
             persistence: share,
             user_impact: d.user_impact,
+            fix: None,
         }],
         cfg,
     )

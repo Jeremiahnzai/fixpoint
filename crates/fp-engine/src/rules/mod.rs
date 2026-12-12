@@ -10,7 +10,7 @@ pub use devices::{advice_text, device_problems, feature_failures};
 pub use perf::{cpu, disk, memory, PerfInputs, ProcFrame, Series};
 pub use system::{power, restart, space, startup};
 
-use fp_model::{ActionKind, Category, CheckResult, CheckStatus, Evidence, Finding, Severity};
+use fp_model::{ActionKind, Category, CheckResult, CheckStatus, Evidence, Finding, RepairPlanId, Severity};
 
 use crate::config::EngineConfig;
 use crate::fusion::{self, Signal};
@@ -30,6 +30,9 @@ pub struct Draft {
     /// Share of the window the problem was present (1 for steady conditions such as low space).
     pub persistence: f64,
     pub user_impact: f64,
+    /// The repair that fixes this, if FixPoint has one (M6). The Repair Centre still checks
+    /// policy before offering it.
+    pub fix: Option<RepairPlanId>,
 }
 
 impl Draft {
@@ -53,9 +56,8 @@ impl Draft {
             priority,
             evidence: self.evidence,
             impact: self.impact,
-            // Repair plans arrive with the repair framework (M6).
-            recommended: Vec::new(),
-            action_kind: ActionKind::Manual,
+            action_kind: if self.fix.is_some() { ActionKind::Confirm } else { ActionKind::Manual },
+            recommended: self.fix.into_iter().collect(),
         })
     }
 }
@@ -151,6 +153,7 @@ mod tests {
             signals,
             persistence: 1.0,
             user_impact: 0.5,
+            fix: None,
         }
     }
 

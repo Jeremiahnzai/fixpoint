@@ -15,7 +15,6 @@ permissions:
 
 env:
   CARGO_TERM_COLOR: always
-  INSTALLER_BUDGET_MB: 15
 
 jobs:
   frontend:
@@ -110,50 +109,9 @@ jobs:
       - run: cargo clippy $CORE --all-targets -- -D warnings
       - run: cargo test $CORE
 
+  # Installers for Windows, Linux and macOS (x64 and arm64), each with the 15 MB budget.
   bundle:
-    name: Windows installer (NSIS) + size budget
     needs: frontend
-    runs-on: windows-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22
-          cache: pnpm
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
-        with:
-          key: release
-      - run: pnpm install --frozen-lockfile
-      # The elevated helper ships next to fixpoint.exe (Tauri sidecar naming: <name>-<triple>).
-      - name: Build fp-helper for the installer
-        shell: pwsh
-        run: |
-          cargo build --release -p fp-helper
-          New-Item -ItemType Directory -Force apps/desktop/src-tauri/binaries | Out-Null
-          Copy-Item target/release/fp-helper.exe apps/desktop/src-tauri/binaries/fp-helper-x86_64-pc-windows-msvc.exe
-      - run: pnpm tauri build --config src-tauri/tauri.bundle.conf.json
-      - name: Measure sizes and enforce the installer budget
-        shell: pwsh
-        run: |
-          $installer = Get-ChildItem target/release/bundle/nsis/*.exe | Select-Object -First 1
-          $exe = Get-Item target/release/fixpoint.exe
-          $helper = Get-Item target/release/fp-helper.exe
-          $installerMB = [math]::Round($installer.Length / 1MB, 2)
-          $exeMB = [math]::Round($exe.Length / 1MB, 2)
-          $helperKB = [math]::Round($helper.Length / 1KB, 1)
-          $report = [ordered]@{
-            installer = $installer.Name; installerBytes = $installer.Length; installerMB = $installerMB
-            exeBytes = $exe.Length; exeMB = $exeMB; helperBytes = $helper.Length; helperKB = $helperKB
-            runner = "${{ runner.os }}-${{ runner.arch }}"; commit = "${{ github.sha }}"
-          }
-          $report | ConvertTo-Json | Set-Content size-report.json
-          "### Windows sizes`n| Item | Size |`n|---|---|`n| Installer ($($installer.Name)) | $installerMB MB |`n| fixpoint.exe | $exeMB MB |`n| fp-helper.exe | $helperKB KB |" >> $env:GITHUB_STEP_SUMMARY
-          if ($installerMB -gt [double]$env:INSTALLER_BUDGET_MB) { Write-Error "Installer $installerMB MB exceeds $env:INSTALLER_BUDGET_MB MB"; exit 1 }
-      - uses: actions/upload-artifact@v7
-        with:
-          name: fixpoint-windows-x64
-          path: |
-            target/release/bundle/nsis/*.exe
-            size-report.json
+    uses: ./.github/workflows/bundle.yml
+    with:
+      release: false

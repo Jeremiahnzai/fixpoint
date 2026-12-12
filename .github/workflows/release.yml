@@ -1,0 +1,61 @@
+name: Release
+
+# Builds and (when the secrets exist) signs every installer, then drafts a GitHub release
+# with SHA256SUMS and a build-provenance attestation for each file. The release stays a
+# draft until a maintainer publishes it by hand.
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  bundle:
+    uses: ./.github/workflows/bundle.yml
+    with:
+      release: true
+    secrets: inherit
+
+  publish:
+    name: Checksums, provenance and draft release
+    needs: bundle
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: fixpoint-*
+          path: dist
+          merge-multiple: true
+      - name: Collect installers and size reports
+        run: |
+          mkdir -p release
+          find dist -type f \( -name '*.exe' -o -name '*.deb' -o -name '*.AppImage' -o -name '*.dmg' -o -name 'size-report-*.json' \) -exec cp {} release/ \;
+          cd release && sha256sum -- * > SHA256SUMS && cat SHA256SUMS
+      - name: Build-provenance attestation (Sigstore)
+        uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: |
+            release/*.exe
+            release/*.deb
+            release/*.AppImage
+            release/*.dmg
+      - name: Draft the release
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" release/* --draft --verify-tag \
+            --title "FixPoint $GITHUB_REF_NAME" \
+            --notes "Installers for Windows (x64, arm64), Linux (x64, arm64: .deb and AppImage) and macOS (Apple silicon, Intel). Check a download with SHA256SUMS, or with \`gh attestation verify <file> --repo $GITHUB_REPOSITORY\`."
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-files
+          path: release/

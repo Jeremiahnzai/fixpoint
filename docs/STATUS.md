@@ -2,7 +2,31 @@
 
 Legend: **Implemented** · **Partial** · **Not started** · **Not supported** (platform can't do it) · **Not tested** (code exists but hasn't been built or run on that OS).
 
-Current milestone: **M6: repairs through the elevated helper, verified outcomes, Repair Centre and logs. Done on Windows (2026-12-12).** Next: M7 (drivers from official sources).
+Current milestone: **M7: trusted driver updates from Windows Update (trust gate, download & check, install with a restore point, rollback). Done on Windows (2026-12-12).** Next: M8.
+
+## M7 deliverables
+
+| Item | Windows | Linux | macOS |
+|---|---|---|---|
+| `fp-drivers`: trust gate (8 checks, each with a reason), INF parsing, version and date rules, progress meter, session candidate list | Implemented | Implemented (CI) | — |
+| Settings → Network: "Allow driver lookups", off by default, and the list of trusted sources; the backend refuses a search while it's off | Implemented | Shows driver updates as unavailable, with the reason | Not tested |
+| Windows Update driver search (`IUpdateSearcher`, `Type='Driver'`), matched to this PC's hardware and compatible IDs, with the listing checks | Implemented | Not supported in v1 (fwupd not wired) | — |
+| Download & check in the elevated helper: WUA download with real progress (percent only with a known size, speed and time left only when steady), protected staging folder, every check on the copy | Implemented | — | — |
+| Install as a Medium-risk repair: restore point, the helper re-checks the folder and the package, `pnputil /add-driver /install`, then a re-scan of the device's driver version | Implemented | — | — |
+| Restart-later reminder (banner with "Remind me in 1 hour" and Dismiss, memory only) | Implemented | Implemented | — |
+| Rollback: History's Undo removes the package the install added (`pnputil /delete-driver oemNN.inf /uninstall`), verified; the restore point as well | Implemented | — | — |
+| Device list: "Possibly outdated" / "Update available" after a search; devices with a missing or failed driver keep their state and say Windows Update has a driver | Implemented | — | — |
+
+M7 Definition of Done (tests reject each case with its own reason; `crates/fp-drivers/tests/gate.rs` runs on Windows and Linux in CI):
+- **Wrong hardware ID** ✅: an INF that doesn't list the device's IDs, and a listing whose ID isn't the device's (`rejects_a_wrong_hardware_id`; also `a_package_for_a_different_device_is_rejected` on a real signed package).
+- **Wrong build** ✅: a section for a later build, and a server-only section on a desktop (`rejects_a_wrong_build`).
+- **Wrong architecture** ✅: x86-only, ARM64-only and undecorated sections on x64 (`rejects_a_wrong_architecture`).
+- **Bad signature** ✅: an invalid catalog signature and a valid one from another publisher (`rejects_a_bad_signature`); on the Windows runner, a real catalog with two bytes flipped fails the Signature line.
+- **Hash mismatch** ✅: a file not in the catalog, and no catalog (`rejects_a_hash_mismatch`); on the Windows runner, a real package's file changed by one byte, and an extra file, each fail the Package hash line (`a_copied_store_package_passes_and_tampering_is_rejected`, which also shows the untouched copy passing all eight checks).
+- **Unreachable source** ✅ and **interrupted download** ✅: the Transport line fails with the reason and the package checks are left unchecked (`rejects_an_unreachable_source`, `rejects_an_interrupted_download`); the host maps Windows Update's network errors to these (`a_failed_check_is_rejected_and_never_installable`).
+- Also tested: older or equal versions, a higher version with an older date, a source off the list, lookups refused while off, a declined prompt downloads nothing, seven of eight passing lines isn't trusted, install → undo bookkeeping.
+
+Real machine (HP laptop, read-only: a search only, nothing downloaded or installed): with lookups off the search was refused ("Driver lookups are off…"); with them on, Windows Update listed 2 driver updates, both matched to devices here. "Intel - System - 3.1.0.4101" for `Intel_Sensor`, which has no driver: found, passing source, hardware ID and newer. "Wacom Technology - 7.6.1.55" for HP Pen Service: rejected, "Version 7.6.1.55 isn't newer than the installed 10.0.26100.1". The search took 151 s (an earlier probe of the same search took 33 s; the time is Windows Update's). Found and fixed while checking: the device with a missing driver showed no hint of the available driver; its explanation now says so. Installer 1.81 MB, helper 446.5 KB. Measurements: [SIZE_REPORT.md](SIZE_REPORT.md#windows-x64-m7-2026-12-12). Tests in CI (run RUNID): 250 Rust on Windows, plus 1 VM device test and 5 VM repair tests; 214 on Linux; 195 frontend.
 
 ## M6 deliverables
 
@@ -114,7 +138,7 @@ M1 Definition of Done: launches without login ✅ · theme toggle works and pers
 
 ## What the app shows today
 
-Overview shows live CPU, memory, storage and battery (once a second, last 60 s as sparklines), device facts, battery health and network, plus the health grade and top issues from the last scan. Quick and Full scans check free space, startup apps, power settings, pending restarts, processor, memory and (Full scan) disk activity, and explain each finding with its evidence. Reports previews and exports the last scan, with personal details hidden by default. Apps & Screen Time lists running processes and can end eligible apps after confirmation; screen time is opt-in. Drivers & Devices lists every device with its state and driver, and shows what each feature (Wi-Fi, Bluetooth, hotspot, sound, microphone, camera, touchpad, keyboard backlight) depends on, with a short manual check for what can't be read. Security checks are reported as "not checked" until a later milestone. Repair controls are disabled and say why.
+Overview shows live CPU, memory, storage and battery (once a second, last 60 s as sparklines), device facts, battery health and network, plus the health grade and top issues from the last scan. Quick and Full scans check free space, startup apps, power settings, pending restarts, processor, memory and (Full scan) disk activity, and explain each finding with its evidence. Reports previews and exports the last scan, with personal details hidden by default. Apps & Screen Time lists running processes and can end eligible apps after confirmation; screen time is opt-in. Drivers & Devices lists every device with its state and driver, and shows what each feature (Wi-Fi, Bluetooth, hotspot, sound, microphone, camera, touchpad, keyboard backlight) depends on, with a short manual check for what can't be read. Security checks are reported as "not checked" until a later milestone. The Repair Centre runs verified repairs through the elevated helper (M6). With driver lookups allowed in Settings → Network, Drivers & Devices lists Windows Update's driver updates for this PC with their trust checks; Download & check runs every check on a protected copy, and a verified driver installs from the Repair Centre after a restore point, with Undo in History (M7).
 
 ## Features
 
@@ -124,11 +148,15 @@ Overview shows live CPU, memory, storage and battery (once a second, last 60 s a
 | Apps & screen time | Implemented (M3) | Implemented, not run on a real Linux desktop (CI only) | Not started |
 | Diagnostics engine and scans | Implemented (M4) | Implemented, CI only | Not started |
 | Devices and dependency graphs | Implemented (M5) | Implemented, CI only | Not started |
-| Repairs and elevated helper | Not started (M6) | Not started | Not started |
-| Driver updates | Not started (M7) | Not started | Not started |
+| Repairs and elevated helper | Implemented (M6) | Unavailable, with the reason | Not started |
+| Driver updates | Implemented (M7) | Unavailable, with the reason (fwupd not wired) | Not started |
 | Report export | Implemented (M4) | Preview only; export not wired | Not started |
 
 ## Known issues
+
+- **A vendor driver that replaces Microsoft's generic one can be rejected as "not newer".** The rule is strict (§6.6): the offered version must be higher than the installed one. Microsoft's inbox drivers use Windows' own version numbers (10.0.26100.x), so Windows Update's vendor package for the same device (here Wacom 7.6.1.55 for HP Pen Service) is rejected with that reason, even though Windows itself might rank it higher.
+- **The driver search can take minutes.** It's Windows Update's own search: 33 s in one probe, 151 s in another on the same PC. The UI shows elapsed time and no percentage.
+- **The full Windows Update download → install → undo path hasn't run end to end yet.** Each part is tested: the trust gate on real signed packages on the CI runner, the host flow with a scripted helper, and `pnputil` through the M6 helper path. But no driver was downloaded or installed on the dev machine (H6), and there's no VM test for it yet, because it depends on Windows Update offering the runner a driver.
 
 - **Several settings can't be read yet, so most features end as "Needs a quick check":** Airplane mode and the Wi-Fi radio switch (inferred only when connected), the Bluetooth switch, the touchpad switch, and Fn/backlight state. Each has a guided check instead of a guess.
 - Touchpads are found by name ("touchpad", "PTP", "pointing device" and similar). One listed under a generic name ("I2C HID Device") shows as "can't verify", not "absent".

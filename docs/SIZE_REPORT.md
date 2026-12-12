@@ -2,6 +2,28 @@
 
 Budgets from spec §8. CI fails if the installer or the initial JS bundle goes over budget.
 
+## Windows x64 (M7, 2026-12-12)
+
+Build: CI run 48981312185, commit `1187530`, rustc 1.100.1. Same machine and method as M6. On the dev machine the driver search ran once with lookups off (refused) and once with them on; nothing was downloaded or installed, and the helper didn't run.
+
+| Metric | Budget | Measured | Result |
+|---|---|---|---|
+| Installer (NSIS, x64) | ≤ 15 MB | **1.81 MB** (M6: 1.74 MB) | ✅ |
+| `fixpoint.exe` | — | 4.56 MB (M6: 4.45 MB) | |
+| `fp-helper.exe` (release) | — | 446.5 KB (M6: 322 KB): Windows Update download, catalog and signature checks, INF parsing | |
+| Initial JS bundle (gzip) | ≤ 250 KB | **100.3 KB** (M6: 97.0 KB; the restart banner and lookup sync are app-wide) | ✅ |
+| Drivers page chunk (gzip, lazy) | — | 5.3 KB | |
+| `drivers_search` (Windows Update, 2 listings, both matched) | — | 150.7 s; an earlier probe of the same search took 33 s | |
+| `devices_report` after a search (overlay applied) | — | 722 ms | |
+| Idle CPU, window in the background | ≤ 1 % | **0.00 / 0.00 %** | ✅ |
+| Idle RAM (private working set, app + WebView2) | ≤ 150 MB | 97.3–97.6 MB | ✅ |
+
+The search runs on a blocking thread and the UI shows an indeterminate "Asking Windows Update" bar with elapsed time; it doesn't invent a percentage.
+
+### Trust-gate checks on the CI runner (Windows Server, read-only)
+
+A third-party package copied from the runner's driver store (without the `.pnf` files Windows adds) passed all eight checks. One byte appended to a file, an extra file in the folder, and two flipped bytes in the catalog were each rejected on the right line (Package hash, Package hash, Signature). Restoring the files restored approval.
+
 ## Windows x64 (M6, 2026-12-12)
 
 Build: CI run 48969284926, commit `35261f5`, rustc 1.100.1. Same dev machine and method as M5 (a copy of `fixpoint.exe` and `fp-helper.exe` extracted from the installer, its own WebView2 profile, local DevTools port). On the dev machine the Repair Centre was only opened and read: no repair was started, and no helper process ran.

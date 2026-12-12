@@ -3,7 +3,7 @@
 ## Model
 
 - **Least privilege (H2):** the main app's manifest requests `asInvoker`; it never runs elevated. Privileged work goes through `fp-helper`, a separate short-lived binary that accepts only compiled-in action IDs with typed parameters.
-- **No shell strings (H3):** processes are started only from a fixed allowlist with argument arrays. User or remote input is never interpolated into a command.
+- **No shell strings (H3):** processes are started only from a fixed allowlist with argument arrays. User or remote input is never interpolated into a command. Only three files may start a process at all: `fp-helper/src/win/exec.rs` (the helper's Windows tools), `fp-repair/src/launch.rs` (starts the helper) and `fp-platform/src/exec.rs` (read-only tools on Linux and macOS). `crates/fp-platform/tests/no_shell_strings.rs` scans every source file and fails if any other file starts a process or any file names a shell.
 - **Drivers (H4):** official sources only, behind a trust gate (signature, hardware ID, OS build, architecture, hash, publisher). No aggregators, no guessed URLs.
 - **Recovery first (H5)** and **no automatic destruction (H6):** a restore point or rollback before medium-risk repairs; nothing is killed, uninstalled, disabled or deleted without explicit consent.
 - **WebView:** a strict CSP (`script-src 'self'`), only `core:default` Tauri permissions, no remote content.
@@ -14,7 +14,7 @@
 
 - **One action per launch.** Arguments: an action ID, the parameters as hex-encoded JSON, and the path of a progress file. Nothing else is accepted, and there is no shell.
 - **Compiled-in allowlist.** `restart-service`, `enable-device`, `create-restore-point`, `cleanup`, `network-quick-fix`, `system-files`, `set-startup`, and since M7 `download-driver`, `install-driver`, `remove-driver`. Any other ID is rejected. Parameters are parsed into a typed request with `deny_unknown_fields`, and the action ID must match the request's own tag.
-- **Parameter checks, inside the helper as well as in the app:** services must be one of six (`WlanSvc`, `bthserv`, `icssvc`, `Audiosrv`, `AudioEndpointBuilder`, `FrameServer`), and a service whose start type is Disabled is refused, never changed. Device instance IDs and names have a fixed character set and length limit; a device is enabled only if its problem code is 22 (disabled in Windows), never 29 (firmware). Startup switches only touch the `StartupApproved` values under the Run keys and Startup folders,, a Startup-folder value can't contain a path separator or `..`, and Windows Security's own entries (`SecurityHealth`, `WindowsDefender`) can be switched back on but never off (H6). Cleanup only selects Disk Cleanup categories from a fixed list of nine (temporary files, thumbnail, shader and delivery-optimisation caches, setup and error-report logs, old ChkDsk files); the Recycle Bin, Downloads, previous Windows installations and update cleanup are never selected (tested). The selection is written to FixPoint's own preset slot (`StateFlags0042`) and removed afterwards. `cleanmgr /sagerun` applies the preset to every fixed drive, and the confirm sheet says so.
+- **Parameter checks, inside the helper as well as in the app:** services must be one of six (`WlanSvc`, `bthserv`, `icssvc`, `Audiosrv`, `AudioEndpointBuilder`, `FrameServer`), and a service whose start type is Disabled is refused, never changed. Device instance IDs and names have a fixed character set and length limit; a device is enabled only if its problem code is 22 (disabled in Windows), never 29 (firmware). Startup switches only touch the `StartupApproved` values under the Run keys and Startup folders, a Startup-folder value can't contain a path separator or `..`, and Windows Security's own entries (`SecurityHealth`, `WindowsDefender`) can be switched back on but never off (H6). Cleanup only selects Disk Cleanup categories from a fixed list of nine (temporary files, thumbnail, shader and delivery-optimisation caches, setup and error-report logs, old ChkDsk files); the Recycle Bin, Downloads, previous Windows installations and update cleanup are never selected (tested). The selection is written to FixPoint's own preset slot (`StateFlags0042`) and removed afterwards. `cleanmgr /sagerun` applies the preset to every fixed drive, and the confirm sheet says so.
 - **Processes** are started from `System32` by full path with argument arrays (`pnputil`, `ipconfig`, `cleanmgr`, `sfc`); services go through the service manager API. DISM is used through `dismapi.dll`, not the command line.
 - **Progress file trust.** The app creates an empty file named `fixpoint-helper-<pid>-<n>.jsonl` in the user's temp folder and passes its path. The helper accepts only an absolute path with that name pattern, that exists, is empty, and isn't a symbolic link or reparse point, and opens it with `FILE_FLAG_OPEN_REPARSE_POINT` so a swapped link can't redirect an elevated write. It writes JSON lines (`started`, `step`, `progress`, `line`, `health`, `done`, `rejected`) and exits. It keeps no state.
 - **Declined prompt.** Error 1223 from the prompt ends the run as "Requires administrator" with nothing changed; the app stays read-only and marks the other admin repairs the same way until one succeeds.
@@ -28,6 +28,38 @@
 - **Trust gate:** source on the allowlist, a complete download by Windows Update, hardware ID, processor architecture, Windows build and product type, a newer version and date, every file a member of the signed catalog, and a valid catalog signature (whole-chain revocation) from Microsoft's driver publisher. Any failure rejects the package with the reason and deletes it. See [ARCHITECTURE.md](ARCHITECTURE.md#driver-updates-m7-66).
 - **Staging folder:** created by the elevated helper under `%SystemRoot%\Temp` with a protected DACL granting only SYSTEM and Administrators, so an unelevated process can't swap a file between the check and the install. Before installing, the helper refuses the folder if it's a link or junction, isn't owned by Administrators or SYSTEM, or its DACL changed, and then repeats every package check on it. Folders older than 24 hours are deleted.
 - **Install and rollback** are Medium-risk repairs: consent in the ConfirmSheet, a restore point first (H5), then `pnputil` from `System32` with an argument array (H3). Removing goes through the same path and only ever names the package FixPoint's own install added. FixPoint never restarts the PC.
+## Read-only tools on Linux and macOS (M8)
+
+`fp-platform/src/exec.rs` runs only these programs, each from fixed absolute paths, with an argument array, a cleared environment (`LC_ALL=C`, a fixed `PATH`), no stdin, a time limit (5 s; 30 s for `system_profiler`) and a 4 MB output cap. Every call site passes query arguments only; none of these can change the system.
+
+| Tool | Paths | Used for |
+|---|---|---|
+| `systemctl show --property=LoadState,ActiveState,UnitFileState <unit>` (with `--user` for audio) | `/usr/bin/systemctl`, `/bin/systemctl` | Linux service state; unit names are compiled in |
+| `sysctl -n hw.model` / `kern.osversion` | `/usr/sbin/sysctl` | macOS model and build |
+| `pmset -g batt`, `pmset -g` | `/usr/bin/pmset` | macOS battery, power source, Low Power Mode |
+| `ioreg -r -c AppleSmartBattery` | `/usr/sbin/ioreg` | macOS battery capacity and cycles |
+| `system_profiler -json -detailLevel mini <types>` | `/usr/sbin/system_profiler` | macOS devices and network services |
+
+`systemctl --user` keeps only `XDG_RUNTIME_DIR` and `DBUS_SESSION_BUS_ADDRESS` so it can reach the user's own service manager.
+
+## Dependencies and licences (M8)
+
+- **`cargo deny`** (`deny.toml`) runs in CI on every push for all six release targets: RustSec advisories (and yanked crates) fail the build; crates FixPoint depends on directly must be maintained; licences must be on a permissive allowlist (MIT, Apache-2.0, BSD, ISC, Zlib, Unicode, MPL-2.0 and similar); only crates.io is allowed as a source, and no wildcard versions.
+- **npm:** `pnpm licenses` (via `pnpm licenses` → `scripts/third-party.mjs --check`) fails on a shipped package outside the same allowlist. `pnpm install --frozen-lockfile` everywhere.
+- **Third-party notices:** [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) lists every crate and npm package that ships, per OS, with their licence texts. CI regenerates it and fails if the committed copy is out of date.
+- New dependencies are added only with one line of justification in [DEPENDENCIES.md](DEPENDENCIES.md).
+
+## Releases and signing
+
+`.github/workflows/release.yml` runs on a `v*` tag (or by hand). It builds the six installers with `bundle.yml`, then:
+
+- **Windows:** Authenticode-signs `fixpoint.exe`, the helper and the installer (SHA-256, timestamped) when the `WINDOWS_CERTIFICATE` / `WINDOWS_CERTIFICATE_PASSWORD` secrets exist, and checks each signature is Valid. Without them the build is unsigned and SmartScreen warns. Signing also closes the helper caveat above: the Windows prompt then shows the publisher.
+- **macOS:** Developer ID signing with the hardened runtime and notarisation when the `APPLE_*` secrets exist, checked with `codesign --verify` and `spctl`. Without them the app is ad-hoc signed and Gatekeeper asks before the first launch.
+- **Every file:** `SHA256SUMS` and a Sigstore build-provenance attestation (`actions/attest-build-provenance`), so anyone can check that a download was built by this repository's workflow from a given commit: `gh attestation verify <file> --repo Jeremiahnzai/fixpoint`.
+- The release is created as a **draft**; a maintainer publishes it by hand.
+
+No signing certificate is configured for this repository yet, so v1 builds are unsigned (but checksummed and attested).
+
 ## Repair policy
 
 `fp-repair::policy` admits a repair only if its plan ID parses, its target passes the same character checks, and services are on the allowlist. It needs a `Consent` for that exact plan. High-risk plans are guided only (H6). Medium-risk plans (system file repair) create a restore point first; if that fails, the user is asked whether to continue (H5). A result says "Fixed" only with a passing verification (H7, see [ARCHITECTURE.md](ARCHITECTURE.md#repairs-m6-63-64)).

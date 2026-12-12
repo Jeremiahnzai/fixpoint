@@ -38,7 +38,8 @@ pub(crate) fn pmset_batt(text: &str) -> Option<(Option<BatteryReading>, bool)> {
 pub(crate) fn ioreg_numbers(text: &str) -> HashMap<String, i64> {
     text.lines()
         .filter_map(|l| {
-            let (k, v) = l.trim().split_once(" = ")?;
+            // Without -r, ioreg draws the device tree with "|" in front of each property.
+            let (k, v) = l.trim_start_matches(|c: char| c.is_whitespace() || c == '|').trim_end().split_once(" = ")?;
             let key = k.strip_prefix('"')?.strip_suffix('"')?;
             Some((key.to_owned(), v.trim().parse().ok()?))
         })

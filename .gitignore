@@ -15,3 +15,11 @@ Master_Prompt.md
 
 # fp-helper copied in for the installer build (CI)
 apps/desktop/src-tauri/binaries/
+
+# Playwright output
+apps/desktop/test-results/
+apps/desktop/playwright-report/
+# Signing config written by the release workflow
+apps/desktop/src-tauri/tauri.sign.conf.json
+# Size reports written by scripts/size-report.mjs
+size-report-*.json

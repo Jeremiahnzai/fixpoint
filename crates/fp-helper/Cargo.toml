@@ -8,8 +8,11 @@ publish.workspace = true
 
 [dependencies]
 fp-model.workspace = true
-fp-drivers.workspace = true
 serde_json.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+# Driver downloads and installs (M7) are Windows-only.
+fp-drivers.workspace = true
 
 [features]
 # Runs the real actions against the machine. Only in a throwaway VM (§11).

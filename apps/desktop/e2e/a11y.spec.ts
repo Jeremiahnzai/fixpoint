@@ -1,0 +1,67 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Page } from "@playwright/test";
+
+const PAGES = ["Overview", "Diagnostics", "Apps & Screen Time", "Drivers & Devices", "Repair Centre", "Reports", "Settings"];
+
+async function open(page: Page, title: string) {
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: title }).click();
+  await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
+  // Lazy pages: wait until the loading skeletons are gone.
+  await expect(page.locator("[aria-busy=true]")).toHaveCount(0);
+}
+
+async function audit(page: Page, label: string) {
+  const result = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
+  const summary = result.violations.map((v) => `${v.id} (${v.impact}): ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`);
+  expect(summary, `axe violations on ${label}`).toEqual([]);
+}
+
+for (const scheme of ["light", "dark"] as const) {
+  test(`every page passes axe (WCAG 2.2 AA), ${scheme} theme`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.goto("/");
+    // With a finished scan, Diagnostics and Reports show their full content.
+    await open(page, "Diagnostics");
+    await page.getByRole("button", { name: /^Quick scan/ }).first().click();
+    await expect(page.getByRole("article", { name: "System drive is nearly full" })).toBeVisible();
+    for (const title of PAGES) {
+      await open(page, title);
+      await audit(page, `${title} (${scheme})`);
+    }
+  });
+}
+
+test("keyboard walk-through: skip link, every nav item, visible focus", async ({ page }) => {
+  await page.goto("/");
+  await page.keyboard.press("Tab");
+  const skip = page.getByRole("link", { name: "Skip to content" });
+  await expect(skip).toBeFocused();
+  await page.keyboard.press("Enter");
+
+  for (const title of PAGES) {
+    const link = page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: title });
+    await link.focus();
+    await expect(link).toBeFocused();
+    // A visible focus ring (§7): outline or box-shadow must be set on the focused element.
+    const ring = await link.evaluate((el) => {
+      const s = getComputedStyle(el);
+      return (s.outlineStyle !== "none" && s.outlineWidth !== "0px") || s.boxShadow !== "none";
+    });
+    expect(ring, `${title} link shows no focus ring`).toBe(true);
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
+    await expect(link).toHaveAttribute("aria-current", "page");
+  }
+
+  // Tab order reaches the page content and never gets stuck (no keyboard trap).
+  const seen = new Set<string>();
+  for (let i = 0; i < 40; i++) {
+    await page.keyboard.press("Tab");
+    const id = await page.evaluate(() => {
+      const el = document.activeElement;
+      return el ? `${el.tagName}:${el.textContent?.trim().slice(0, 40) ?? ""}:${el.getAttribute("aria-label") ?? ""}` : "none";
+    });
+    seen.add(id);
+  }
+  expect(seen.size).toBeGreaterThan(5);
+});

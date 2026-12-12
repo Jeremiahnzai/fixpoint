@@ -37,7 +37,7 @@ jobs:
       - name: Collect installers and size reports
         run: |
           mkdir -p release
-          find dist -type f \( -name '*.exe' -o -name '*.deb' -o -name '*.AppImage' -o -name '*.dmg' -o -name 'size-report-*.json' \) -exec cp {} release/ \;
+          find dist -type f \( -name '*.exe' -o -name '*.deb' -o -name '*.rpm' -o -name '*.dmg' -o -name 'size-report-*.json' \) -exec cp {} release/ \;
           cd release && sha256sum -- * > SHA256SUMS && cat SHA256SUMS
       - name: Build-provenance attestation (Sigstore)
         uses: actions/attest-build-provenance@v4
@@ -45,7 +45,7 @@ jobs:
           subject-path: |
             release/*.exe
             release/*.deb
-            release/*.AppImage
+            release/*.rpm
             release/*.dmg
       - name: Draft the release
         if: startsWith(github.ref, 'refs/tags/')
@@ -54,7 +54,7 @@ jobs:
         run: |
           gh release create "$GITHUB_REF_NAME" release/* --draft --verify-tag \
             --title "FixPoint $GITHUB_REF_NAME" \
-            --notes "Installers for Windows (x64, arm64), Linux (x64, arm64: .deb and AppImage) and macOS (Apple silicon, Intel). Check a download with SHA256SUMS, or with \`gh attestation verify <file> --repo $GITHUB_REPOSITORY\`."
+            --notes "Installers for Windows (x64, arm64), Linux (x64, arm64: .deb and .rpm) and macOS (Apple silicon, Intel). Check a download with SHA256SUMS, or with \`gh attestation verify <file> --repo $GITHUB_REPOSITORY\`."
       - uses: actions/upload-artifact@v7
         with:
           name: release-files

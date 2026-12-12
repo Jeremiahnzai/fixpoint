@@ -6,7 +6,7 @@
 //   bundle-dir  the target's release/bundle folder
 //
 // "Installed size" is what lands on disk: the app files the NSIS installer writes
-// (Windows), the .deb's Installed-Size (Linux; the AppImage is a single file), or the
+// (Windows), the .deb's Installed-Size (Linux; the .rpm installs the same files), or the
 // .app bundle (macOS).
 
 import { execFileSync } from "node:child_process";
@@ -37,7 +37,7 @@ function dirSize(path) {
 const installers = [
   ...files(join(bundleDir, "nsis"), ".exe"),
   ...files(join(bundleDir, "deb"), ".deb"),
-  ...files(join(bundleDir, "appimage"), ".AppImage"),
+  ...files(join(bundleDir, "rpm"), ".rpm"),
   ...files(join(bundleDir, "dmg"), ".dmg"),
 ].map((p) => ({ name: basename(p), bytes: statSync(p).size }));
 

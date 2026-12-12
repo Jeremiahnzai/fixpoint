@@ -14,9 +14,6 @@ pub(crate) enum Tool {
     /// `systemctl show` (Linux): service state.
     #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
     Systemctl,
-    /// `sw_vers` (macOS): product name and version.
-    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-    SwVers,
     /// `sysctl -n` (macOS): model and CPU facts.
     #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     Sysctl,
@@ -35,7 +32,6 @@ impl Tool {
     fn paths(self) -> &'static [&'static str] {
         match self {
             Self::Systemctl => &["/usr/bin/systemctl", "/bin/systemctl"],
-            Self::SwVers => &["/usr/bin/sw_vers"],
             Self::Sysctl => &["/usr/sbin/sysctl"],
             Self::Pmset => &["/usr/bin/pmset"],
             Self::Ioreg => &["/usr/sbin/ioreg"],
@@ -111,7 +107,7 @@ mod tests {
 
     #[test]
     fn only_absolute_paths() {
-        for t in [Tool::Systemctl, Tool::SwVers, Tool::Sysctl, Tool::Pmset, Tool::Ioreg, Tool::SystemProfiler] {
+        for t in [Tool::Systemctl, Tool::Sysctl, Tool::Pmset, Tool::Ioreg, Tool::SystemProfiler] {
             assert!(t.paths().iter().all(|p| p.starts_with('/')), "{t:?}");
         }
     }

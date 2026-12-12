@@ -54,6 +54,7 @@ pub(crate) struct SysinfoLister<H> {
 /// Bound on cached version-info lookups (one per distinct executable path).
 const FILE_CACHE_MAX: usize = 4096;
 /// How long "End task" waits for the process to disappear before saying it's still running.
+#[cfg_attr(target_os = "macos", allow(dead_code))] // read-only on macOS
 const END_WAIT: Duration = Duration::from_secs(3);
 
 fn blocked(reason: impl Into<String>) -> EndPolicy {
@@ -142,6 +143,7 @@ impl<H: ProcessHooks> SysinfoLister<H> {
     }
 
     /// End `pid` if it's still the process the user saw and it's allowed, then verify (H7).
+    #[cfg_attr(target_os = "macos", allow(dead_code))] // read-only on macOS
     pub(crate) fn end(&mut self, pid: u32, started_unix_s: Option<u32>) -> EndOutcome {
         let rows = match self.list() {
             Ok(rows) => rows,

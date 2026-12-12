@@ -179,6 +179,34 @@ Repair Centre offer ─┴─► policy::admit(plan id) ─► ConfirmSheet ─�
 - `tests/windows_package.rs` (Windows CI runner, read-only): copies a third-party package from the runner's driver store, checks that it passes every check, then that a changed file, an extra file and a damaged catalog are each rejected.
 - `fp-repair/tests/drivers_host.rs`: lookups refused while off, listing checks, a scripted helper that passes or fails each check, a declined prompt, and install → undo bookkeeping.
 
+## Platform adapters (M8, §9)
+
+`fp-platform::native()` picks one adapter at compile time: `windows/`, `linux*.rs`, `macos*.rs`, or `other.rs` (any other OS: live readings only, everything else says it isn't implemented). Each implements the same traits (`Platform`, `ScanProbe`, `DeviceProbe`, `ProcessHooks`, `ForegroundProbe`), so the engine, the rules and the UI don't know which OS they run on.
+
+| | Linux | macOS |
+|---|---|---|
+| Device facts | sysfs classes (net, bluetooth, sound, video4linux, input) + bound module | one `system_profiler -json` run per probe (Wi-Fi, Bluetooth, audio, camera, SPI/USB input) |
+| Services | `systemctl show` per role; the first unit systemd knows wins (`linux_services.rs`) | none to check (macOS runs them itself); says so |
+| Radio switches | rfkill: any hard block → "off by a hardware switch", any soft block → "off in software" | `system_profiler` Wi-Fi / Bluetooth state |
+| Keyboard backlight | `/sys/class/leds/*kbd_backlight` level | not readable; guided |
+| Battery | `/sys/class/power_supply` | `pmset -g batt` (cached 30 s) + `ioreg` capacities |
+| Foreground app | X11 `_NET_ACTIVE_WINDOW` → pid; Wayland: unsupported with the reason | `NSWorkspace.frontmostApplication` → executable name |
+| End task | your own processes; desktop-session parts protected | refused (read-only in v1) |
+
+New graph inputs: `DeviceProbe::radio()` and `keyboard_backlight()` default to "can't be read" (Windows keeps its old wording), so the Wi-Fi, Bluetooth and keyboard graphs judge the switch node only where an OS reports it. A switched-off radio fails at the Configuration layer with setting advice, never driver advice (`graphs_switch_tests.rs`). The macOS tool parsers (`macos_parse.rs`) are plain functions, so their tests run on every CI runner, and the macOS job runs the real tools.
+
+Every external program runs through `fp-platform/src/exec.rs` (Linux and macOS: a fixed list of absolute paths, argument arrays, a cleared environment, a timeout and an output cap). See [SECURITY.md](SECURITY.md#read-only-tools-on-linux-and-macos-m8).
+
+## Build, test and release (M8)
+
+| Workflow | Runs | Jobs |
+|---|---|---|
+| `ci.yml` | every push and PR | frontend checks; Playwright (smoke, axe, keyboard); Rust on Windows (+ VM-only tests and the bindings drift check), Linux and macOS; audit (`cargo deny`, npm licences, notices drift); `bundle.yml` |
+| `bundle.yml` | called by CI and release | six installers: Windows x64/arm64 (NSIS + helper), Linux x64/arm64 (.deb, .rpm, built on Ubuntu 22.04 for older glibc), macOS arm64/x64 (.dmg); each measured by `scripts/size-report.mjs` against the 15 MB budget |
+| `release.yml` | `v*` tag or by hand | `bundle.yml` with signing (when the secrets exist), then SHA256SUMS, a Sigstore provenance attestation per file, and a draft GitHub release |
+
+The Playwright tests run the production UI code in Chromium with `vite --mode e2e`, where `main.tsx` installs `src/e2e/mockBackend.ts` (a `mockIPC` handler that answers every command and streams a short scan over the channel). In every other mode the branch is a constant `false` and the mock isn't in the bundle (checked: the production build contains no trace of it).
+
 ## Windows test-binary manifest
 
 `src-tauri/build.rs` embeds `windows-app-manifest.xml` into every target (app, tests) instead of letting tauri-build add it only to the app. Without Common Controls v6, Rust test binaries that link Tauri fail to start on Windows.

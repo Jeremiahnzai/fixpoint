@@ -35,6 +35,27 @@ jobs:
       - name: Initial JS bundle ≤ 250 KB gzip
         run: pnpm size:bundle
 
+  e2e:
+    name: UI smoke, axe and keyboard tests (Playwright)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @fixpoint/desktop exec playwright install --with-deps chromium
+      # launch → Quick Scan → open finding → export report, axe on every page in both
+      # themes, and a keyboard walk-through, against the mocked backend (src/e2e).
+      - run: pnpm --filter @fixpoint/desktop exec playwright test
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: playwright-results
+          path: apps/desktop/test-results/
+
   rust:
     name: Rust (check, clippy, test, bindings)
     runs-on: windows-latest
@@ -127,7 +148,9 @@ jobs:
       - name: npm licences are allowed, and THIRD_PARTY_NOTICES.md is regenerated
         run: node scripts/third-party.mjs --check
       - name: THIRD_PARTY_NOTICES.md is committed and current
-        run: git diff --exit-code --stat -- THIRD_PARTY_NOTICES.md
+        run: |
+          git status --porcelain -- THIRD_PARTY_NOTICES.md
+          test -z "$(git status --porcelain -- THIRD_PARTY_NOTICES.md)"
       - uses: actions/upload-artifact@v7
         if: always()
         with:

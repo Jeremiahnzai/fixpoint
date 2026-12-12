@@ -38,6 +38,7 @@ pub(crate) trait NetSource: Send {
 /// Which network interfaces to sum for throughput (sysinfo path).
 pub(crate) enum NetFilter {
     /// Resolved lazily on the sampler thread (may query WMI or sysfs).
+    #[cfg_attr(target_os = "macos", allow(dead_code))]
     Lazy(fn() -> Option<Vec<String>>),
     /// `None`: every interface that is up and not loopback.
     Names(Option<Vec<String>>),
@@ -244,6 +245,7 @@ impl MetricsSampler for SysinfoSampler {
 }
 
 /// Values that firmware vendors leave in place of a real manufacturer or model.
+#[cfg_attr(target_os = "macos", allow(dead_code))]
 pub(crate) fn is_placeholder(s: &str) -> bool {
     let t = s.trim().to_lowercase();
     t.is_empty()
@@ -260,6 +262,7 @@ pub(crate) fn is_placeholder(s: &str) -> bool {
 }
 
 /// Wrap a firmware string, rejecting placeholders.
+#[cfg_attr(target_os = "macos", allow(dead_code))]
 pub(crate) fn firmware_string(raw: Option<String>) -> Availability<String> {
     match raw {
         Some(s) if !is_placeholder(&s) => Availability::Value(s.trim().to_owned()),

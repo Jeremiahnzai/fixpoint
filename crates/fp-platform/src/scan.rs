@@ -86,7 +86,10 @@ pub trait ScanProbe: Send {
 /// Fixed (non-removable) volumes with a size, via sysinfo. `system_mount` is compared
 /// case-insensitively, e.g. `C:\` or `/`.
 pub(crate) fn fixed_volumes(system_mount: &str) -> Availability<Vec<VolumeInfo>> {
-    let disks = Disks::new_with_refreshed_list();
+    let disks = match Disks::new_with_refreshed_list() {
+        Ok(d) => d,
+        Err(e) => return Availability::Error(format!("Drives couldn't be listed: {e}")),
+    };
     let want = system_mount.to_lowercase();
     let mut out: Vec<VolumeInfo> = Vec::new();
     for d in disks.iter() {
@@ -116,7 +119,8 @@ pub(crate) fn fixed_volumes(system_mount: &str) -> Availability<Vec<VolumeInfo>>
 
 pub(crate) fn uptime() -> Availability<u64> {
     match sysinfo::System::uptime() {
-        0 => Availability::Error("The OS didn't report its uptime".into()),
-        s => Availability::Value(s),
+        Ok(0) => Availability::Error("The OS didn't report its uptime".into()),
+        Ok(s) => Availability::Value(s),
+        Err(e) => Availability::Error(e.to_string()),
     }
 }

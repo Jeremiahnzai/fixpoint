@@ -8,7 +8,7 @@ import { inDesktopApp } from "./ipc";
  * succeed, so the backend would keep those streams running.
  */
 let reset: Promise<unknown> | null = null;
-const streamsReady = () => (reset ??= commands.resetStreams().catch(() => undefined));
+export const streamsReady = () => (reset ??= commands.resetStreams().catch(() => undefined));
 
 interface StreamHandlers<M> {
   subscribe: (channel: Channel<M>) => Promise<number>;

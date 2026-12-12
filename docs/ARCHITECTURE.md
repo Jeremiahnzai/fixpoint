@@ -91,9 +91,45 @@ A scan's Devices stage runs two checks: device problems (Disabled Low, DriverMis
 
 The disabled-device test (`crates/fp-engine/tests/vm_disabled_device.rs`) disables a harmless virtual device with `pnputil` and turns it back on. It needs `--features vm-tests` and `FIXPOINT_VM=1`, and only the CI runner (a throwaway VM) sets both (§11, H6).
 
-## Elevation (§6.3)
+## Repairs (M6, §6.3, §6.4)
 
-The main app runs `asInvoker` (embedded Windows manifest) and never elevates. Privileged work goes to `fp-helper`, launched through the OS prompt with one action ID and typed JSON parameters. The helper checks a compiled-in allowlist, streams JSON lines and exits. In M1 the allowlist is empty and every request is rejected.
+```
+Finding.recommended ─┐
+Repair Centre offer ─┴─► policy::admit(plan id) ─► ConfirmSheet ─► Consent{plan}
+                                                                      │
+  Proposed ─► Consented ─► RecoveryCreated ─► Running ─► Verifying ─► Outcome
+                 │              │                │           │
+         policy::authorise   restore point    one helper   re-read the same check,
+         (High = guided)     if Medium risk   action       judge(before, after)
+                             (ask on failure)
+```
+
+- **Plans** (`fp-repair::plans`) are data: steps (each marked cancel-safe or not), side effects, risk, restart need, rollback method and a `VerificationSpec`. Plan IDs are `slug[:target]`, where the target is a service name, an opaque device key or an opaque startup key; instance IDs and registry paths never reach the UI.
+- **Policy** refuses unknown plans and targets, services off the allowlist, a missing or mismatched consent, and High-risk plans (guided only).
+- **State machine** (`machine.rs`): every transition appends a timestamped line to the run's log, and an illegal transition is an error, not a panic. Cancel works before Running, and during Running only on cancel-safe steps; when it can't, the Cancel button says why.
+- **Recovery (H5):** Medium-risk plans (DISM + SFC) create a restore point first. If Windows can't (System Restore off, or a Server edition), the run stops and asks "continue without one?"; No ends it with nothing changed. Low-risk plans record why no restore point was needed. Switching a startup entry off returns an Undo plan, which is itself verified.
+- **Execution:** `SystemHost` turns a plan into one typed `HelperRequest`. Elevated actions go to `fp-helper` through `ShellExecuteExW` `runas`; switching an entry under HKCU runs the same binary without elevation. While the helper runs, the app tails its progress file and forwards each line to the UI. A declined prompt (error 1223) ends the run as `NeedsAdmin` with "nothing was changed", and the other admin repairs show "Requires administrator" until one succeeds (§6.3).
+- **Verification (H7):** the plan's check is read before and after: service running, device problem code, `StartupApproved` value, free space on the system drive, Windows' own connectivity level, or DISM's health check. `verify::judge` decides, in this order:
+
+| Before → after | Outcome |
+|---|---|
+| Fail → Pass | **VerifiedFixed**, and only here: `Verified::check` is the only constructor of the proof that `fixed()` needs. A `compile_fail` doctest shows the proof can't be forged, and a test scans the sources so no other file names the variant. |
+| any → not Pass, helper asked for a restart | RestartRequired |
+| any → unreadable | UnableToVerify |
+| any → Blocked (driver or hardware) | HardwareOrVendorNeeded |
+| Pass → Pass, or unreadable → Pass | UnableToVerify ("nothing to verify" / "couldn't be read before") |
+| any → Fail | Improved if the measured amount went up, otherwise Failed with the helper's reason |
+
+- **Results** carry the before and after evidence, the run log, recovery, undo and duration, and the Outcome card shows before and after side by side. History is in memory (the last 50, this session only, H1). With Settings → Logs on (off by default), each result is also appended to `logs/repairs-<UTC day>.jsonl` in the app's local data folder: at most 2 MB a day, kept 1–90 days (default 14), with Delete all.
+- **Offers:** a finding's `recommended` plans come first (low space on the system drive → cleanup, many startup apps → one offer per entry, a disabled device → turn it on, a stopped feature service → start it), then the general repairs, then guides for what FixPoint won't do itself (network reset, Storage Sense, restart, System Restore, official driver sources). Windows Security's startup entries are never offered for switching off, and the host and the helper both refuse them (H6).
+
+### Helper protocol
+
+`fp-helper <action-id> <hex(JSON params)> <progress file>`. The helper checks the progress file (name pattern, absolute, exists, empty, not a link or reparse point), parses the parameters into `HelperRequest` (internally tagged, `deny_unknown_fields`) and validates them, does one action, writes JSON-line `HelperEvent`s (`started`, `step`, `progress`, `line`, `health`, `done`, `rejected`) and exits: 0 done, 1 failed, 2 rejected, 64/65 bad arguments or progress file. It keeps no state, has no network code and takes no free-form command. See [SECURITY.md](SECURITY.md#the-elevated-helper-m6).
+
+### Tests
+
+`tests/orchestrator.rs` drives the whole lifecycle against a fake host: success, policy rejection, missing consent, declined elevation, cancel before Running, cancel refused on an unsafe step, partial failure, restart required, the DISM/SFC health stages, a failed restore point that asks first, and rollback (switch off → undo, both verified). `tests/system_host.rs` checks the real host on a mock platform (Windows Security entries are neither offered nor accepted). `tests/vm_repairs.rs` needs `--features vm-tests` and `FIXPOINT_VM=1`, which only the CI runner sets. It runs the real helper on that throwaway VM: it stops WLAN AutoConfig, disables `ROOT\KDNIC\0000` and adds a temporary HKCU Run entry, then checks that each repair ends VerifiedFixed with real before and after readings. It also checks that the restore-point request gets an honest answer, and that the helper itself rejects a service off the allowlist (`WinDefend`).
 
 ## Windows test-binary manifest
 

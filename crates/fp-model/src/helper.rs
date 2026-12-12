@@ -12,6 +12,15 @@ pub const RESTARTABLE_SERVICES: [&str; 6] =
 /// `StartupApproved` subkeys a startup entry can live under.
 pub const STARTUP_SUBKEYS: [&str; 3] = ["Run", "Run32", "StartupFolder"];
 
+/// Startup entries FixPoint never switches off: they belong to Windows security, and turning
+/// them off would weaken it (H6).
+pub const PROTECTED_STARTUP: [&str; 2] = ["SecurityHealth", "WindowsDefender"];
+
+/// Whether a startup entry (its value or file name) is one FixPoint must leave on.
+pub fn startup_is_protected(value: &str) -> bool {
+    PROTECTED_STARTUP.iter().any(|p| value.trim().eq_ignore_ascii_case(p))
+}
+
 /// Every action the helper can perform. Anything else fails to parse.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "action", rename_all = "kebab-case", deny_unknown_fields)]
@@ -83,7 +92,10 @@ impl HelperRequest {
                 }
             }
             Self::NetworkQuickFix | Self::SystemFiles => Ok(()),
-            Self::SetStartup { sub, value, .. } => {
+            Self::SetStartup { sub, value, enabled, .. } => {
+                if !enabled && startup_is_protected(value) {
+                    return Err(format!("{value} is part of Windows security and stays on"));
+                }
                 if !STARTUP_SUBKEYS.contains(&sub.as_str()) {
                     return Err(format!("{sub} isn't a startup location"));
                 }
@@ -185,6 +197,16 @@ mod tests {
         assert!(!startup_is_on(Some(&off[..])));
         assert!(startup_is_on(Some(&[6u8, 0][..])));
         assert!(startup_is_on(None));
+    }
+
+    #[test]
+    fn windows_security_startup_entries_are_never_switched_off() {
+        for value in ["SecurityHealth", "securityhealth", "WindowsDefender"] {
+            let off = HelperRequest::SetStartup { sub: "Run".into(), value: value.into(), enabled: false, machine: true };
+            assert!(off.validate().is_err(), "{value}");
+            let on = HelperRequest::SetStartup { sub: "Run".into(), value: value.into(), enabled: true, machine: true };
+            assert!(on.validate().is_ok(), "{value}");
+        }
     }
 
     #[test]

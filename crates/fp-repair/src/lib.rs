@@ -25,5 +25,5 @@ pub use offers::{guides, offer_for, offers};
 pub use policy::Consent;
 pub use run::{run, Request, RunIo};
 pub use session::Session;
-pub use system::{HelperRunner, SystemHost};
+pub use system::{startup_key, HelperRunner, SystemHost};
 pub use verify::{ActionReport, CheckState, Reading, Verified};

@@ -2,6 +2,40 @@
 
 Budgets from spec §8. CI fails if the installer or the initial JS bundle goes over budget.
 
+## Windows x64 (M6, 2026-12-12)
+
+Build: CI run 48969284926, commit `35261f5`, rustc 1.100.1. Same dev machine and method as M5 (a copy of `fixpoint.exe` and `fp-helper.exe` extracted from the installer, its own WebView2 profile, local DevTools port). On the dev machine the Repair Centre was only opened and read: no repair was started, and no helper process ran.
+
+| Metric | Budget | Measured | Result |
+|---|---|---|---|
+| Installer (NSIS, x64), now with the helper | ≤ 15 MB | **1.74 MB** (M5: 1.62 MB) | ✅ |
+| `fixpoint.exe` | — | 4.45 MB (M5: 4.27 MB) | |
+| `fp-helper.exe` (release) | — | 322 KB | |
+| Initial JS bundle (gzip) | ≤ 250 KB | **97.0 KB** | ✅ |
+| Repair Centre route chunks (gzip, lazy) | — | 4.3 KB page + 1.8 KB store + 2.1 KB finding actions | |
+| `repair_offers` (13 offers: 3 general + 10 startup entries), 5 calls | — | 26 / 25 / 29 / 23 / 26 ms; 11.5 KB JSON | |
+| Idle CPU, Repair Centre visible | ≤ 1 % | **0.07 / 0.11 %** | ✅ |
+| Idle RAM (private working set, app + WebView2) | ≤ 150 MB | 119.0–121.6 MB | ✅ |
+
+The idle RAM is about 12 MB above M5's figure on the Devices page. Each measurement opens a different page, so some of the difference may come from the page rather than from M6.
+
+### VM repair run (CI runner, throwaway VM)
+
+| Repair | Before | After | Outcome |
+|---|---|---|---|
+| Start WLAN AutoConfig | Stopped | Running | VerifiedFixed |
+| Turn on `ROOT\KDNIC\0000` | Problem code 22 | Working | VerifiedFixed |
+| Switch off a temporary HKCU Run entry | On | Off | VerifiedFixed |
+| Undo: switch it back on | Off | On | VerifiedFixed |
+| Restore point | — | "System Restore isn't available on this edition of Windows" (Server image) | Reported, not hidden |
+| `restart-service` for `WinDefend` | — | Rejected by the helper's allowlist | Rejected |
+
+### Fixed while measuring
+
+- The startup list offered to switch off `SecurityHealth` (the Windows Security tray app). That would weaken security (H6), so Windows Security's entries are now left out of the list, refused by the host and refused by the helper's own validation, with tests at each layer.
+- Startup names with a trailing space ("Autodesk Genuine Service ") are trimmed in titles.
+- The cleanup confirm sheet now says Disk Cleanup applies its categories to every fixed drive, not only the system drive.
+
 ## Windows x64 (M5, 2026-12-12)
 
 Build: CI run 48961857342, commit `daaebcd` (size check repeated on run 48962886094, commit `ca93272`), rustc 1.100.1. Same dev machine, same method as M4 (a copy of `fixpoint.exe` extracted from the installer, own WebView2 profile, local DevTools port). Device checks on the dev machine were read-only; nothing was disabled there.

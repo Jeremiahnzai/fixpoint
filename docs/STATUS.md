@@ -2,7 +2,29 @@
 
 Legend: **Implemented** · **Partial** · **Not started** · **Not supported** (platform can't do it) · **Not tested** (code exists but hasn't been built or run on that OS).
 
-Current milestone: **M5: devices, problem codes, dependency graphs and guided checks. Done on Windows (2026-12-12).** Next: M6 (repairs and the elevated helper).
+Current milestone: **M6: repairs through the elevated helper, verified outcomes, Repair Centre and logs. Done on Windows (2026-12-12).** Next: M7 (drivers from official sources).
+
+## M6 deliverables
+
+| Item | Windows | Linux | macOS |
+|---|---|---|---|
+| `fp-repair`: plans, policy (allowlist, consent, High = guided only), state machine Proposed → Consented → RecoveryCreated → Running → Verifying → Outcome with a log line per transition, cancel rules, verification | Implemented | Implemented, **CI only** (the host says repairs are Windows-only) | — |
+| `fp-helper`: compiled-in allowlist of 7 actions, typed JSON parameters validated again in the helper, progress file checks, JSON-line progress; started through the UAC prompt, or without elevation for HKCU startup entries | Implemented | Not supported in v1 | — |
+| Repairs in the spec's order: start or restart a feature service (6 allowlisted) → turn a disabled device back on (code 22 only) → refresh network settings (flush DNS, renew) → Disk Cleanup with a fixed safe preset → switch a startup entry off (reversible, verified undo) → DISM + SFC with progress and health stages | Implemented | Unavailable, with the reason | — |
+| Restore point before medium-risk repairs; if it fails, the app says so and asks before continuing (H5) | Implemented | — | — |
+| Findings recommend repairs (low space on the system drive, many startup apps, a disabled device, a stopped feature service) and the finding card's button opens the repair | Implemented | Implemented (CI) | — |
+| Repair Centre: Recommended / Guided / History (this session); ConfirmSheet → live step log with progress and decisions → Outcome card with before and after side by side; Undo from History | Implemented | Renders; repairs unavailable | Not tested |
+| Settings → Logs: off by default, retention 1–90 days, file count and size, Delete all | Implemented | Implemented (CI) | — |
+| Helper shipped in the installer (Tauri sidecar) | Implemented | — | — |
+| VM repair tests (`--features vm-tests`, CI runner only) | Implemented, run on every push | — | — |
+
+M6 Definition of Done:
+- **Refusing elevation degrades gracefully** ✅: a declined prompt (Windows error 1223) ends the run as "Requires administrator" with the summary "Administrator permission was declined, so nothing was changed. FixPoint keeps working read-only…". Nothing after the prompt runs, and the other admin repairs get a "Requires administrator" badge until one succeeds. Tests: `declined_elevation_degrades_gracefully` (orchestrator) and the UI's partial-state test. Repairs that don't need administrator rights (HKCU startup entries) still work.
+- **Every repair shows before vs after** ✅: every completed run reads the plan's check before and after, and the Outcome card shows both columns. A run that stops early says so in the column ("Not measured: the repair didn't start", "Nothing was changed"). On the CI VM: WLAN AutoConfig Stopped → Running, `ROOT\KDNIC\0000` "Problem code 22" → "Working", a test startup entry On → Off and back Off → On.
+- **`VerifiedFixed` is impossible without a passing verification (types and tests)** ✅: `fixed()` needs a `Verified` proof whose only constructor, `Verified::check`, demands Fail before and Pass after. A `compile_fail` doctest shows the proof can't be built anywhere else, and `tests/verified_fixed_only_here.rs` scans every source file so no other place names the variant. Pass → Pass is "nothing to verify", never Fixed.
+- §11 coverage: policy rejection, missing consent, declined elevation, cancellation (before Running; refused on an unsafe step), partial failure, restart required and rollback, all in `tests/orchestrator.rs`. Destructive cases ran only on the CI VM; nothing was repaired on the dev machine.
+
+Real machine (HP laptop, read-only): the Repair Centre listed 3 general repairs, 10 startup entries and 5 guides. `repair_offers` took 23–29 ms. The DISM + SFC confirm sheet lists the restore point, the 5 steps, the side effects, the restart and the administrator prompt. Found and fixed while checking: Windows Security's startup entry was offered for switching off (now refused at three layers). Installer 1.74 MB with the 322 KB helper. Measurements: [SIZE_REPORT.md](SIZE_REPORT.md#windows-x64-m6-2026-12-12). Tests in CI: 207 Rust on Windows (+5 VM repair tests, +1 VM device test), 177 on Linux, 185 frontend.
 
 ## M5 deliverables
 

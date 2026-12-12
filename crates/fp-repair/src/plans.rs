@@ -84,6 +84,7 @@ pub fn plan(kind: PlanKind, target: Option<&str>, subject: &Subject) -> RepairPl
             vec![
                 "Removes temporary files, thumbnail and shader caches, old error reports and update delivery caches.".into(),
                 "Never touches Downloads, the Recycle Bin, Documents or any other personal folder.".into(),
+                "Disk Cleanup applies the same categories to every fixed drive, not only the system drive.".into(),
             ],
             RestartNeed::None,
             RollbackMethod::Manual { instructions: "Removed cache files can't be restored; Windows rebuilds caches when it needs them.".into() },

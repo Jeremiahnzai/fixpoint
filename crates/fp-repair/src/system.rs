@@ -5,7 +5,7 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
 use fp_engine::EngineConfig;
-use fp_model::helper::HelperRequest;
+use fp_model::helper::{startup_is_protected, HelperRequest};
 use fp_model::{Availability, DeviceState, PlanKind};
 use fp_platform::{Connectivity, Platform, RunState, ServiceRole, StartType, StartupItem, StartupSwitch};
 
@@ -152,8 +152,11 @@ impl SystemHost {
     fn resolve_startup(&self, key: &str, want_on: bool) -> Result<Target, String> {
         let item = self.remembered(key).ok_or("That startup entry wasn't found. Run a scan to refresh the list.")?;
         let sw = item.switch.ok_or("FixPoint can't switch this entry")?;
+        if !want_on && startup_is_protected(&sw.value) {
+            return Err(format!("{} is part of Windows security, so FixPoint leaves it on.", item.name));
+        }
         Ok(Target {
-            subject: Subject { label: item.name, elevated: sw.machine },
+            subject: Subject { label: item.name.trim().to_owned(), elevated: sw.machine },
             action: HelperRequest::SetStartup { sub: sw.sub.into(), value: sw.value, enabled: want_on, machine: sw.machine },
             probe: Probe::Startup { key: key.into(), want_on },
         })
@@ -295,7 +298,11 @@ impl RepairHost for SystemHost {
             return Err("Repairs run on Windows only in this version.".into());
         }
         match self.startup_entries() {
-            Availability::Value(list) => Ok(list.into_iter().map(|(k, i)| (k, i.name)).collect()),
+            Availability::Value(list) => Ok(list
+                .into_iter()
+                .filter(|(_, i)| !i.switch.as_ref().is_some_and(|sw| startup_is_protected(&sw.value)))
+                .map(|(k, i)| (k, i.name.trim().to_owned()))
+                .collect()),
             other => Err(why(&other)),
         }
     }

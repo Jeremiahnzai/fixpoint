@@ -66,3 +66,18 @@ describe("isScanning", () => {
     for (const p of ["idle", "finished", "cancelled", "failed"] as const) expect(isScanning(p)).toBe(false);
   });
 });
+
+describe("stopping", () => {
+  it("marks the running stage as stopped when a scan is cancelled or fails", () => {
+    const running = applyScanMessage(
+      applyScanMessage(started, { kind: "stageDone", stage: "systemInfo", note: null }),
+      { kind: "stageStarted", stage: "performance" },
+    );
+    for (const msg of [{ kind: "cancelled" }, { kind: "failed", reason: "x" }] as const) {
+      const s = applyScanMessage(running, msg);
+      expect(s.stages.performance?.state).toBe("stopped");
+      expect(s.stages.systemInfo?.state).toBe("done");
+      expect(s.stages.scoring?.state).toBe("pending");
+    }
+  });
+});

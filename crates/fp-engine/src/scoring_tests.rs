@@ -130,3 +130,20 @@ fn bottleneck_follows_the_top_performance_finding() {
     let info_only = [finding("power.saver", Category::Power, Severity::Info, 0.6, 0.1)];
     assert_eq!(bottleneck(&info_only), None);
 }
+
+#[test]
+fn a_graded_category_is_explained_by_its_findings_not_its_passed_checks() {
+    let findings = vec![finding("storage.low-space:C", Category::Storage, Severity::High, 0.95, 0.7)];
+    let checks = vec![
+        check(Category::Storage, CheckStatus::Found { finding_ids: vec!["storage.low-space:C".into()] }),
+        check(Category::Storage, CheckStatus::Passed { summary: "The busiest disk was active 1% of the time".into() }),
+        passed(Category::Memory),
+    ];
+    let cats = grade_categories(&findings, &checks, 0.6);
+    let reasons = |c: Category| match &cats.iter().find(|r| r.category == c).unwrap().status {
+        CategoryStatus::Graded { reasons, .. } => reasons.clone(),
+        CategoryStatus::NotChecked { .. } => panic!("{c:?} should be graded"),
+    };
+    assert_eq!(reasons(Category::Storage), vec!["storage.low-space:C title".to_owned()]);
+    assert_eq!(reasons(Category::Memory), vec!["fine".to_owned()]);
+}

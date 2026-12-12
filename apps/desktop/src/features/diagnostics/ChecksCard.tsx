@@ -3,7 +3,9 @@ import { Card } from "../../components/ui/Card";
 import { StatusBadge } from "../../components/ui/StatusBadge";
 import type { CheckResult } from "../../lib/bindings";
 import { CATEGORY_LABEL, type Tone } from "../../lib/status";
-import { plural } from "./scanView";
+import { KIND_LABEL, plural } from "./scanView";
+
+const TIME = new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit" });
 
 function describe(c: CheckResult): { tone: Tone; label: string; text: string } {
   switch (c.status.kind) {
@@ -19,9 +21,18 @@ function describe(c: CheckResult): { tone: Tone; label: string; text: string } {
 /** Every check of the last scan, including the ones that couldn't run and why (H8). */
 export function ChecksCard() {
   const report = useScan((s) => s.report);
+  // While a new scan runs, or after one was stopped, these results are from an earlier scan.
+  const earlier = useScan((s) => s.phase !== "finished" && s.phase !== "idle");
   if (!report) return null;
+  const when = report.startedUnixMs === null ? "" : ` at ${TIME.format(new Date(report.startedUnixMs))}`;
   return (
     <Card title="What was checked">
+      {earlier && (
+        <p className="mb-3 text-xs text-text-muted">
+          From the last finished {KIND_LABEL[report.kind].toLowerCase()}
+          {when}.
+        </p>
+      )}
       <ul className="flex flex-col divide-y divide-border">
         {report.checks.map((c) => {
           const d = describe(c);

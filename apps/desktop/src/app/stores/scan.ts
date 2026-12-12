@@ -5,7 +5,7 @@ import { inDesktopApp } from "../../lib/ipc";
 import { streamsReady } from "../../lib/sharedStream";
 
 export type ScanPhase = "idle" | "starting" | "running" | "finished" | "cancelled" | "failed";
-export type StageState = "pending" | "running" | "done";
+export type StageState = "pending" | "running" | "done" | "stopped";
 
 export interface StageInfo {
   state: StageState;
@@ -38,6 +38,13 @@ export const IDLE: ScanState = {
   report: null,
   error: null,
 };
+
+/** A cancelled or failed scan leaves no stage looking like it's still running. */
+function stopRunning(stages: ScanState["stages"]): ScanState["stages"] {
+  return Object.fromEntries(
+    Object.entries(stages).map(([k, v]) => [k, v?.state === "running" ? { ...v, state: "stopped" } : v]),
+  );
+}
 
 /** Fold one scan message into the state. Pure, for tests. */
 export function applyScanMessage(s: ScanState, msg: ScanMessage): ScanState {
@@ -72,9 +79,9 @@ export function applyScanMessage(s: ScanState, msg: ScanMessage): ScanState {
         report: msg.report,
       };
     case "cancelled":
-      return { ...s, phase: "cancelled" };
+      return { ...s, phase: "cancelled", stages: stopRunning(s.stages) };
     case "failed":
-      return { ...s, phase: "failed", error: msg.reason };
+      return { ...s, phase: "failed", error: msg.reason, stages: stopRunning(s.stages) };
   }
 }
 

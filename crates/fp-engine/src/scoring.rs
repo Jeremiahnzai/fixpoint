@@ -83,11 +83,18 @@ pub fn grade_categories(findings: &[Finding], checks: &[CheckResult], critical_c
             }
             let found = by_priority(findings.iter().filter(|f| f.category == category).collect());
             let grade = category_grade(found.iter().copied(), critical_confidence);
-            let passed = mine.iter().filter_map(|c| match &c.status {
-                CheckStatus::Passed { summary } => Some(summary.clone()),
-                _ => None,
-            });
-            let reasons = found.iter().map(|f| f.title.clone()).chain(passed).take(3).collect();
+            // The findings explain the grade; a passed check's summary only explains "Healthy".
+            let reasons = if found.is_empty() {
+                mine.iter()
+                    .filter_map(|c| match &c.status {
+                        CheckStatus::Passed { summary } => Some(summary.clone()),
+                        _ => None,
+                    })
+                    .take(3)
+                    .collect()
+            } else {
+                found.iter().map(|f| f.title.clone()).take(3).collect()
+            };
             CategoryResult { category, status: CategoryStatus::Graded { grade, reasons } }
         })
         .collect()

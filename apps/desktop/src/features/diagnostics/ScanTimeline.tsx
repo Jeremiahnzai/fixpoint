@@ -21,13 +21,13 @@ function StageDot({ info }: { info: StageInfo | undefined }) {
       aria-hidden
       className={cx(
         "mt-0.5 size-3 rounded-full border-2",
-        info?.state === "running" ? "border-accent bg-accent" : "border-na bg-transparent",
+        info?.state === "running" ? "border-accent bg-accent" : info?.state === "stopped" ? "border-na bg-na" : "border-na bg-transparent",
       )}
     />
   );
 }
 
-const STATE_TEXT = { pending: "Waiting", running: "Running", done: "Done" } as const;
+const STATE_TEXT = { pending: "Waiting", running: "Running", done: "Done", stopped: "Stopped" } as const;
 
 function StageList({ order, kind }: { order: readonly ScanStage[]; kind: ScanKind | null }) {
   const stages = useScan((s) => s.stages);

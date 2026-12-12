@@ -11,3 +11,4 @@ Thumbs.db
 
 # Local project brief (kept private)
 Master_Prompt.md
+*.tsbuildinfo

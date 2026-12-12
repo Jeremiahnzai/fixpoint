@@ -109,6 +109,31 @@ jobs:
       - run: cargo clippy $CORE --all-targets -- -D warnings
       - run: cargo test $CORE
 
+  audit:
+    name: Dependency and licence audit (cargo deny, pnpm licenses, notices)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          command: check advisories bans licenses sources
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: dtolnay/rust-toolchain@stable
+      - run: pnpm install --frozen-lockfile
+      - name: npm licences are allowed, and THIRD_PARTY_NOTICES.md is regenerated
+        run: node scripts/third-party.mjs --check
+      - name: THIRD_PARTY_NOTICES.md is committed and current
+        run: git diff --exit-code --stat -- THIRD_PARTY_NOTICES.md
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: third-party-notices
+          path: THIRD_PARTY_NOTICES.md
+
   # Installers for Windows, Linux and macOS (x64 and arm64), each with the 15 MB budget.
   bundle:
     needs: frontend

@@ -9,6 +9,7 @@
     "lint": "pnpm --filter @fixpoint/desktop lint",
     "test": "pnpm --filter @fixpoint/desktop test",
     "size:bundle": "pnpm --filter @fixpoint/desktop size:bundle",
+    "licenses": "node scripts/third-party.mjs --check",
     "tauri": "pnpm --filter @fixpoint/desktop tauri"
   }
 }

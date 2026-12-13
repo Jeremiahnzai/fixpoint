@@ -13,6 +13,9 @@ import { ProcessTable } from "./ProcessTable";
  * is measured in the app over DevTools (docs/SIZE_REPORT.md).
  */
 const HAPPY_DOM_GUARD_MS = 150;
+/** 40 refreshes at happy-dom speed, sharing the CPU with the suite: allow more than Vitest's 5 s.
+ *  The test judges the median refresh above, not its own run time. */
+const RUN_TIMEOUT_MS = 30_000;
 const N = 300;
 const KINDS = ["foreground", "background", "system", "user"] as const;
 
@@ -76,5 +79,5 @@ describe("ProcessTable render budget", () => {
     expect(rowCount).toBeGreaterThan(10);
     expect(rowCount).toBeLessThan(60);
     expect(median(steady)).toBeLessThanOrEqual(HAPPY_DOM_GUARD_MS);
-  });
+  }, RUN_TIMEOUT_MS);
 });

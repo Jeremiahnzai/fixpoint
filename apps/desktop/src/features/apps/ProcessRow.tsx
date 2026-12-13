@@ -69,7 +69,7 @@ export const ProcessRow = memo(function ProcessRow({ p, index, top, onEnd }: Pro
       </div>
       <div role="cell" className="flex justify-end">
         {system ? null : p.end.kind === "allowed" ? (
-          <Button size="sm" variant="ghost" onClick={() => onEnd(p)} aria-label={`End ${displayName(p)}`}>
+          <Button size="sm" variant="ghost" onClick={() => onEnd(p)} aria-label={`End task: ${displayName(p)}`}>
             End task
           </Button>
         ) : (

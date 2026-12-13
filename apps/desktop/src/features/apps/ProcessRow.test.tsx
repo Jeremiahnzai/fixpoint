@@ -30,7 +30,7 @@ function show(p: ProcessInfo, onEnd = vi.fn()) {
 describe("ProcessRow", () => {
   it("offers End task for an eligible app and passes the row up (no kill here)", () => {
     const onEnd = show(base);
-    fireEvent.click(screen.getByRole("button", { name: "End Notepad" }));
+    fireEvent.click(screen.getByRole("button", { name: "End task: Notepad" }));
     expect(onEnd).toHaveBeenCalledWith(base);
   });
 

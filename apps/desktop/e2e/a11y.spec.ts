@@ -26,6 +26,8 @@ for (const scheme of ["light", "dark"] as const) {
     await expect(page.getByRole("article", { name: "System drive is nearly full" })).toBeVisible();
     for (const title of PAGES) {
       await open(page, title);
+      // The process list streams in after the page opens; audit its rows and End task buttons too.
+      if (title === "Apps & Screen Time") await expect(page.getByRole("button", { name: /^End task: / }).first()).toBeVisible();
       await audit(page, `${title} (${scheme})`);
     }
   });

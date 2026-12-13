@@ -17,6 +17,27 @@ export default defineConfig({
   },
   test: {
     environment: "happy-dom",
-    include: ["src/**/*.test.{ts,tsx}"],
+    // Timing tests (*.perf.test.*) run by themselves after the rest of the suite: sharing the
+    // CPU with 30 other test files made a 26 ms refresh measure 170 ms on an 8-thread laptop.
+    projects: [
+      {
+        extends: true,
+        test: {
+          name: "unit",
+          include: ["src/**/*.test.{ts,tsx}"],
+          exclude: ["src/**/*.perf.test.{ts,tsx}"],
+          sequence: { groupOrder: 0 },
+        },
+      },
+      {
+        extends: true,
+        test: {
+          name: "perf",
+          include: ["src/**/*.perf.test.{ts,tsx}"],
+          fileParallelism: false,
+          sequence: { groupOrder: 1 },
+        },
+      },
+    ],
   },
 });

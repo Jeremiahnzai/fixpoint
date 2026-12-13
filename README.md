@@ -53,10 +53,11 @@ The dev build has a component gallery at `#/dev/ui` with mock data; it isn't in 
 
 ```sh
 # UI
-pnpm typecheck && pnpm lint && pnpm test        # strict TypeScript, ESLint, Vitest (components in loading / empty / error / partial / success states)
+pnpm typecheck && pnpm lint && pnpm test        # strict TypeScript, ESLint, Vitest (components in loading / empty / error / partial / success states; timing tests run last, alone)
 pnpm build && pnpm size:bundle                  # production build + initial-JS budget (≤ 250 KB gzip)
-pnpm --filter @fixpoint/desktop exec playwright install chromium   # once
-pnpm --filter @fixpoint/desktop exec playwright test               # smoke test + axe (WCAG 2.2 AA) + keyboard walk-through, mocked backend
+pnpm --filter @fixpoint/desktop test:e2e    # smoke test + axe (WCAG 2.2 AA) + keyboard walk-through, mocked backend
+# On Windows this uses the installed Microsoft Edge. Elsewhere, run once:
+#   pnpm --filter @fixpoint/desktop exec playwright install chromium
 
 # Rust
 cargo clippy --workspace --all-targets -- -D warnings

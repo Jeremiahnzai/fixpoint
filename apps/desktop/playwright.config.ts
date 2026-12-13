@@ -1,8 +1,16 @@
 import { defineConfig, devices } from "@playwright/test";
 
-// Smoke and accessibility tests against the real UI with a mocked backend (src/e2e). Runs
-// in CI, which installs the browser; locally run `pnpm exec playwright install chromium` once.
+// Smoke and accessibility tests against the real UI with a mocked backend (src/e2e). CI
+// installs Playwright's Chromium. A local run on Windows uses the installed Microsoft Edge
+// instead, so no browser has to be downloaded. PW_CHANNEL overrides it: a channel name such as
+// `chrome`, or empty for Playwright's own Chromium (`pnpm exec playwright install chromium`).
 const PORT = 1430;
+const channel =
+  process.env.PW_CHANNEL !== undefined
+    ? process.env.PW_CHANNEL || undefined
+    : !process.env.CI && process.platform === "win32"
+      ? "msedge"
+      : undefined;
 
 export default defineConfig({
   testDir: "e2e",
@@ -17,5 +25,5 @@ export default defineConfig({
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
   },
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"], viewport: { width: 1280, height: 820 } } }],
+  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"], channel, viewport: { width: 1280, height: 820 } } }],
 });

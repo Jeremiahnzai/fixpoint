@@ -10,6 +10,7 @@ mod encode;
 mod devices;
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 mod exec;
+mod fwupd;
 mod health;
 #[cfg(any(target_os = "linux", target_os = "macos", test))]
 mod health_parse;
@@ -55,6 +56,7 @@ pub use devices::{
     Backlight, Consent, ConsentKind, DeviceProbe, Radio, RadioSwitch, RawCondition, RawDevice, RunState, ServiceReading,
     ServiceRole, ServiceStatus, StartType,
 };
+pub use fwupd::{native_firmware, FirmwareSource};
 pub use health::{DriveHealth, DriveState, Fan, SensorKind, Temperature};
 pub use scan::{
     Connectivity, PowerMode, PowerProfile, PowerState, RestartSignal, ScanProbe, StartupItem, StartupList, StartupSwitch,

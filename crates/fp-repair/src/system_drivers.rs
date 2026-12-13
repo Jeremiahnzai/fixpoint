@@ -24,7 +24,7 @@ use crate::plans::Subject;
 use crate::system::SystemHost;
 use crate::verify::{ActionReport, CheckState, Reading};
 
-const LOOKUPS_OFF: &str = "Driver lookups are off. Turn them on in Settings, under Network.";
+pub(crate) const LOOKUPS_OFF: &str = "Driver lookups are off. Turn them on in Settings, under Network.";
 
 /// What the trust gate needs to know about a device, as the OS reports it now.
 pub fn device_facts(raw: &RawDevice) -> DeviceFacts {
@@ -200,11 +200,14 @@ impl SystemHost {
 
     pub fn driver_status(&self) -> DriverStatus {
         let unavailable = self.catalog.available().err();
+        let mut sources = trusted_sources(unavailable.is_none());
+        sources.extend(self.firmware_source_entry());
         DriverStatus {
             lookups_allowed: self.lookups.load(Ordering::Relaxed),
-            sources: trusted_sources(unavailable.is_none()),
+            sources,
             unavailable,
             last: self.drivers.search(),
+            firmware: self.firmware_status(),
         }
     }
 

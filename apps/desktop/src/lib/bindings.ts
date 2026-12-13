@@ -80,6 +80,7 @@ export const commands = {
 	 * listing checks. Read-only; takes up to a minute.
 	 */
 	driversSearch: (options?: InvokeOptions) => __TAURI_INVOKE<SearchOutcome_Serialize>("drivers_search", undefined, options),
+	firmwareSearch: (options?: InvokeOptions) => __TAURI_INVOKE<FirmwareOutcome_Serialize>("firmware_search", undefined, options),
 	/**
 	 * Downloads one candidate and runs every trust check on it, streaming progress. Returns
 	 * `false` if another check is already running.
@@ -527,6 +528,7 @@ export type DriverStatus_Deserialize = {
 	unavailable?: string | null,
 	sources: TrustedSource[],
 	last?: DriverSearch_Deserialize | null,
+	firmware?: FirmwareStatus_Deserialize | null,
 };
 
 /**  What the Drivers page needs to draw the updates panel. */
@@ -537,7 +539,17 @@ export type DriverStatus_Serialize = {
 	unavailable: string | null,
 	sources: TrustedSource[],
 	last: DriverSearch_Serialize | null,
+	firmware: FirmwareStatus_Serialize | null,
 };
+
+export type FirmwareOutcome_Serialize = { kind: "done"; search: FirmwareSearch_Serialize } | { kind: "failed"; reason: string };
+export type FirmwareSearch_Serialize = { updates: FirmwareUpdate[], searchedUnixMs: number, durationMs: number };
+export type FirmwareSearch_Deserialize = FirmwareSearch_Serialize;
+export type FirmwareSearch = FirmwareSearch_Serialize;
+export type FirmwareStatus_Serialize = { unavailable: string | null, last: FirmwareSearch_Serialize | null };
+export type FirmwareStatus_Deserialize = FirmwareStatus_Serialize;
+export type FirmwareStatus = FirmwareStatus_Serialize;
+export type FirmwareUpdate = { device: string, vendor: string | null, installedVersion: string | null, version: string, summary: string | null, urgency: string | null, releaseDate: string | null, remote: string | null, needsRestart: boolean };
 
 /**  What happened after "End task". Checked afterwards, never assumed (H7). */
 export type EndOutcome = 

@@ -15,7 +15,12 @@ interface DriversStore {
   searchError: string | null;
   /** The running (or last) download & check. */
   check: CheckView | null;
+  /** fwupd (Linux): a search is running, since when, and why the last one failed. */
+  firmwareSearching: boolean;
+  firmwareStartedMs: number | null;
+  firmwareError: string | null;
   search: () => Promise<void>;
+  searchFirmware: () => Promise<void>;
   startCheck: (key: string) => Promise<void>;
   dismissCheck: () => void;
 }
@@ -26,6 +31,9 @@ export const useDrivers = create<DriversStore>((set, get) => ({
   searchStartedMs: null,
   searchError: null,
   check: null,
+  firmwareSearching: false,
+  firmwareStartedMs: null,
+  firmwareError: null,
   search: async () => {
     if (!inDesktopApp() || get().searching) return;
     set({ searching: true, searchStartedMs: Date.now(), searchError: null });
@@ -39,6 +47,19 @@ export const useDrivers = create<DriversStore>((set, get) => ({
       set({ searchError: String(e) });
     } finally {
       set({ searching: false, searchStartedMs: null });
+    }
+  },
+  searchFirmware: async () => {
+    if (!inDesktopApp() || get().firmwareSearching) return;
+    set({ firmwareSearching: true, firmwareStartedMs: Date.now(), firmwareError: null });
+    try {
+      const out = await commands.firmwareSearch();
+      if (out.kind === "failed") set({ firmwareError: out.reason });
+      set({ status: await commands.driversStatus() });
+    } catch (e) {
+      set({ firmwareError: String(e) });
+    } finally {
+      set({ firmwareSearching: false, firmwareStartedMs: null });
     }
   },
   startCheck: async (key) => {

@@ -69,6 +69,7 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             drivers_cmds::drivers_configure,
             drivers_cmds::drivers_search,
             drivers_cmds::drivers_check,
+            drivers_cmds::firmware_search,
             repair_cmds::repair_offers,
             repair_cmds::repair_offer,
             repair_cmds::repair_guides,

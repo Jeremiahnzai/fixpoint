@@ -38,6 +38,7 @@ export function status(over: Partial<DriverStatus> = {}): DriverStatus {
     unavailable: null,
     sources: [{ name: "Windows Update", detail: "Microsoft's driver catalogue.", available: true }],
     last: null,
+    firmware: null,
     ...over,
   };
 }

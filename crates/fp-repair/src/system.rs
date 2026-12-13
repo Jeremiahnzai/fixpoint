@@ -11,7 +11,9 @@ use fp_drivers::{Catalog, NoCatalog};
 use fp_engine::EngineConfig;
 use fp_model::helper::{startup_is_protected, HelperRequest};
 use fp_model::{Availability, DeviceState, PlanKind};
-use fp_platform::{Connectivity, Platform, RunState, ServiceRole, StartType, StartupItem, StartupSwitch};
+use fp_platform::{
+    Connectivity, FirmwareSource, Platform, RunState, ServiceRole, StartType, StartupItem, StartupSwitch,
+};
 
 use crate::host::{ActionSink, HostError, Probe, RepairHost, Target};
 use crate::plans::Subject;
@@ -66,6 +68,10 @@ pub struct SystemHost {
     pub(crate) catalog: Box<dyn Catalog>,
     /// Settings → Network → "allow driver lookups"; off until the app applies the setting.
     pub(crate) lookups: AtomicBool,
+    /// fwupd on Linux; `None` where the OS has no firmware source FixPoint asks.
+    pub(crate) firmware: Option<Box<dyn FirmwareSource>>,
+    /// This session's last firmware search (memory only, H1).
+    pub(crate) firmware_last: Mutex<Option<fp_model::FirmwareSearch>>,
 }
 
 impl SystemHost {
@@ -85,7 +91,15 @@ impl SystemHost {
             drivers: Arc::new(DriverBook::new()),
             catalog,
             lookups: AtomicBool::new(false),
+            firmware: fp_platform::native_firmware(),
+            firmware_last: Mutex::new(None),
         }
+    }
+
+    /// Uses `firmware` as the firmware source, or none (tests).
+    pub fn with_firmware(mut self, firmware: Option<Box<dyn FirmwareSource>>) -> Self {
+        self.firmware = firmware;
+        self
     }
 
     /// Uses `catalog` as the driver source (tests).

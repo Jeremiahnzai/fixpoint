@@ -30,6 +30,10 @@ pub(crate) enum Tool {
     /// a drive's SMART verdict. Read-only; never `--smart=on`, `--test` or `--set`.
     #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
     Smartctl,
+    /// `fwupdmgr get-updates --json` (Linux, fwupd, optional): firmware updates the local
+    /// fwupd service already knows of. Never `refresh`, `update`, `install` or `downgrade`.
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    Fwupdmgr,
 }
 
 impl Tool {
@@ -41,6 +45,7 @@ impl Tool {
             Self::Ioreg => &["/usr/sbin/ioreg"],
             Self::SystemProfiler => &["/usr/sbin/system_profiler"],
             Self::Smartctl => &["/usr/sbin/smartctl", "/usr/bin/smartctl", "/sbin/smartctl"],
+            Self::Fwupdmgr => &["/usr/bin/fwupdmgr", "/bin/fwupdmgr"],
         }
     }
 
@@ -55,11 +60,33 @@ impl Tool {
 
 /// Output is capped so a misbehaving tool can't grow the app's memory.
 const MAX_OUTPUT: u64 = 4 * 1024 * 1024;
+const MAX_ERROR: u64 = 16 * 1024;
 
-/// Runs `tool` with `args` and returns its standard output. A non-zero exit is still `Ok`
-/// when the tool printed something (`systemctl show` exits 0 even for unknown units, but
-/// other tools differ); callers parse what they need.
-pub(crate) fn run(tool: Tool, args: &[&str], limit: Duration) -> Result<String, String> {
+/// What a finished tool run printed, and how it exited.
+pub(crate) struct Ran {
+    /// `None` when the tool was ended by a signal.
+    pub code: Option<i32>,
+    pub stdout: String,
+    /// The first part of its error output, for a reason to show.
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    pub stderr: String,
+}
+
+/// Reads a pipe on its own thread, up to `cap` bytes, so a full pipe can't block the child.
+fn drain<R: Read + Send + 'static>(pipe: Option<R>, cap: u64) -> std::thread::JoinHandle<Vec<u8>> {
+    std::thread::spawn(move || {
+        let mut buf = Vec::new();
+        if let Some(mut p) = pipe {
+            let _ = (&mut p).take(cap).read_to_end(&mut buf);
+            // Keep reading past the cap so the child never blocks on a full pipe.
+            let _ = std::io::copy(&mut p, &mut std::io::sink());
+        }
+        buf
+    })
+}
+
+/// Runs `tool` with `args` and waits for it, up to `limit`.
+pub(crate) fn run_full(tool: Tool, args: &[&str], limit: Duration) -> Result<Ran, String> {
     let path = tool
         .paths()
         .iter()
@@ -75,16 +102,11 @@ pub(crate) fn run(tool: Tool, args: &[&str], limit: Duration) -> Result<String, 
     let mut child = cmd
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
-        .stderr(Stdio::null())
+        .stderr(Stdio::piped())
         .spawn()
         .map_err(|e| format!("{path} couldn't start: {e}"))?;
-    let mut stdout = child.stdout.take().ok_or("no output pipe")?;
-    // Read on a thread so a full pipe can't block the child while we wait for it.
-    let reader = std::thread::spawn(move || {
-        let mut buf = Vec::new();
-        let _ = (&mut stdout).take(MAX_OUTPUT).read_to_end(&mut buf);
-        buf
-    });
+    let out = drain(child.stdout.take(), MAX_OUTPUT);
+    let err = drain(child.stderr.take(), MAX_ERROR);
     let started = Instant::now();
     let status = loop {
         match child.try_wait() {
@@ -99,11 +121,20 @@ pub(crate) fn run(tool: Tool, args: &[&str], limit: Duration) -> Result<String, 
             Err(e) => return Err(format!("{path}: {e}")),
         }
     };
-    let out = String::from_utf8_lossy(&reader.join().unwrap_or_default()).into_owned();
-    if out.trim().is_empty() && !status.success() {
-        return Err(format!("{path} failed ({status})"));
+    let text = |h: std::thread::JoinHandle<Vec<u8>>| String::from_utf8_lossy(&h.join().unwrap_or_default()).into_owned();
+    Ok(Ran { code: status.code(), stdout: text(out), stderr: text(err) })
+}
+
+/// Runs `tool` with `args` and returns its standard output. A non-zero exit is still `Ok`
+/// when the tool printed something (`systemctl show` exits 0 even for unknown units, but
+/// other tools differ); callers parse what they need.
+pub(crate) fn run(tool: Tool, args: &[&str], limit: Duration) -> Result<String, String> {
+    let ran = run_full(tool, args, limit)?;
+    if ran.stdout.trim().is_empty() && ran.code != Some(0) {
+        let code = ran.code.map_or_else(|| "a signal".to_owned(), |c| format!("exit status {c}"));
+        return Err(format!("{} failed ({code})", tool.paths()[0]));
     }
-    Ok(out)
+    Ok(ran.stdout)
 }
 
 #[cfg(test)]
@@ -112,7 +143,7 @@ mod tests {
 
     #[test]
     fn only_absolute_paths() {
-        for t in [Tool::Systemctl, Tool::Sysctl, Tool::Pmset, Tool::Ioreg, Tool::SystemProfiler, Tool::Smartctl] {
+        for t in [Tool::Systemctl, Tool::Sysctl, Tool::Pmset, Tool::Ioreg, Tool::SystemProfiler, Tool::Smartctl, Tool::Fwupdmgr] {
             assert!(t.paths().iter().all(|p| p.starts_with('/')), "{t:?}");
         }
     }

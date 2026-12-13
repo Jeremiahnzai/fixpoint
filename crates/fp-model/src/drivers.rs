@@ -193,6 +193,53 @@ pub struct DriverStatus {
     pub unavailable: Option<String>,
     pub sources: Vec<TrustedSource>,
     pub last: Option<DriverSearch>,
+    /// Firmware updates from fwupd (Linux). `None` on an OS without a firmware source.
+    pub firmware: Option<FirmwareStatus>,
+}
+
+/// A firmware update fwupd lists for one device (Linux). Advice only: FixPoint shows it and
+/// says how to install it; the user installs it with their software app or `fwupdmgr`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct FirmwareUpdate {
+    /// The device as fwupd names it, e.g. "System Firmware" or "Thunderbolt host controller".
+    pub device: String,
+    pub vendor: Option<String>,
+    pub installed_version: Option<String>,
+    pub version: String,
+    /// The release's one-line summary.
+    pub summary: Option<String>,
+    /// `low`, `medium`, `high` or `critical`, when the release says.
+    pub urgency: Option<String>,
+    /// `YYYY-MM-DD`, when the release lists it.
+    pub release_date: Option<String>,
+    /// The fwupd remote that lists it, e.g. `lvfs`.
+    pub remote: Option<String>,
+    /// Installing it needs a restart.
+    pub needs_restart: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct FirmwareSearch {
+    pub updates: Vec<FirmwareUpdate>,
+    pub searched_unix_ms: f64,
+    pub duration_ms: f64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct FirmwareStatus {
+    /// Why fwupd can't be asked on this PC, if it can't (H8).
+    pub unavailable: Option<String>,
+    pub last: Option<FirmwareSearch>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Type)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum FirmwareOutcome {
+    Done { search: FirmwareSearch },
+    Failed { reason: String },
 }
 
 /// The answer to a search: the candidates, or why there are none to show.

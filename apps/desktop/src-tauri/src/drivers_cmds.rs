@@ -5,7 +5,7 @@
 
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use fp_model::{DriverMessage, DriverStatus, SearchOutcome};
+use fp_model::{DriverMessage, DriverStatus, FirmwareOutcome, SearchOutcome};
 use tauri::ipc::Channel;
 use tauri::{AppHandle, Manager, State};
 
@@ -36,6 +36,19 @@ pub async fn drivers_search(app: AppHandle) -> SearchOutcome {
         Ok(Ok(search)) => SearchOutcome::Done { search },
         Ok(Err(reason)) => SearchOutcome::Failed { reason },
         Err(e) => SearchOutcome::Failed { reason: format!("The search stopped unexpectedly: {e}") },
+    }
+}
+
+/// Asks fwupd (Linux) which firmware updates it already knows of. Read-only: nothing is
+/// refreshed, downloaded or installed. Refused while driver lookups are off.
+#[tauri::command]
+pub async fn firmware_search(app: AppHandle) -> FirmwareOutcome {
+    let handle = app.clone();
+    let job = tauri::async_runtime::spawn_blocking(move || handle.state::<AppState>().repairs.host.firmware_search());
+    match job.await {
+        Ok(Ok(search)) => FirmwareOutcome::Done { search },
+        Ok(Err(reason)) => FirmwareOutcome::Failed { reason },
+        Err(e) => FirmwareOutcome::Failed { reason: format!("The search stopped unexpectedly: {e}") },
     }
 }
 

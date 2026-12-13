@@ -22,8 +22,8 @@ pub use device::{
     FeatureVerdict, GraphNode, GuidedCheck, NodeLayer, NodeStatus,
 };
 pub use drivers::{
-    CandidateState, DriverCandidate, DriverMessage, DriverSearch, DriverSource, DriverStatus, GateLine, PackageFacts,
-    SearchOutcome, TrustCheck, TrustedSource,
+    CandidateState, DriverCandidate, DriverMessage, DriverSearch, DriverSource, DriverStatus, FirmwareOutcome,
+    FirmwareSearch, FirmwareStatus, FirmwareUpdate, GateLine, PackageFacts, SearchOutcome, TrustCheck, TrustedSource,
 };
 pub use finding::{ActionKind, Category, Evidence, Finding, Grade, Severity};
 pub use live::{

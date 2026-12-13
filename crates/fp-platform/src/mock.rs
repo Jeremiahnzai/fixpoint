@@ -69,6 +69,22 @@ pub fn temperature(label: &str, kind: SensorKind, celsius: f64, critical_c: Opti
     Temperature { label: label.into(), kind, celsius, critical_c, source: "mock" }
 }
 
+/// A scripted firmware source.
+pub struct MockFirmware {
+    pub available: Result<(), String>,
+    pub updates: Result<Vec<fp_model::FirmwareUpdate>, String>,
+}
+
+impl crate::FirmwareSource for MockFirmware {
+    fn available(&self) -> Result<(), String> {
+        self.available.clone()
+    }
+
+    fn updates(&self) -> Result<Vec<fp_model::FirmwareUpdate>, String> {
+        self.updates.clone()
+    }
+}
+
 /// One mock drive.
 pub fn drive(name: &str, state: DriveState) -> DriveHealth {
     DriveHealth { name: name.into(), state, detail: format!("mock: {state:?}"), wear_percent: None, source: "mock" }

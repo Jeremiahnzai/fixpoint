@@ -18,6 +18,7 @@ pub mod run;
 pub mod session;
 pub mod system;
 pub mod system_drivers;
+pub mod system_firmware;
 pub mod verify;
 
 pub use host::{ActionSink, HostError, Probe, RepairHost, Target};

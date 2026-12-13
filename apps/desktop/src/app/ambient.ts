@@ -29,14 +29,26 @@ export function useAmbientMotion() {
       window.clearTimeout(timer);
       set(false);
     };
-    const events = ["pointermove", "pointerdown", "keydown", "wheel", "focus"] as const;
+    // Chromium fires synthetic pointer moves when content changes under a still cursor (live values do,
+    // every second); only a move that actually goes somewhere counts as use.
+    let lastX = -1;
+    let lastY = -1;
+    const moved = (e: PointerEvent) => {
+      if (e.clientX === lastX && e.clientY === lastY) return;
+      lastX = e.clientX;
+      lastY = e.clientY;
+      wake();
+    };
+    const events = ["pointerdown", "keydown", "wheel", "focus"] as const;
     events.forEach((e) => window.addEventListener(e, wake, { passive: true }));
+    window.addEventListener("pointermove", moved, { passive: true });
     window.addEventListener("blur", sleep);
     document.addEventListener("visibilitychange", wake);
     wake();
     return () => {
       window.clearTimeout(timer);
       events.forEach((e) => window.removeEventListener(e, wake));
+      window.removeEventListener("pointermove", moved);
       window.removeEventListener("blur", sleep);
       document.removeEventListener("visibilitychange", wake);
       delete root.dataset.ambient;

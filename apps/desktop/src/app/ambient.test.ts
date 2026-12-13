@@ -16,8 +16,19 @@ describe("useAmbientMotion", () => {
     expect(document.documentElement.dataset.ambient).toBe("on");
     vi.advanceTimersByTime(AMBIENT_IDLE_MS + 1);
     expect(document.documentElement.dataset.ambient).toBe("off");
-    window.dispatchEvent(new Event("pointermove"));
+    window.dispatchEvent(new MouseEvent("pointermove", { clientX: 10, clientY: 10 }));
     expect(document.documentElement.dataset.ambient).toBe("on");
+  });
+
+  it("ignores synthetic pointer moves that don't go anywhere (live values change under a still cursor)", () => {
+    vi.useFakeTimers();
+    vi.spyOn(document, "hasFocus").mockReturnValue(true);
+    renderHook(() => useAmbientMotion());
+    window.dispatchEvent(new MouseEvent("pointermove", { clientX: 5, clientY: 5 }));
+    vi.advanceTimersByTime(AMBIENT_IDLE_MS - 1000);
+    window.dispatchEvent(new MouseEvent("pointermove", { clientX: 5, clientY: 5 }));
+    vi.advanceTimersByTime(2000);
+    expect(document.documentElement.dataset.ambient).toBe("off");
   });
 
   it("pauses when the window loses focus", () => {

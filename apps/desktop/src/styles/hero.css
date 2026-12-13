@@ -2,7 +2,9 @@
    scan beam and the always-on "ambient" loops. Imported by index.css. Transform and opacity only (§7.6). */
 
 @layer components {
-  /* Overview hero: a slowly drifting gradient mesh (deep navy → teal) under a faint dot grid. */
+  /* Overview hero: a gradient mesh (deep navy → teal) under a faint dot grid. The mesh drifts slowly into
+     place each time Overview opens, then rests. Not a loop: measured in the app, a looping drift kept a
+     large GPU surface alive (+20 MB, 3–4 % CPU); a finished animation releases it. */
   .fp-hero {
     overflow: hidden;
     isolation: isolate;
@@ -15,7 +17,7 @@
     background:
       radial-gradient(35% 45% at 72% 30%, var(--mesh-a), transparent 70%),
       radial-gradient(40% 50% at 25% 75%, var(--mesh-b), transparent 70%);
-    animation: fp-drift 48s ease-in-out infinite alternate;
+    animation: fp-drift-in 16s cubic-bezier(0.2, 0.6, 0.2, 1) backwards;
   }
   .fp-hero-dots {
     position: absolute;
@@ -81,10 +83,11 @@
   }
 }
 
-/* Hero mesh: a slow drift, transform only. */
-@keyframes fp-drift {
-  to {
-    transform: translate3d(6%, -4%, 0) rotate(8deg);
+/* Hero mesh: a slow drift into its resting place, transform and opacity only. */
+@keyframes fp-drift-in {
+  from {
+    opacity: 0.3;
+    transform: translate3d(-7%, 5%, 0) rotate(-9deg);
   }
 }
 
@@ -127,9 +130,8 @@
   animation: fp-breathe-dot 2.8s ease-in-out infinite;
 }
 
-/* Ambient (always-on) animations pause while the window is hidden, unfocused or untouched for a while
+/* Ambient (looping) animations pause while the window is hidden, unfocused or untouched for a while
    (src/app/ambient.ts), so an idle FixPoint draws no frames (idle CPU budget, §8). */
-:root[data-ambient="off"] .fp-hero-mesh,
 :root[data-ambient="off"] .fp-pulse,
 :root[data-ambient="off"] .fp-breathe {
   animation-play-state: paused;

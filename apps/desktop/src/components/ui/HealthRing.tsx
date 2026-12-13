@@ -104,15 +104,22 @@ export function HealthRing({ segments, overall, scanning = false, drawKey, size 
                   strokeOpacity={dim ? (scanning ? 1 : 0.28) : 1}
                   className={cx(
                     "[transform-box:view-box] origin-center",
-                    dim && !scanning ? "fp-pulse" : "animate-[fp-segment-in_520ms_var(--ease)_backwards]",
+                    !(dim && !scanning) && "animate-[fp-segment-in_520ms_var(--ease)_backwards]",
                   )}
-                  style={dim && !scanning ? { animationDelay: `${i * 300}ms` } : { animationDelay: `${i * 60}ms` }}
+                  style={{ animationDelay: `${i * 60}ms` }}
                 />
               </Tooltip>
             );
           })}
         </g>
       </svg>
+      {/* Unscanned segments breathe. The breath animates one overlay element's opacity, which the GPU
+          does on its own; animating SVG children instead re-styles them on the main thread every frame. */}
+      {!scanning && segments.some((s) => !s.grade) && (
+        <svg aria-hidden viewBox="0 0 200 200" width={size} height={size} className="fp-pulse pointer-events-none absolute inset-0 -rotate-90">
+          {segments.map((s, i) => (s.grade ? null : <circle key={s.id} {...arc(i)} stroke="var(--na)" strokeOpacity={0.3} />))}
+        </svg>
+      )}
       {scanning && <ScanBeam />}
       <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-0.5 px-10 text-center">
         <span

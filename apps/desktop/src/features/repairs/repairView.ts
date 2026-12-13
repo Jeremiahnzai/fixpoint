@@ -147,6 +147,8 @@ export function findingAction(f: Finding): FindingAction {
   if (f.id.startsWith("restart.")) return { kind: "guide", guideId: "restart" };
   if (f.id.startsWith("devices.problem:")) return { kind: "guide", guideId: "driver-update" };
   if (f.id.startsWith("storage.low-space:")) return { kind: "guide", guideId: "storage-sense" };
+  if (f.id.startsWith("storage.drive-health:")) return { kind: "guide", guideId: "back-up" };
+  if (f.id.startsWith("thermal.hot:")) return { kind: "guide", guideId: "cooling" };
   return { kind: "none", reason: "FixPoint has no repair for this; the summary above says what you can do." };
 }
 

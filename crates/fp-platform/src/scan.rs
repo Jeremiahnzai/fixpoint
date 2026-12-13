@@ -4,6 +4,8 @@
 use fp_model::Availability;
 use sysinfo::Disks;
 
+use crate::health::{DriveHealth, Fan, Temperature};
+
 /// One mounted, fixed volume.
 #[derive(Debug, Clone, PartialEq)]
 pub struct VolumeInfo {
@@ -111,6 +113,17 @@ pub trait ScanProbe: Send {
     fn restart_signals(&mut self) -> Vec<RestartSignal>;
     /// Seconds since the OS last booted.
     fn uptime_s(&mut self) -> Availability<u64>;
+    /// Each physical drive's own health verdict (SMART or the OS's equivalent).
+    fn drive_health(&mut self) -> Availability<Vec<DriveHealth>> {
+        Availability::not_supported("Drive health isn't read on this operating system yet")
+    }
+    /// Temperature sensors the OS exposes, read now. Cheap: a scan reads them every few seconds.
+    fn temperatures(&mut self) -> Availability<Vec<Temperature>> {
+        Availability::not_supported("Temperatures aren't read on this operating system yet")
+    }
+    fn fans(&mut self) -> Availability<Vec<Fan>> {
+        Availability::not_supported("Fan speeds aren't read on this operating system yet")
+    }
 }
 
 /// Fixed (non-removable) volumes with a size, via sysinfo. `system_mount` is compared

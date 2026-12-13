@@ -38,7 +38,7 @@ export const BOTTLENECK_LABEL: Record<Bottleneck, string> = {
   cpu: "Processor load",
   memory: "Memory pressure",
   storage: "Disk activity",
-  thermalPower: "Power settings",
+  thermalPower: "Heat or power settings",
   startupLoad: "Startup apps",
 };
 

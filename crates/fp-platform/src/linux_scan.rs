@@ -9,9 +9,11 @@ use std::time::Instant;
 use fp_model::Availability;
 
 use crate::linux::{ac_online, read};
+use crate::linux_health;
 use crate::scan::{fixed_volumes, uptime};
 use crate::{
-    PowerMode, PowerProfile, PowerState, RestartSignal, ScanProbe, StartupItem, StartupList, VolumeInfo,
+    DriveHealth, Fan, PowerMode, PowerProfile, PowerState, RestartSignal, ScanProbe, StartupItem, StartupList,
+    Temperature, VolumeInfo,
 };
 
 #[derive(Default)]
@@ -178,6 +180,18 @@ impl ScanProbe for LinuxScanProbe {
 
     fn uptime_s(&mut self) -> Availability<u64> {
         uptime()
+    }
+
+    fn drive_health(&mut self) -> Availability<Vec<DriveHealth>> {
+        linux_health::drive_health()
+    }
+
+    fn temperatures(&mut self) -> Availability<Vec<Temperature>> {
+        linux_health::temperatures()
+    }
+
+    fn fans(&mut self) -> Availability<Vec<Fan>> {
+        linux_health::fans()
     }
 }
 

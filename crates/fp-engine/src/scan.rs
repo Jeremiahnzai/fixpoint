@@ -12,7 +12,7 @@ use fp_platform::{Platform, ScanProbe};
 
 use crate::config::EngineConfig;
 use crate::{features, graphs};
-use crate::rules::{self, PerfInputs, ProcFrame, RuleOutput};
+use crate::rules::{self, PerfInputs, ProcFrame, RuleOutput, ThermalInputs};
 use crate::scoring;
 use crate::stream::Sink;
 use crate::timed;
@@ -250,8 +250,9 @@ fn run(
 
     let mut probe = platform.scan_probe();
     r.stage(ScanStage::Storage);
-    let note = r.add(rules::space(&probe.volumes(), cfg));
-    r.done(ScanStage::Storage, vec![note]);
+    let a = r.add(rules::space(&probe.volumes(), cfg));
+    let b = r.add(rules::drives(&probe.drive_health(), cfg));
+    r.done(ScanStage::Storage, vec![a, b]);
     cancel.check()?;
 
     r.stage(ScanStage::Startup);
@@ -274,8 +275,14 @@ fn run(
     cancel.check()?;
 
     r.stage(ScanStage::Performance);
-    let perf = sample(plan, platform, probe.as_mut(), history, &r, cancel)?;
-    let notes = vec![r.add(rules::cpu(&perf, cfg)), r.add(rules::memory(&perf, cfg)), r.add(rules::disk(&perf, cfg))];
+    let (perf, mut heat) = sample(plan, platform, probe.as_mut(), history, cfg, &r, cancel)?;
+    heat.cpu_mean_percent = timed::mean(&timed::window(&perf.cpu.points, cfg.window.seconds));
+    let notes = vec![
+        r.add(rules::cpu(&perf, cfg)),
+        r.add(rules::memory(&perf, cfg)),
+        r.add(rules::disk(&perf, cfg)),
+        r.add(rules::thermal(&heat, cfg)),
+    ];
     r.done(ScanStage::Performance, notes);
     cancel.check()?;
 
@@ -325,15 +332,19 @@ fn push_sample(input: &mut PerfInputs, s: &MetricsSample) {
     input.memory_available_bytes.push(s.t_ms, memory.map(|m| m.1));
 }
 
+/// Samples performance for the scan's window, and temperatures every few ticks alongside.
 fn sample(
     plan: &ScanPlan,
     platform: &dyn Platform,
     probe: &mut dyn ScanProbe,
     history: Vec<MetricsSample>,
+    cfg: &EngineConfig,
     r: &Results<'_>,
     cancel: &Cancel,
-) -> Result<PerfInputs, Stop> {
+) -> Result<(PerfInputs, ThermalInputs), Stop> {
     let mut input = PerfInputs::default();
+    let mut heat = ThermalInputs { fans: Some(probe.fans()), ..ThermalInputs::default() };
+    heat.reads.push(probe.temperatures());
     history.iter().for_each(|s| push_sample(&mut input, s));
     let mut sampler = platform.sampler();
     let mut lister = platform.process_lister();
@@ -346,6 +357,9 @@ fn sample(
         let s = sampler.sample();
         push_sample(&mut input, &s);
         input.disk_busy.push(s.t_ms, result(&probe.disk_busy_percent()));
+        if tick % cfg.thermal.read_every_ticks.max(1) == 0 {
+            heat.reads.push(probe.temperatures());
+        }
         if tick % plan.process_every.max(1) == 0 {
             match lister.list() {
                 Ok(list) => input.frames.push(ProcFrame::from_list(s.t_ms, &list)),
@@ -357,7 +371,7 @@ fn sample(
             break;
         }
     }
-    Ok(input)
+    Ok((input, heat))
 }
 
 #[cfg(test)]

@@ -77,6 +77,8 @@ describe("finding actions and offers", () => {
   it("opens a repair, a guide, or explains why there's nothing to do", () => {
     expect(findingAction(finding({ recommended: ["cleanup"] }))).toEqual({ kind: "repair", planId: "cleanup" });
     expect(findingAction(finding({ id: "restart.pending" }))).toEqual({ kind: "guide", guideId: "restart" });
+    expect(findingAction(finding({ id: "storage.drive-health:intelssd0" }))).toEqual({ kind: "guide", guideId: "back-up" });
+    expect(findingAction(finding({ id: "thermal.hot:acpizonecpuz" }))).toEqual({ kind: "guide", guideId: "cooling" });
     expect(findingAction(finding({ id: "cpu.sustained" })).kind).toBe("none");
   });
 

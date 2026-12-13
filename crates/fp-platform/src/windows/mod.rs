@@ -9,6 +9,7 @@ mod devices;
 mod disk;
 mod ffi;
 mod foreground;
+mod health;
 mod icon;
 mod net;
 mod pdh;

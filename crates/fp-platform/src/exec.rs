@@ -26,6 +26,10 @@ pub(crate) enum Tool {
     /// `system_profiler -json <type>` (macOS): devices and drives.
     #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     SystemProfiler,
+    /// `smartctl --json=c --info --health /dev/<disk>` (Linux, smartmontools, optional):
+    /// a drive's SMART verdict. Read-only; never `--smart=on`, `--test` or `--set`.
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    Smartctl,
 }
 
 impl Tool {
@@ -36,6 +40,7 @@ impl Tool {
             Self::Pmset => &["/usr/bin/pmset"],
             Self::Ioreg => &["/usr/sbin/ioreg"],
             Self::SystemProfiler => &["/usr/sbin/system_profiler"],
+            Self::Smartctl => &["/usr/sbin/smartctl", "/usr/bin/smartctl", "/sbin/smartctl"],
         }
     }
 
@@ -107,7 +112,7 @@ mod tests {
 
     #[test]
     fn only_absolute_paths() {
-        for t in [Tool::Systemctl, Tool::Sysctl, Tool::Pmset, Tool::Ioreg, Tool::SystemProfiler] {
+        for t in [Tool::Systemctl, Tool::Sysctl, Tool::Pmset, Tool::Ioreg, Tool::SystemProfiler, Tool::Smartctl] {
             assert!(t.paths().iter().all(|p| p.starts_with('/')), "{t:?}");
         }
     }

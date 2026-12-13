@@ -69,7 +69,7 @@ fn bottleneck_text(b: Bottleneck) -> &'static str {
         Bottleneck::Cpu => "Processor load",
         Bottleneck::Memory => "Memory pressure",
         Bottleneck::Storage => "Disk activity",
-        Bottleneck::ThermalPower => "Power settings",
+        Bottleneck::ThermalPower => "Heat or power settings",
         Bottleneck::StartupLoad => "Startup apps",
     }
 }

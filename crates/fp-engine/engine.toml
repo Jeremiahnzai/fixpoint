@@ -78,3 +78,29 @@ user_impact = 0.5
 w_problem_code = 0.9
 # A feature's dependency graph failed at a service or a setting FixPoint read directly.
 w_graph = 0.8
+
+[drives]
+# A drive's own health verdict (SMART, or Windows' Storage health): read, not inferred.
+user_impact = 0.9
+w_self_report = 0.95
+
+[thermal]
+# A sensor is "hot" at or above its kind's limit, or within critical_margin_c of the
+# sensor's own critical limit when it publishes one, whichever is lower.
+cpu_hot_c = 90.0
+gpu_hot_c = 90.0
+# NVMe and SATA drives are rated to about 70 °C.
+drive_hot_c = 70.0
+battery_hot_c = 50.0
+# ACPI zones and board sensors whose name says nothing more.
+board_hot_c = 90.0
+critical_margin_c = 5.0
+# A CPU this hot while used less than this on average points at cooling, not load.
+idle_cpu_percent = 30.0
+# Fewer readings than this can't tell a spike from sustained heat: the check is skipped.
+min_samples = 3
+# Temperatures are read every n-th scan sample (2 Hz), so every 2 s at 4.
+read_every_ticks = 4
+user_impact = 0.6
+w_sustained = 0.8
+w_idle = 0.5

@@ -140,7 +140,7 @@ pub fn bottleneck(findings: &[Finding]) -> Option<Bottleneck> {
         Some("cpu") => Some(Bottleneck::Cpu),
         Some("memory") => Some(Bottleneck::Memory),
         Some("disk") => Some(Bottleneck::Storage),
-        Some("power") => Some(Bottleneck::ThermalPower),
+        Some("power" | "thermal") => Some(Bottleneck::ThermalPower),
         Some("startup") => Some(Bottleneck::StartupLoad),
         _ => None,
     };

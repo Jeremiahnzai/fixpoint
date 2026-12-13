@@ -20,6 +20,8 @@ serde.workspace = true
 
 [target.'cfg(target_os = "linux")'.dependencies]
 libc = "0.2"
+# Already compiled into the app (Tauri); parses `smartctl --json` for drive health.
+serde_json.workspace = true
 # Pure-Rust X11 client: reads only _NET_ACTIVE_WINDOW and _NET_WM_PID (never titles).
 x11rb = { version = "0.13", default-features = false }
 

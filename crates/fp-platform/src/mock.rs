@@ -11,8 +11,8 @@ use fp_model::{
 pub use crate::mock_devices::{raw_device, MockDevices, RUNNING};
 use crate::mock_devices::MockDeviceProbe;
 use crate::{
-    DeviceProbe, ForegroundProbe, MetricsSampler, Platform, PowerState, ProcessLister, RestartSignal, ScanProbe, StartupList,
-    SystemIdentity, VolumeInfo,
+    DeviceProbe, DriveHealth, DriveState, Fan, ForegroundProbe, MetricsSampler, Platform, PowerState, ProcessLister,
+    RestartSignal, ScanProbe, SensorKind, StartupList, SystemIdentity, Temperature, VolumeInfo,
 };
 
 #[derive(Debug, Clone)]
@@ -58,6 +58,20 @@ pub struct MockScan {
     pub power: PowerState,
     pub restart: Vec<RestartSignal>,
     pub uptime_s: Availability<u64>,
+    pub drives: Availability<Vec<DriveHealth>>,
+    /// Successive temperature readings, cycled; empty means "not supported".
+    pub temperatures: Vec<Availability<Vec<Temperature>>>,
+    pub fans: Availability<Vec<Fan>>,
+}
+
+/// One mock temperature sensor.
+pub fn temperature(label: &str, kind: SensorKind, celsius: f64, critical_c: Option<f64>) -> Temperature {
+    Temperature { label: label.into(), kind, celsius, critical_c, source: "mock" }
+}
+
+/// One mock drive.
+pub fn drive(name: &str, state: DriveState) -> DriveHealth {
+    DriveHealth { name: name.into(), state, detail: format!("mock: {state:?}"), wear_percent: None, source: "mock" }
 }
 
 impl Default for MockScan {
@@ -83,6 +97,9 @@ impl Default for MockScan {
                 present: Availability::Value(false),
             }],
             uptime_s: Availability::Value(3600),
+            drives: Availability::Value(vec![drive("Mock SSD", DriveState::Healthy)]),
+            temperatures: vec![Availability::Value(vec![temperature("Mock CPU", SensorKind::Cpu, 55.0, None)])],
+            fans: Availability::not_supported("mock: no fans"),
         }
     }
 }
@@ -90,6 +107,7 @@ impl Default for MockScan {
 struct MockScanProbe {
     script: MockScan,
     next: usize,
+    next_temp: usize,
 }
 
 impl ScanProbe for MockScanProbe {
@@ -122,6 +140,24 @@ impl ScanProbe for MockScanProbe {
 
     fn uptime_s(&mut self) -> Availability<u64> {
         self.script.uptime_s.clone()
+    }
+
+    fn drive_health(&mut self) -> Availability<Vec<DriveHealth>> {
+        self.script.drives.clone()
+    }
+
+    fn temperatures(&mut self) -> Availability<Vec<Temperature>> {
+        let list = &self.script.temperatures;
+        if list.is_empty() {
+            return Availability::not_supported("mock: no sensors");
+        }
+        let v = list[self.next_temp % list.len()].clone();
+        self.next_temp += 1;
+        v
+    }
+
+    fn fans(&mut self) -> Availability<Vec<Fan>> {
+        self.script.fans.clone()
     }
 }
 
@@ -170,7 +206,7 @@ impl Platform for MockPlatform {
     }
 
     fn scan_probe(&self) -> Box<dyn ScanProbe> {
-        Box::new(MockScanProbe { script: self.scan.clone(), next: 0 })
+        Box::new(MockScanProbe { script: self.scan.clone(), next: 0, next_temp: 0 })
     }
 
     fn device_probe(&self) -> Box<dyn DeviceProbe> {

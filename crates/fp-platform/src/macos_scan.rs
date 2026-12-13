@@ -8,6 +8,8 @@ use std::time::Duration;
 use fp_model::Availability;
 
 use crate::exec::{self, Tool};
+use crate::health::{DriveHealth, Fan, Temperature};
+use crate::health_parse::mac_drives;
 use crate::macos_parse::{launchd_enabled, low_power_mode};
 use crate::scan::{fixed_volumes, uptime};
 use crate::{PowerState, RestartSignal, ScanProbe, StartupItem, StartupList, VolumeInfo};
@@ -82,6 +84,28 @@ impl ScanProbe for MacScanProbe {
 
     fn uptime_s(&mut self) -> Availability<u64> {
         uptime()
+    }
+
+    fn drive_health(&mut self) -> Availability<Vec<DriveHealth>> {
+        match crate::macos::profiler(&["SPNVMeDataType", "SPSerialATADataType"]) {
+            Ok(v) => {
+                let list = mac_drives(&v);
+                if list.is_empty() {
+                    Availability::not_supported("macOS reported no SMART status for any drive")
+                } else {
+                    Availability::Value(list)
+                }
+            }
+            Err(e) => Availability::Error(e),
+        }
+    }
+
+    fn temperatures(&mut self) -> Availability<Vec<Temperature>> {
+        Availability::not_supported("macOS has no public interface for temperature sensors")
+    }
+
+    fn fans(&mut self) -> Availability<Vec<Fan>> {
+        Availability::not_supported("macOS has no public interface for fan speeds")
     }
 }
 

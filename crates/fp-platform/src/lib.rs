@@ -10,6 +10,11 @@ mod encode;
 mod devices;
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 mod exec;
+mod health;
+#[cfg(any(target_os = "linux", target_os = "macos", test))]
+mod health_parse;
+#[cfg(any(target_os = "linux", test))]
+mod hwmon;
 pub mod mock;
 mod mock_devices;
 mod processes;
@@ -21,6 +26,8 @@ mod linux;
 mod linux_apps;
 #[cfg(target_os = "linux")]
 mod linux_devices;
+#[cfg(target_os = "linux")]
+mod linux_health;
 #[cfg(target_os = "linux")]
 mod linux_scan;
 #[cfg(target_os = "linux")]
@@ -48,6 +55,7 @@ pub use devices::{
     Backlight, Consent, ConsentKind, DeviceProbe, Radio, RadioSwitch, RawCondition, RawDevice, RunState, ServiceReading,
     ServiceRole, ServiceStatus, StartType,
 };
+pub use health::{DriveHealth, DriveState, Fan, SensorKind, Temperature};
 pub use scan::{
     Connectivity, PowerMode, PowerProfile, PowerState, RestartSignal, ScanProbe, StartupItem, StartupList, StartupSwitch,
     VolumeInfo,

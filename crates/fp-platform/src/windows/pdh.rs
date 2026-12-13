@@ -11,6 +11,9 @@ pub(crate) const PDH_FMT_DOUBLE: u32 = 0x0000_0200;
 /// Don't cap at 100: we clamp ourselves, like Task Manager does.
 const PDH_FMT_NOCAP100: u32 = 0x0000_8000;
 const COUNTER: &str = r"\Processor Information(_Total)\% Processor Utility";
+const PDH_MORE_DATA: u32 = 0x8000_07D2;
+/// `PDH_CSTATUS_VALID_DATA` and `PDH_CSTATUS_NEW_DATA` both carry a usable value.
+const MAX_GOOD_STATUS: u32 = 1;
 
 /// `PDH_FMT_COUNTERVALUE`: a status DWORD followed by an 8-byte-aligned union.
 #[repr(C)]
@@ -37,7 +40,7 @@ extern "system" {
         counter_type: *mut u32,
         value: *mut PdhFmtCounterValue,
     ) -> u32;
-    pub(crate) fn PdhGetFormattedCounterArrayW(
+    fn PdhGetFormattedCounterArrayW(
         counter: isize,
         format: u32,
         buffer_size: *mut u32,
@@ -64,6 +67,54 @@ pub(crate) fn open_counter(path: &str) -> Option<(isize, isize)> {
         }
     }
     Some((query, counter))
+}
+
+/// Reads a NUL-terminated UTF-16 string.
+///
+/// # Safety
+/// `p` must be null or point to a NUL-terminated UTF-16 string.
+unsafe fn wide_str(p: *const u16) -> String {
+    if p.is_null() {
+        return String::new();
+    }
+    let mut len = 0usize;
+    // SAFETY: the caller guarantees a terminator, so every read up to it is in bounds.
+    unsafe {
+        while *p.add(len) != 0 {
+            len += 1;
+        }
+        String::from_utf16_lossy(std::slice::from_raw_parts(p, len))
+    }
+}
+
+/// Collects `query` and returns every instance of the wildcard `counter` with a valid value,
+/// as `(instance name, value)`. `Err` says what went wrong, to follow "The … counter".
+pub(crate) fn read_array(query: isize, counter: isize) -> Result<Vec<(String, f64)>, &'static str> {
+    let mut out: Vec<(String, f64)> = Vec::new();
+    // SAFETY: the caller passes an open query and one of its counters. The first call only
+    // reports the buffer size; the buffer is 8-byte aligned (`u64`) and at least that size,
+    // and PDH writes `count` items followed by their name strings into it.
+    unsafe {
+        if PdhCollectQueryData(query) != ERROR_SUCCESS {
+            return Err("couldn't be read");
+        }
+        let (mut size, mut count) = (0u32, 0u32);
+        let status = PdhGetFormattedCounterArrayW(counter, PDH_FMT_DOUBLE, &mut size, &mut count, ptr::null_mut());
+        if status != PDH_MORE_DATA || size == 0 {
+            return Err("returned no instances");
+        }
+        let mut buf = vec![0u64; (size as usize).div_ceil(8)];
+        let items = buf.as_mut_ptr().cast::<PdhFmtCounterValueItem>();
+        if PdhGetFormattedCounterArrayW(counter, PDH_FMT_DOUBLE, &mut size, &mut count, items) != ERROR_SUCCESS {
+            return Err("couldn't be read");
+        }
+        for item in std::slice::from_raw_parts(items, count as usize) {
+            if item.value.c_status <= MAX_GOOD_STATUS {
+                out.push((wide_str(item.name), item.value.double_value));
+            }
+        }
+    }
+    Ok(out)
 }
 
 #[derive(Default)]

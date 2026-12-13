@@ -182,3 +182,22 @@ fn the_first_scan_keeps_the_device_facts_it_gathered() {
     let (first, _) = run_to_end(&s, fast(ScanKind::Quick), Vec::new());
     assert_eq!(lock(&s.slot).device.as_ref(), Some(&first.device));
 }
+
+#[test]
+fn drive_health_and_sustained_heat_reach_the_report() {
+    use fp_platform::mock::{drive, temperature};
+    use fp_platform::{DriveState, SensorKind};
+    let mut p = MockPlatform::new(vec![10.0]);
+    p.scan.drives = Availability::Value(vec![drive("Disk A", DriveState::Failing)]);
+    p.scan.temperatures = vec![Availability::Value(vec![temperature("CPU", SensorKind::Cpu, 95.0, None)])];
+    // Long enough for several temperature readings even on a coarse timer.
+    let plan = ScanPlan { window: Duration::from_millis(400), ..fast(ScanKind::Quick) };
+    let (report, _) = run_to_end(&scanner(p), plan, history(&[10.0; 50]));
+    let ids: Vec<&str> = report.findings.iter().map(|f| f.id.as_str()).collect();
+    assert!(ids.contains(&"storage.drive-health:diska0"), "{ids:?}");
+    let hot = report.findings.iter().find(|f| f.id == "thermal.hot:cpu").expect("thermal finding");
+    // 95 °C while the CPU averaged 10 %: a cooling problem.
+    assert_eq!(hot.severity, Severity::High);
+    assert_eq!(report.bottleneck, Some(fp_model::Bottleneck::ThermalPower));
+    assert_eq!(report.overall, Some(Grade::Critical));
+}

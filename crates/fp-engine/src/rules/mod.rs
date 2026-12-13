@@ -3,10 +3,12 @@
 //! evidence or without a corroborating signal, and computes confidence and priority (§6.2).
 
 mod devices;
+mod health;
 mod perf;
 mod system;
 
 pub use devices::{advice_text, device_problems, feature_failures};
+pub use health::{drives, thermal, ThermalInputs};
 pub use perf::{cpu, disk, memory, PerfInputs, ProcFrame, Series};
 pub use system::{power, restart, space, startup};
 

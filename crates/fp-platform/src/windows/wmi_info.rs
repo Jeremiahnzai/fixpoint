@@ -80,7 +80,7 @@ struct NetAdapterRow {
 const NET_QUERY: &str = "SELECT Name, InterfaceDescription, NdisPhysicalMedium, MediaConnectState, Speed, InterfaceIndex \
      FROM MSFT_NetAdapter WHERE HardwareInterface = TRUE";
 
-fn connect(namespace: &str) -> Result<WMIConnection, String> {
+pub(crate) fn connect(namespace: &str) -> Result<WMIConnection, String> {
     WMIConnection::with_namespace_path(namespace).map_err(|e| format!("WMI unavailable: {e}"))
 }
 

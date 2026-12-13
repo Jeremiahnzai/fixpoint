@@ -18,6 +18,8 @@ pub struct EngineConfig {
     pub power: Power,
     pub restart: Restart,
     pub devices: Devices,
+    pub drives: Drives,
+    pub thermal: Thermal,
 }
 
 #[derive(Debug, Clone, PartialEq, Deserialize)]
@@ -116,6 +118,30 @@ pub struct Devices {
     pub w_graph: f64,
 }
 
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Drives {
+    pub user_impact: f64,
+    pub w_self_report: f64,
+}
+
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Thermal {
+    pub cpu_hot_c: f64,
+    pub gpu_hot_c: f64,
+    pub drive_hot_c: f64,
+    pub battery_hot_c: f64,
+    pub board_hot_c: f64,
+    pub critical_margin_c: f64,
+    pub idle_cpu_percent: f64,
+    pub min_samples: usize,
+    pub read_every_ticks: u32,
+    pub user_impact: f64,
+    pub w_sustained: f64,
+    pub w_idle: f64,
+}
+
 impl EngineConfig {
     pub fn parse(text: &str) -> Result<Self, String> {
         let c: Self = toml::from_str(text).map_err(|e| e.to_string())?;
@@ -152,12 +178,20 @@ impl EngineConfig {
             ("devices.w_problem_code", self.devices.w_problem_code),
             ("devices.w_graph", self.devices.w_graph),
             ("devices.user_impact", self.devices.user_impact),
+            ("drives.user_impact", self.drives.user_impact),
+            ("drives.w_self_report", self.drives.w_self_report),
+            ("thermal.user_impact", self.thermal.user_impact),
+            ("thermal.w_sustained", self.thermal.w_sustained),
+            ("thermal.w_idle", self.thermal.w_idle),
         ];
         if let Some((name, _)) = unit.iter().find(|(_, v)| !(0.0..=1.0).contains(v)) {
             return Err(format!("{name} must be between 0 and 1"));
         }
         if self.cpu.min_window_s > self.window.seconds || self.memory.min_window_s > self.window.seconds {
             return Err("a rule's minimum window can't exceed window.seconds".into());
+        }
+        if self.thermal.min_samples == 0 || self.thermal.read_every_ticks == 0 {
+            return Err("thermal.min_samples and thermal.read_every_ticks must be at least 1".into());
         }
         Ok(())
     }

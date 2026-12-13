@@ -4,14 +4,16 @@
 use fp_model::Availability;
 
 use super::disk::DiskActiveTime;
+use super::health::{self, ThermalZones};
 use super::registry::{self, RegError, HKEY_LOCAL_MACHINE};
 use super::{power, power_mode, startup};
 use crate::scan::{fixed_volumes, uptime};
-use crate::{PowerState, RestartSignal, ScanProbe, StartupList, VolumeInfo};
+use crate::{DriveHealth, Fan, PowerState, RestartSignal, ScanProbe, StartupList, Temperature, VolumeInfo};
 
 #[derive(Default)]
 pub(crate) struct WinScanProbe {
     disk: DiskActiveTime,
+    zones: ThermalZones,
 }
 
 fn present(r: Result<bool, RegError>) -> Availability<bool> {
@@ -73,5 +75,17 @@ impl ScanProbe for WinScanProbe {
 
     fn uptime_s(&mut self) -> Availability<u64> {
         uptime()
+    }
+
+    fn drive_health(&mut self) -> Availability<Vec<DriveHealth>> {
+        health::drive_health()
+    }
+
+    fn temperatures(&mut self) -> Availability<Vec<Temperature>> {
+        self.zones.read()
+    }
+
+    fn fans(&mut self) -> Availability<Vec<Fan>> {
+        Availability::not_supported("Windows has no standard fan-speed reading; the PC maker's own app may show it")
     }
 }

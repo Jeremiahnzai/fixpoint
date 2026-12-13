@@ -111,6 +111,29 @@ pub fn guides() -> Vec<RepairGuide> {
             "It's a setting about your files (the Recycle Bin and Downloads can be included), so you choose it.",
         ),
         guide(
+            "back-up",
+            "Back up before a drive fails",
+            "For a drive whose own health check warns of trouble. A copy elsewhere is the only protection.",
+            &[
+                "Copy the files you can't lose (Documents, Pictures, Desktop) to an external drive or a cloud folder now.",
+                "For regular backups, open Control Panel, then File History, and turn it on with an external drive.",
+                "Avoid disk repair and defragmenting tools on this drive: they add wear. Replace the drive, then restore your files.",
+            ],
+            "Which files matter and where they go is your choice; FixPoint never copies, moves or deletes your files.",
+        ),
+        guide(
+            "cooling",
+            "Help the PC cool down",
+            "For a processor or other part that stays hot through a scan.",
+            &[
+                "Make sure the air vents aren't blocked. Use a laptop on a desk, not on a bed, sofa or lap.",
+                "Close programs you aren't using (Apps shows what's busy right now).",
+                "If the fan is loud or the vents are dusty, clean them as the PC maker's manual describes, or have it serviced.",
+                "Check the PC maker's own app for a cooling or fan mode.",
+            ],
+            "Heat comes from the PC's surroundings and hardware, which FixPoint can't change.",
+        ),
+        guide(
             "restart",
             "Restart to finish updates",
             "Some updates and repairs only take effect after a restart.",

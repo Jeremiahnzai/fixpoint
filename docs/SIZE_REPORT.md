@@ -2,6 +2,37 @@
 
 Budgets from spec §8. CI fails if the installer or the initial JS bundle goes over budget.
 
+## Overview redesign (2026-12-13/14)
+
+A hero card, a 196 px health ring that fills as a scan runs, colour-coded metric cards and illustrated empty states (commits `a4b85a1` to `8fa8539`). Still no new dependency. `vite build` + `pnpm run size:bundle`:
+
+| Metric | Budget | Measured | Result |
+|---|---|---|---|
+| Initial JS (gzip) | ≤ 250 KB | **102.1 KB** (+1.3 KB) | ✅ |
+| Initial CSS (gzip) | — | 11.7 KB (+2.0 KB) | |
+| Overview chunk (gzip) | — | 9.2 KB | |
+
+Runtime: the installed build from CI run 49162444290 against the previous design's build (`c8e59ff`), launched alternately with their own WebView2 profiles on the same i7-8650U, Overview visible with live readings, 60 s after launch. Page work comes from DevTools' Performance metrics, which aren't affected by other programs; process CPU and RAM are whole-app figures and are noisy on this machine (about 13 of 16 GB in use and 3 GB free on the system drive, so Windows trims and pages WebView2 between runs).
+
+| Metric | Budget | Previous design | This build | Result |
+|---|---|---|---|---|
+| Page work (main thread) | — | 0.53 % of one core | 0.84 % of one core | |
+| Style recalculations | — | 1 / s | 1 / s | |
+| Idle CPU, whole app | ≤ 1 % | 0.21–0.36 % | **0.27–0.93 %** | ✅ |
+| Idle CPU, window covered | ≤ 1 % | 0–0.04 % | 0.01–0.04 % | ✅ |
+| Idle RAM, private | ≤ 150 MB | 131–133 MB | **133–156 MB**, one reading of 190 MB | ⚠️ near the limit |
+
+What the measurements changed along the way:
+
+- **A looping hero mesh drift cost 3–4 % CPU and about 20 MB**, even stepped at 2 Hz, because it kept a large clipped layer on the GPU. The mesh now drifts into place over 16 s when Overview opens and then rests.
+- **Never-ending breathing loops cost about 5 % CPU while the window was in use**, even when GPU-composited, because they keep WebView2 drawing every frame. The unscanned ring segments and the status dot now breathe three times and stop. Animating opacity on the SVG circles themselves also re-styled them on the main thread (11.5 recalcs/s); it now animates one overlay element.
+- **Chromium sends pointer moves when content changes under a still cursor**, so "idle for 45 s" never arrived. Only real movement counts now.
+- The sparkline glow is a wide faint stroke rather than a drop-shadow filter, which re-blurred on every 1 Hz update.
+
+Loops now run only while something is loading or a scan is running (skeleton shimmer, progress sweep, the ring's scan beam).
+
+RAM is the figure to watch. In controlled runs of the same visuals (CSS switched by DevTools) it measured 120–135 MB; static decoration (mesh, dot grid, blurred ring glow) accounts for about 14 MB of that.
+
 ## UI redesign (2026-12-13)
 
 New design tokens (deeper layered surfaces, layered shadows, accent glow), a reworked component kit and every screen restyled. All motion is CSS (keyframes and transitions on `transform` and `opacity` only, off under `prefers-reduced-motion`), so no animation library was added and no dependency changed. Measured with `vite build` + `pnpm run size:bundle`:

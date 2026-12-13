@@ -12,7 +12,17 @@ New design tokens (deeper layered surfaces, layered shadows, accent glow), a rew
 | Initial CSS (gzip) | — | 9.7 KB (was 6.9 KB: the new card, glass, shimmer and motion styles) | |
 | Largest lazy route chunk (gzip) | — | 16.96 kB (Apps) | |
 
-Looping animations run only while something is loading or a scan or repair is running (skeleton shimmer, progress sweep, the running stage's halo, the step spinner). At rest nothing animates, so idle CPU is unchanged by design; it hasn't been re-measured in the installed app yet.
+Looping animations run only while something is loading or a scan or repair is running (skeleton shimmer, progress sweep, the running stage's halo, the step spinner). Entrance animations use `backwards` fill, so nothing stays in effect once they finish (with `both`, 16 finished animations were held on Overview).
+
+Runtime, measured in the installed app (Windows x64 build from CI run 49133783088, commit `c8e59ff`, unpacked copy with its own WebView2 profile, same i7-8650U machine as M7/M8). Fresh launch, Overview visible, sampled after 60 s, three 30 s runs:
+
+| Metric | Budget | Measured | Result |
+|---|---|---|---|
+| Idle CPU, Overview visible | ≤ 1 % | **0.02–0.25 %** | ✅ |
+| Idle RAM (private working set, app + WebView2) | ≤ 150 MB | **126–138 MB**; the pre-redesign build measured 109–115 MB in the same session | ✅ (+~20 MB) |
+| Quick scan duration | ≤ 15 s | **11 s** | ✅ |
+
+The extra ~20 MB is in the WebView2 GPU process (+11–15 MB) and renderer (+2 MB). It isn't the decorative effects: relaunching with the backdrop blur, the Overview gradient, or every shadow, filter, gradient, mask, animation and the sticky top bar switched off gave the same figure (138–142 MB with the page reloaded, which itself adds a few MB).
 
 ## Final report: every OS and architecture (M8, 2026-12-12)
 

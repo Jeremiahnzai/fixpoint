@@ -80,12 +80,16 @@ export const commands = {
 	 * listing checks. Read-only; takes up to a minute.
 	 */
 	driversSearch: (options?: InvokeOptions) => __TAURI_INVOKE<SearchOutcome_Serialize>("drivers_search", undefined, options),
-	firmwareSearch: (options?: InvokeOptions) => __TAURI_INVOKE<FirmwareOutcome_Serialize>("firmware_search", undefined, options),
 	/**
 	 * Downloads one candidate and runs every trust check on it, streaming progress. Returns
 	 * `false` if another check is already running.
 	 */
 	driversCheck: (key: string, onMessage: Channel<DriverMessage_Serialize>, options?: InvokeOptions) => __TAURI_INVOKE<boolean>("drivers_check", { key, onMessage }, options),
+	/**
+	 * Asks fwupd (Linux) which firmware updates it already knows of. Read-only: nothing is
+	 * refreshed, downloaded or installed. Refused while driver lookups are off.
+	 */
+	firmwareSearch: (options?: InvokeOptions) => __TAURI_INVOKE<FirmwareOutcome_Serialize>("firmware_search", undefined, options),
 	/**
 	 * Repairs for the last scan's findings first, then the others FixPoint can run. Runs on a
 	 * blocking thread: it reads services, devices and startup entries.
@@ -528,6 +532,7 @@ export type DriverStatus_Deserialize = {
 	unavailable?: string | null,
 	sources: TrustedSource[],
 	last?: DriverSearch_Deserialize | null,
+	/**  Firmware updates from fwupd (Linux). `None` on an OS without a firmware source. */
 	firmware?: FirmwareStatus_Deserialize | null,
 };
 
@@ -539,17 +544,9 @@ export type DriverStatus_Serialize = {
 	unavailable: string | null,
 	sources: TrustedSource[],
 	last: DriverSearch_Serialize | null,
+	/**  Firmware updates from fwupd (Linux). `None` on an OS without a firmware source. */
 	firmware: FirmwareStatus_Serialize | null,
 };
-
-export type FirmwareOutcome_Serialize = { kind: "done"; search: FirmwareSearch_Serialize } | { kind: "failed"; reason: string };
-export type FirmwareSearch_Serialize = { updates: FirmwareUpdate[], searchedUnixMs: number, durationMs: number };
-export type FirmwareSearch_Deserialize = FirmwareSearch_Serialize;
-export type FirmwareSearch = FirmwareSearch_Serialize;
-export type FirmwareStatus_Serialize = { unavailable: string | null, last: FirmwareSearch_Serialize | null };
-export type FirmwareStatus_Deserialize = FirmwareStatus_Serialize;
-export type FirmwareStatus = FirmwareStatus_Serialize;
-export type FirmwareUpdate = { device: string, vendor: string | null, installedVersion: string | null, version: string, summary: string | null, urgency: string | null, releaseDate: string | null, remote: string | null, needsRestart: boolean };
 
 /**  What happened after "End task". Checked afterwards, never assumed (H7). */
 export type EndOutcome = 
@@ -669,6 +666,90 @@ export type Finding_Serialize = {
 	impact: string,
 	recommended: RepairPlanId[],
 	actionKind: ActionKind,
+};
+
+export type FirmwareOutcome = FirmwareOutcome_Serialize | FirmwareOutcome_Deserialize;
+
+export type FirmwareOutcome_Deserialize = { kind: "done"; search: FirmwareSearch_Deserialize } | { kind: "failed"; reason: string };
+
+export type FirmwareOutcome_Serialize = { kind: "done"; search: FirmwareSearch_Serialize } | { kind: "failed"; reason: string };
+
+export type FirmwareSearch = FirmwareSearch_Serialize | FirmwareSearch_Deserialize;
+
+export type FirmwareSearch_Deserialize = {
+	updates: FirmwareUpdate_Deserialize[],
+	searchedUnixMs: number | null,
+	durationMs: number | null,
+};
+
+export type FirmwareSearch_Serialize = {
+	updates: FirmwareUpdate_Serialize[],
+	searchedUnixMs: number | null,
+	durationMs: number | null,
+};
+
+export type FirmwareStatus = FirmwareStatus_Serialize | FirmwareStatus_Deserialize;
+
+export type FirmwareStatus_Deserialize = {
+	/**  Why fwupd can't be asked on this PC, if it can't (H8). */
+	unavailable?: string | null,
+	last?: FirmwareSearch_Deserialize | null,
+};
+
+export type FirmwareStatus_Serialize = {
+	/**  Why fwupd can't be asked on this PC, if it can't (H8). */
+	unavailable: string | null,
+	last: FirmwareSearch_Serialize | null,
+};
+
+/**
+ *  A firmware update fwupd lists for one device (Linux). Advice only: FixPoint shows it and
+ *  says how to install it; the user installs it with their software app or `fwupdmgr`.
+ */
+export type FirmwareUpdate = FirmwareUpdate_Serialize | FirmwareUpdate_Deserialize;
+
+/**
+ *  A firmware update fwupd lists for one device (Linux). Advice only: FixPoint shows it and
+ *  says how to install it; the user installs it with their software app or `fwupdmgr`.
+ */
+export type FirmwareUpdate_Deserialize = {
+	/**  The device as fwupd names it, e.g. "System Firmware" or "Thunderbolt host controller". */
+	device: string,
+	vendor?: string | null,
+	installedVersion?: string | null,
+	version: string,
+	/**  The release's one-line summary. */
+	summary?: string | null,
+	/**  `low`, `medium`, `high` or `critical`, when the release says. */
+	urgency?: string | null,
+	/**  `YYYY-MM-DD`, when the release lists it. */
+	releaseDate?: string | null,
+	/**  The fwupd remote that lists it, e.g. `lvfs`. */
+	remote?: string | null,
+	/**  Installing it needs a restart. */
+	needsRestart: boolean,
+};
+
+/**
+ *  A firmware update fwupd lists for one device (Linux). Advice only: FixPoint shows it and
+ *  says how to install it; the user installs it with their software app or `fwupdmgr`.
+ */
+export type FirmwareUpdate_Serialize = {
+	/**  The device as fwupd names it, e.g. "System Firmware" or "Thunderbolt host controller". */
+	device: string,
+	vendor: string | null,
+	installedVersion: string | null,
+	version: string,
+	/**  The release's one-line summary. */
+	summary: string | null,
+	/**  `low`, `medium`, `high` or `critical`, when the release says. */
+	urgency: string | null,
+	/**  `YYYY-MM-DD`, when the release lists it. */
+	releaseDate: string | null,
+	/**  The fwupd remote that lists it, e.g. `lvfs`. */
+	remote: string | null,
+	/**  Installing it needs a restart. */
+	needsRestart: boolean,
 };
 
 /**  One line of a candidate's trust report. */

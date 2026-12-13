@@ -15,7 +15,7 @@ import { useElapsedS } from "./useElapsed";
 const URGENCY_TONE: Record<string, Tone> = { critical: "crit", high: "warn", medium: "accent", low: "na" };
 
 /** "Urgency: high", or nothing when fwupd didn't say. */
-export function urgencyBadge(urgency: string | null): { tone: Tone; label: string } | null {
+export function urgencyBadge(urgency: string | null | undefined): { tone: Tone; label: string } | null {
   if (!urgency) return null;
   return { tone: URGENCY_TONE[urgency] ?? "na", label: `Urgency: ${urgency}` };
 }

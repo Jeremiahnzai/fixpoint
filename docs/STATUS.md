@@ -2,11 +2,11 @@
 
 Legend: **Implemented** · **Partial** · **Not started** · **Not supported** (platform can't do it) · **Not tested** (code exists but hasn't been built or run on that OS).
 
-Current milestone: **Post-v1: §9 gaps (drive health, temperatures). Done (2026-12-13).** v0.1.0 was released on 2026-12-12 (M8). What remains is listed under Known issues: signing certificates, real-desktop runs on Linux and macOS, Linux restore snapshots and fwupd.
+Current milestone: **Post-v1: §9 gaps (drive health, temperatures, fwupd). Done (2026-12-13).** v0.1.0 was released on 2026-12-12 (M8). What remains is listed under Known issues: signing certificates, real-desktop runs on Linux and macOS, and Linux restore snapshots.
 
-## Post-v1: drive health and temperatures (§9)
+## Post-v1: drive health, temperatures and fwupd (§9)
 
-v1 shipped without two rows of the §9 capability matrix. This adds them, at the levels §9 sets.
+v1 shipped without three parts of the §9 capability matrix. This adds them, at the levels §9 sets.
 
 | Item | Windows | Linux | macOS |
 |---|---|---|---|
@@ -15,6 +15,7 @@ v1 shipped without two rows of the §9 capability matrix. This adds them, at the
 | Fans | Not supported: Windows has no standard reading | **Partial:** `hwmon` `fan*_input`, shown in the temperature check's evidence | Not supported (no public API) |
 | Rules: `storage.drive-health` (Failing = Critical, Warning = High) and `thermal.temperatures` (sustained only; hot while idle = High; near the sensor's critical limit = High). Thresholds in `engine.toml`; thermal findings feed the "heat or power" bottleneck | Implemented | Implemented | Drive rule only |
 | Guides in the Repair Centre: "Back up before a drive fails" and "Help the PC cool down", opened from the findings | Implemented | same UI | same UI |
+| Firmware updates from fwupd, listed as advice: a Firmware updates card on Drivers & Devices, behind "Allow driver lookups"; each device's upgrade with version, urgency, date, remote and restart; how to install it. FixPoint refreshes, downloads and installs nothing | — (Windows Update covers firmware) | **Partial (as §9):** `fwupdmgr get-updates --json`, read-only, on the H3 allowlist | — (Software Update) |
 
 Tests in CI (run 49097081977, all 12 jobs green on the first run): 295 Rust on Windows including the 6 VM tests (24 new); 257 on Linux (22 new); 248 on macOS (21 new); 195 frontend (2 new assertions). The new tests cover the drive verdicts (Windows status codes, smartctl JSON for healthy, failing, warning, permission-denied, USB-bridge and virtual disks, macOS SMART status), the hwmon reader on a fake sysfs tree (package reading, `Tdie` over `Tctl`, hottest core, placeholder and 65535-RPM values dropped), the Windows zone conversion with real readings from this PC, both rules (one hot reading isn't a finding; sustained under load = Medium; hot while idle = High; critical limit lowers the threshold; too few readings = unavailable with the reason) and a full mock scan that reaches the report with the thermal bottleneck.
 
@@ -52,7 +53,7 @@ Real machine (Windows, read-only, M8 build): repeat cold start 1.34–1.42 s (fi
 |---|---|---|---|
 | `fp-drivers`: trust gate (8 checks, each with a reason), INF parsing, version and date rules, progress meter, session candidate list | Implemented | Implemented (CI) | — |
 | Settings → Network: "Allow driver lookups", off by default, and the list of trusted sources; the backend refuses a search while it's off | Implemented | Shows driver updates as unavailable, with the reason | Not tested |
-| Windows Update driver search (`IUpdateSearcher`, `Type='Driver'`), matched to this PC's hardware and compatible IDs, with the listing checks | Implemented | Not supported in v1 (fwupd not wired) | — |
+| Windows Update driver search (`IUpdateSearcher`, `Type='Driver'`), matched to this PC's hardware and compatible IDs, with the listing checks | Implemented | Not supported (firmware from fwupd is listed since post-v1, see above) | — |
 | Download & check in the elevated helper: WUA download with real progress (percent only with a known size, speed and time left only when steady), protected staging folder, every check on the copy | Implemented | — | — |
 | Install as a Medium-risk repair: restore point, the helper re-checks the folder and the package, `pnputil /add-driver /install`, then a re-scan of the device's driver version | Implemented | — | — |
 | Restart-later reminder (banner with "Remind me in 1 hour" and Dismiss, memory only) | Implemented | Implemented | — |
@@ -191,7 +192,7 @@ Overview shows live CPU, memory, storage and battery (once a second, last 60 s a
 | Diagnostics engine and scans | Implemented (M4) | Implemented, CI only | Implemented, CI only (no disk activity or restart flag; says so) |
 | Devices and dependency graphs | Implemented (M5) | Partial (M8): sysfs devices, systemd services, rfkill, backlight; CI only | Read-only (M8): `system_profiler` devices and radio switches; CI only |
 | Repairs and elevated helper | Implemented (M6) | Unavailable, with the reason (guides shown) | Unavailable, with the reason (guides shown) |
-| Driver updates | Implemented (M7) | Unavailable, with the reason (fwupd not wired) | Unsupported (Apple ships drivers with macOS) |
+| Driver updates | Implemented (M7) | Firmware from fwupd, listed as advice (post-v1); kernel drivers come with the distribution | Unsupported (Apple ships drivers with macOS) |
 | Report export | Implemented (M4) | Implemented (M8, GTK dialog), CI-built only | Implemented (M8, AppKit dialog), CI-built only |
 | Installers | x64, arm64 | x64, arm64 (.deb, .rpm) | Apple silicon, Intel (.dmg) |
 
@@ -199,7 +200,8 @@ Overview shows live CPU, memory, storage and battery (once a second, last 60 s a
 
 - **Linux and macOS haven't been run on a real desktop.** Every adapter is compiled, linted and tested on GitHub's runners, and the installers are built and measured there, but nobody has launched the UI on a Linux or macOS desktop yet. Start-up, idle CPU and RAM are measured on Windows only.
 - **No signing certificates are configured.** Windows builds are unsigned (SmartScreen warns), macOS builds are ad-hoc signed (Gatekeeper asks). The release workflow signs and verifies as soon as the secrets exist. v0.1.0 is out unsigned.
-- **Not implemented (§9 targets):** Linux restore snapshots (Timeshift/snapper) and fwupd firmware updates. Linux has no repairs in v1, so there is nothing yet for a snapshot to protect; fwupd would be advisory only. Each is absent rather than faked.
+- **Not implemented (§9 target):** Linux restore snapshots (Timeshift/snapper). Linux has no repairs, so there is nothing yet for a snapshot to protect.
+- **fwupd's list is only as fresh as fwupd's last refresh.** FixPoint never refreshes it (that downloads from the LVFS); fwupd does so on its own timer, and the card says how to refresh by hand. The fwupd path has run only against a parser fixture and the CI runner (a VM without updatable firmware), not a real Linux laptop.
 - **Drive health and temperatures are partial, by design (§9).** Windows reads the drive's health verdict but not its wear or temperature (administrator only). On Linux, `smartctl` usually needs administrator rights to open a disk, so most desktops will see "needs administrator rights" rather than a verdict. Windows' ACPI zones are named by the PC maker's firmware (`CPUZ` is often near the CPU, not in it), and many PCs have none. Only seen on one real PC (Windows); On Linux, `hwmon` and `smartctl` have only run on the CI runner, a VM.
 - **macOS:** Login Items (System Settings › General) aren't counted as startup items, only launch agents; network adapters show no link speed; a battery's time-left updates at most every 30 s.
 - **Linux:** `systemctl --user` needs a desktop session, so audio services outside one show "couldn't be read" with the reason; the radio switches are read from rfkill only, so Wi-Fi turned off in a network manager without an rfkill block isn't recognised as switched off (the link state still shows it isn't connected).

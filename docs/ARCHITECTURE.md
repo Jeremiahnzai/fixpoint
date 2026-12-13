@@ -184,6 +184,10 @@ Repair Centre offer ─┴─► policy::admit(plan id) ─► ConfirmSheet ─�
 - `tests/windows_package.rs` (Windows CI runner, read-only): copies a third-party package from the runner's driver store, checks that it passes every check, then that a changed file, an extra file and a damaged catalog are each rejected.
 - `fp-repair/tests/drivers_host.rs`: lookups refused while off, listing checks, a scripted helper that passes or fails each check, a declined prompt, and install → undo bookkeeping.
 
+### Firmware updates on Linux (post-v1, §9)
+
+Linux has no driver source like Windows Update: kernel drivers come with the distribution. Firmware does come from fwupd, so `fp-platform::fwupd` asks the local fwupd service which updates it already knows of (`fwupdmgr get-updates --json`, on the H3 allowlist) and keeps each device's newest upgrade: version, urgency, release date, remote, restart needed. `SystemHost::firmware_search` refuses while "Allow driver lookups" is off and keeps the answer for the session (H1). This is advice, not the M7 pipeline. There is no trust gate, helper or install, because FixPoint installs nothing on Linux (H2, H6). fwupd checks its own signatures when the user installs with their software app or `fwupdmgr update`. `fp-repair/tests/firmware_host.rs` covers the gate and the failure messages; `fwupd.rs` tests the parser on a fixture (flagged and unflagged releases, downgrades skipped, dates).
+
 ## Platform adapters (M8, §9)
 
 `fp-platform::native()` picks one adapter at compile time: `windows/`, `linux*.rs`, `macos*.rs`, or `other.rs` (any other OS: live readings only, everything else says it isn't implemented). Each implements the same traits (`Platform`, `ScanProbe`, `DeviceProbe`, `ProcessHooks`, `ForegroundProbe`), so the engine, the rules and the UI don't know which OS they run on.

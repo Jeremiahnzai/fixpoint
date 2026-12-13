@@ -30,7 +30,7 @@
 - **Install and rollback** are Medium-risk repairs: consent in the ConfirmSheet, a restore point first (H5), then `pnputil` from `System32` with an argument array (H3). Removing goes through the same path and only ever names the package FixPoint's own install added. FixPoint never restarts the PC.
 ## Read-only tools on Linux and macOS (M8)
 
-`fp-platform/src/exec.rs` runs only these programs, each from fixed absolute paths, with an argument array, a cleared environment (`LC_ALL=C`, a fixed `PATH`), no stdin, a time limit (5 s; 10 s for `smartctl`; 30 s for `system_profiler`) and a 4 MB output cap. Every call site passes query arguments only; none of these can change the system.
+`fp-platform/src/exec.rs` runs only these programs, each from fixed absolute paths, with an argument array, a cleared environment (`LC_ALL=C`, a fixed `PATH`), no stdin, a time limit (5 s; 10 s for `smartctl`; 30 s for `system_profiler`; 60 s for `fwupdmgr`, which may start its service) and a 4 MB output cap. Every call site passes query arguments only; none of these can change the system.
 
 | Tool | Paths | Used for |
 |---|---|---|
@@ -39,6 +39,7 @@
 | `pmset -g batt`, `pmset -g` | `/usr/bin/pmset` | macOS battery, power source, Low Power Mode |
 | `ioreg -r -c AppleSmartBattery` | `/usr/sbin/ioreg` | macOS battery capacity and cycles |
 | `system_profiler -json -detailLevel mini <types>` | `/usr/sbin/system_profiler` | macOS devices, network services and drives' SMART status |
+| `fwupdmgr get-updates --json --no-unreported-check --no-metadata-check` | `/usr/bin/fwupdmgr`, `/bin/fwupdmgr` | Linux firmware updates the fwupd service already knows of, optional, only while driver lookups are allowed. The two flags stop it from asking questions. Never `refresh`, `update`, `install` or `downgrade` |
 | `smartctl --json=c --info --health /dev/<disk>` | `/usr/sbin/smartctl`, `/usr/bin/smartctl`, `/sbin/smartctl` | Linux drive health, optional (smartmontools). Disk names come from `/sys/block` and must be letters and digits only. Never `--smart=on`, `--test` or `--set` |
 
 `systemctl --user` keeps only `XDG_RUNTIME_DIR` and `DBUS_SESSION_BUS_ADDRESS` so it can reach the user's own service manager.

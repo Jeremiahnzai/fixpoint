@@ -30,12 +30,12 @@ function TopIssues() {
   }
   const more = report.findings.length - top.length;
   return (
-    <div className="flex flex-col gap-3">
+    <div className="fp-stagger flex flex-col gap-3">
       {top.map((f) => (
         <FindingCard key={f.id} finding={f} plainLanguage={plainLanguage} {...findingCardAction(f)} />
       ))}
       {more > 0 && (
-        <a href={hrefFor("/diagnostics")} className="self-start text-xs font-medium text-accent hover:underline">
+        <a href={hrefFor("/diagnostics")} className="self-start rounded-sm text-xs font-medium text-accent hover:underline">
           See all {report.findings.length} findings in Diagnostics
         </a>
       )}

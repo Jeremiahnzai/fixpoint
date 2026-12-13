@@ -12,11 +12,14 @@ export function StatusBadge({ tone, label, className }: StatusBadgeProps) {
   return (
     <span
       className={cx(
-        "inline-flex items-center gap-1.5 rounded-full border border-border bg-surface-2 px-2 py-0.5 text-xs whitespace-nowrap text-text-muted",
+        "inline-flex h-5 items-center gap-1.5 rounded-full border border-border bg-surface-2 px-2 text-xs font-medium whitespace-nowrap text-text-muted",
         className,
       )}
     >
-      <span aria-hidden className={cx("size-1.5 shrink-0 rounded-full", TONE_BG[tone])} />
+      <span aria-hidden className="relative flex size-1.5 shrink-0">
+        {tone !== "na" && <span className={cx("absolute -inset-[3px] rounded-full opacity-25", TONE_BG[tone])} />}
+        <span className={cx("relative size-1.5 rounded-full", TONE_BG[tone])} />
+      </span>
       {label}
     </span>
   );

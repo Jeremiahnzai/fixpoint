@@ -73,15 +73,18 @@ describe("ProgressRow", () => {
 });
 
 describe("Sparkline", () => {
-  it("draws nothing for fewer than two samples", () => {
+  it("draws no line or area for fewer than two samples", () => {
     const { container } = render(<Sparkline values={[5]} />);
-    expect(container.querySelector("svg")).toBeNull();
+    expect(container.querySelectorAll("path")).toHaveLength(0);
   });
 
-  it("draws a 1.5px stroke and an 8% area", () => {
+  it("draws a 1.5px stroke over a gradient area that fades from 18% to 0 (about 8% on average)", () => {
     const { container } = render(<Sparkline values={[1, 5, 3]} />);
     const [area, line] = container.querySelectorAll("path");
-    expect(area?.getAttribute("fill-opacity")).toBe("0.08");
+    const gradient = container.querySelector("linearGradient");
+    expect(area?.getAttribute("fill")).toBe(`url(#${gradient?.id})`);
+    const stops = [...(gradient?.querySelectorAll("stop") ?? [])].map((s) => s.getAttribute("stop-opacity"));
+    expect(stops).toEqual(["0.18", "0"]);
     expect(line?.getAttribute("stroke-width")).toBe("1.5");
   });
 });

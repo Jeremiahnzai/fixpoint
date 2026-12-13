@@ -11,9 +11,9 @@ export function GuideList({ guides, focus }: { guides: readonly RepairGuide[]; f
           <details
             open={focus === g.id || undefined}
             data-focused={focus === g.id || undefined}
-            className={cx("group rounded-md border border-border p-3", focus === g.id && "border-accent ring-1 ring-accent")}
+            className={cx("group rounded-md border border-border bg-surface-2/40 p-3.5", focus === g.id && "border-accent ring-1 ring-accent")}
           >
-            <summary className="flex cursor-pointer list-none items-start gap-2 text-sm font-medium text-text">
+            <summary className="flex cursor-pointer list-none items-start gap-2 rounded-sm text-sm font-medium text-text">
               <ChevronRight aria-hidden className="mt-0.5 size-4 shrink-0 transition-quick group-open:rotate-90" />
               <span>{g.title}</span>
             </summary>

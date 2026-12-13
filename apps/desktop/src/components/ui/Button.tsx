@@ -14,15 +14,17 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   disabledReason?: string;
 }
 
+// The hover wash (`fp-btn::before`) fades in by opacity; `--btn-wash` picks its colour per variant.
 const VARIANTS: Record<Variant, string> = {
-  primary: "bg-accent text-accent-fg font-medium hover:opacity-90",
-  secondary: "border border-border bg-surface-2 text-text hover:border-text-faint",
-  ghost: "text-text-muted hover:bg-surface-2 hover:text-text",
+  primary:
+    "bg-accent text-accent-fg font-semibold shadow-glow [--btn-wash:white] [--btn-wash-opacity:0.14] disabled:shadow-none",
+  secondary: "border border-border-strong bg-surface-2 text-text font-medium shadow-1",
+  ghost: "text-text-muted hover:text-text",
 };
 
 const SIZES: Record<Size, string> = {
   sm: "h-7 gap-1.5 px-2.5 text-xs",
-  md: "h-8 gap-2 px-3 text-sm",
+  md: "h-8 gap-2 px-3.5 text-sm",
 };
 
 export function Button({
@@ -42,7 +44,7 @@ export function Button({
       type={type}
       disabled={disabled || Boolean(disabledReason)}
       className={cx(
-        "inline-flex shrink-0 items-center justify-center rounded-sm whitespace-nowrap select-none",
+        "fp-btn inline-flex shrink-0 items-center justify-center rounded-sm whitespace-nowrap select-none",
         "disabled:cursor-not-allowed disabled:opacity-50",
         VARIANTS[variant],
         SIZES[size],

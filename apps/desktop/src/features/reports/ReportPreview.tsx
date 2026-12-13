@@ -6,8 +6,7 @@ import { Skeleton } from "../../components/ui/Skeleton";
 import { commands, type Redaction, type ReportFormat, type ScanReport } from "../../lib/bindings";
 import { FORMAT_LABEL, generatedAt, useReportUi } from "./reportStore";
 
-const TAB =
-  "h-7 rounded-sm px-2.5 text-xs text-text-muted hover:text-text data-[state=active]:bg-surface-2 data-[state=active]:font-medium data-[state=active]:text-text";
+const TAB = "fp-seg-item";
 
 type Preview = { state: "loading" } | { state: "ready"; text: string } | { state: "error"; message: string };
 
@@ -39,22 +38,9 @@ export function ReportPreview({ report }: { report: ScanReport }) {
     };
   }, [request]);
 
-  return (
-    <Card
-      title="Preview"
-      actions={
-        <Tabs.Root value={format} onValueChange={(v) => setFormat(v as ReportFormat)}>
-          <Tabs.List aria-label="Preview format" className="flex gap-1 rounded-md border border-border bg-surface-1 p-1">
-            {(Object.keys(FORMAT_LABEL) as ReportFormat[]).map((f) => (
-              <Tabs.Trigger key={f} value={f} className={TAB}>
-                {FORMAT_LABEL[f]}
-              </Tabs.Trigger>
-            ))}
-          </Tabs.List>
-        </Tabs.Root>
-      }
-    >
-      {preview.state === "loading" && <Skeleton className="h-[480px] w-full" />}
+  const body = (
+    <>
+      {preview.state === "loading" && <Skeleton className="h-[520px] w-full rounded-md" />}
       {preview.state === "error" && <ErrorState message={`The preview couldn't be built: ${preview.message}`} />}
       {preview.state === "ready" &&
         (format === "html" ? (
@@ -62,13 +48,37 @@ export function ReportPreview({ report }: { report: ScanReport }) {
             title="Report preview"
             sandbox=""
             srcDoc={preview.text}
-            className="h-[480px] w-full rounded-md border border-border bg-white"
+            className="h-[520px] w-full rounded-md border border-border bg-white shadow-1"
           />
         ) : (
-          <pre className="h-[480px] overflow-auto rounded-md border border-border bg-bg p-3 font-mono text-xs whitespace-pre-wrap text-text">
+          <pre className="h-[520px] overflow-auto rounded-md border border-border bg-bg p-4 font-mono text-xs whitespace-pre-wrap text-text shadow-[inset_0_1px_2px_var(--shadow-color)]">
             {preview.text}
           </pre>
         ))}
-    </Card>
+    </>
+  );
+
+  // One Tabs root around the whole card, so each tab controls a real panel (aria-controls must resolve).
+  return (
+    <Tabs.Root value={format} onValueChange={(v) => setFormat(v as ReportFormat)} className="min-w-0">
+      <Card
+        title="Preview"
+        actions={
+          <Tabs.List aria-label="Preview format" className="fp-segmented">
+            {(Object.keys(FORMAT_LABEL) as ReportFormat[]).map((f) => (
+              <Tabs.Trigger key={f} value={f} className={TAB}>
+                {FORMAT_LABEL[f]}
+              </Tabs.Trigger>
+            ))}
+          </Tabs.List>
+        }
+      >
+        {(Object.keys(FORMAT_LABEL) as ReportFormat[]).map((f) => (
+          <Tabs.Content key={f} value={f} className="focus:outline-none">
+            {f === format && body}
+          </Tabs.Content>
+        ))}
+      </Card>
+    </Tabs.Root>
   );
 }

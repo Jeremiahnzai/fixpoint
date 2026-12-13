@@ -12,7 +12,7 @@ export default function SettingsPage() {
   const setPlainLanguage = useSettings((s) => s.setPlainLanguage);
 
   return (
-    <div className="flex max-w-3xl flex-col gap-4">
+    <div className="fp-stagger mx-auto flex w-full max-w-3xl flex-col gap-4">
       <Card title="Appearance">
         <ThemePicker />
         <SwitchField

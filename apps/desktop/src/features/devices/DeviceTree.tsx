@@ -16,8 +16,8 @@ function DeviceRow({ device }: { device: Device }) {
         aria-current={active ? "true" : undefined}
         onClick={() => select({ type: "device", key: device.key })}
         className={cx(
-          "flex w-full items-center justify-between gap-2 rounded-sm py-1 pr-2 pl-6 text-left text-sm text-text hover:bg-surface-2",
-          active && "bg-accent-soft",
+          "fp-btn flex w-full items-center justify-between gap-2 rounded-sm py-1.5 pr-2 pl-7 text-left text-sm text-text-muted hover:text-text",
+          active && "bg-accent-soft font-medium text-text",
         )}
       >
         <span className="min-w-0 truncate">{device.name}</span>
@@ -44,7 +44,7 @@ export function DeviceTree({ devices }: { devices: readonly Device[] }) {
       )}
       {groups.map((g) => (
         <details key={g.group} open={problemsOnly || g.problems > 0} className="group">
-          <summary className="flex cursor-pointer list-none items-center gap-1.5 rounded-sm px-1 py-1 text-sm font-medium text-text hover:bg-surface-2">
+          <summary className="fp-btn flex cursor-pointer list-none items-center gap-1.5 rounded-sm px-1.5 py-1.5 text-sm font-medium text-text">
             <ChevronRight aria-hidden className="size-4 text-text-faint transition-quick group-open:rotate-90" />
             <span className="min-w-0 flex-1 truncate">{g.label}</span>
             <span className="text-xs font-normal text-text-faint">

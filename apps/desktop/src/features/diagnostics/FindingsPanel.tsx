@@ -32,9 +32,9 @@ function Chips({ value, onChange, counts, total }: {
           aria-checked={value === o.id}
           onClick={() => onChange(o.id)}
           className={cx(
-            "h-7 rounded-full border px-3 text-xs",
+            "fp-btn h-7 rounded-full border px-3 text-xs",
             value === o.id
-              ? "border-accent bg-accent-soft font-medium text-text"
+              ? "border-accent/60 bg-accent-soft font-medium text-text"
               : "border-border text-text-muted hover:text-text",
           )}
         >
@@ -79,7 +79,7 @@ export function FindingsPanel() {
     <Card title={findings.length > 0 ? `Findings (${findings.length})` : "Findings"}>
       <div className="flex flex-col gap-4">
         {bottleneck && (
-          <p className="text-sm text-text-muted">
+          <p className="rounded-md border border-border bg-surface-2/50 px-3 py-2 text-sm text-text-muted">
             Main slowdown: <span className="font-medium text-text">{BOTTLENECK_LABEL[bottleneck]}</span>
           </p>
         )}
@@ -88,11 +88,15 @@ export function FindingsPanel() {
           {empty}
           {groups.map((g) => (
             <section key={g.category} aria-label={CATEGORY_LABEL[g.category]} className="flex flex-col gap-2">
-              <h3 className="text-xs font-semibold tracking-wide text-text-muted uppercase">
+              <h3 className="fp-eyebrow flex items-center gap-2">
                 {CATEGORY_LABEL[g.category]}
+                <span aria-hidden className="h-px flex-1 bg-border" />
               </h3>
+              {/* Each card slides in once, as its finding arrives. */}
               {g.findings.map((f) => (
-                <FindingCard key={f.id} finding={f} plainLanguage={plainLanguage} {...findingCardAction(f)} />
+                <div key={f.id} className="fp-slide-in">
+                  <FindingCard finding={f} plainLanguage={plainLanguage} {...findingCardAction(f)} />
+                </div>
               ))}
             </section>
           ))}

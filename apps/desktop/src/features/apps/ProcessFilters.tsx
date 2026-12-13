@@ -1,5 +1,4 @@
 import { Search } from "lucide-react";
-import { cx } from "../../lib/cx";
 import type { KindFilter } from "./processView";
 
 const FILTERS: { id: KindFilter; label: string }[] = [
@@ -28,10 +27,10 @@ export function ProcessFilters({ query, onQuery, filter, onFilter, counts }: Pro
           value={query}
           onChange={(e) => onQuery(e.target.value)}
           placeholder="Search by name or publisher"
-          className="h-8 w-full rounded-md border border-border bg-surface-1 pr-2 pl-8 text-sm text-text placeholder:text-text-faint focus:border-accent focus:outline-none"
+          className="h-8 w-full rounded-md border border-border bg-bg pr-2 pl-8 text-sm text-text shadow-[inset_0_1px_2px_var(--shadow-color)] placeholder:text-text-faint focus:border-accent focus:outline-none focus-visible:shadow-[0_0_0_3px_var(--accent-soft)]"
         />
       </label>
-      <div role="radiogroup" aria-label="Show" className="flex gap-1 rounded-md border border-border bg-surface-1 p-1">
+      <div role="radiogroup" aria-label="Show" className="fp-segmented">
         {FILTERS.map((f) => (
           <button
             key={f.id}
@@ -39,10 +38,7 @@ export function ProcessFilters({ query, onQuery, filter, onFilter, counts }: Pro
             role="radio"
             aria-checked={filter === f.id}
             onClick={() => onFilter(f.id)}
-            className={cx(
-              "h-6 rounded-sm px-2.5 text-xs text-text-muted hover:text-text",
-              filter === f.id && "bg-surface-2 font-medium text-text",
-            )}
+            className="fp-seg-item"
           >
             {f.label} <span className="tabular-nums text-text-faint">{counts[f.id]}</span>
           </button>

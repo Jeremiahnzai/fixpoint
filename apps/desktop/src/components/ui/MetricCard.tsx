@@ -3,6 +3,7 @@ import type { Availability } from "../../lib/bindings";
 import { NOT_AVAILABLE_LABEL, unavailableReason, valueOf } from "../../lib/availability";
 import { cx } from "../../lib/cx";
 import { TONE_BG, TONE_TEXT, type Tone } from "../../lib/status";
+import { useCountUp } from "../../lib/useCountUp";
 import { Skeleton } from "./Skeleton";
 import { Sparkline } from "./Sparkline";
 
@@ -20,36 +21,43 @@ interface MetricCardProps {
   /** e.g. "8 of 16 GB · 2.1 GB available" */
   subline?: ReactNode;
   footnote?: ReactNode;
+  /** Accent normally; warn/crit once a threshold is crossed (the value and chart change colour). */
   tone?: Tone;
+  /** Count up from 0 the first time a value arrives. Later updates are shown as is. */
+  countUp?: boolean;
 }
 
 const defaultFormat = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
 
 export function MetricCard(props: MetricCardProps) {
-  const { label, reading, unit, format = defaultFormat, history = [], historyMax, meter, subline, footnote, tone = "accent" } = props;
+  const { label, reading, unit, format = defaultFormat, history = [], historyMax, meter, subline, footnote, tone = "accent", countUp = false } = props;
   const value = reading === null ? null : valueOf(reading);
+  const shown = useCountUp(value, countUp);
+  const alarm = tone === "warn" || tone === "crit";
   return (
-    <section className="flex min-w-0 flex-col gap-2 rounded-lg border border-border bg-surface-1 p-4 shadow-1">
-      <h3 className="text-xs font-medium text-text-muted">{label}</h3>
+    <section className="fp-card fp-lift flex min-w-0 flex-col gap-3 p-5">
+      <h3 className="fp-eyebrow">{label}</h3>
       {reading === null ? (
-        <div role="status" aria-label={`${label}: loading`} className="flex flex-col gap-2">
-          <Skeleton className="h-8 w-20" />
-          <Skeleton className="h-8 w-full" />
+        <div role="status" aria-label={`${label}: loading`} className="flex flex-col gap-3">
+          <Skeleton className="h-10 w-24" />
+          <Skeleton className="h-10 w-full" />
           <Skeleton className="h-4 w-32" />
         </div>
       ) : value === null ? (
         <>
-          <p className="text-xl font-semibold text-na">
+          <p className="font-display text-2xl font-semibold text-na">
             <span aria-hidden>—</span>
             <span className="sr-only">Not available</span>
           </p>
-          <div aria-hidden className="h-8 border-b border-dashed border-border" />
-          <p className="text-xs text-text-faint">{unavailableReason(reading) ?? NOT_AVAILABLE_LABEL}</p>
+          <div aria-hidden className="h-10" />
+          <p className="text-xs text-text-muted">{unavailableReason(reading) ?? NOT_AVAILABLE_LABEL}</p>
         </>
       ) : (
         <>
-          <p className="flex items-baseline gap-1">
-            <span className="text-xl font-semibold text-text">{format(value)}</span>
+          <p className="flex items-baseline gap-1.5">
+            <span className={cx("font-display text-2xl font-semibold tracking-tight", alarm ? TONE_TEXT[tone] : "text-text")}>
+              {format(shown ?? value)}
+            </span>
             {unit && <span className="text-sm text-text-muted">{unit}</span>}
           </p>
           {meter === undefined ? (
@@ -57,8 +65,12 @@ export function MetricCard(props: MetricCardProps) {
           ) : (
             <Meter fraction={meter} tone={tone} />
           )}
-          {subline && <p className="truncate text-xs text-text-muted">{subline}</p>}
-          {footnote && <p className="truncate text-xs text-text-faint">{footnote}</p>}
+          {(subline || footnote) && (
+            <div className="flex flex-col gap-0.5">
+              {subline && <p className="truncate text-xs text-text-muted">{subline}</p>}
+              {footnote && <p className="truncate text-xs text-text-faint">{footnote}</p>}
+            </div>
+          )}
         </>
       )}
     </section>
@@ -68,8 +80,8 @@ export function MetricCard(props: MetricCardProps) {
 function Meter({ fraction, tone }: { fraction: number; tone: Tone }) {
   const pct = Math.min(1, Math.max(0, fraction)) * 100;
   return (
-    <div aria-hidden className="flex h-8 items-center">
-      <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-2">
+    <div aria-hidden className="flex h-10 items-center">
+      <div className="h-2 w-full overflow-hidden rounded-full bg-surface-2 shadow-[inset_0_1px_2px_var(--shadow-color)]">
         <div className={cx("h-full rounded-full", TONE_BG[tone])} style={{ width: `${pct}%` }} />
       </div>
     </div>

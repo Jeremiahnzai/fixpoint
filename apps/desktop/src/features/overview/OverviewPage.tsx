@@ -7,7 +7,7 @@ import { UsageRow } from "./UsageRow";
 /** Overview (§7.5). Row 5 (usage) appears only when screen-time tracking is on. */
 export default function OverviewPage() {
   return (
-    <div className="flex flex-col gap-6">
+    <div className="fp-stagger flex flex-col gap-6">
       <DeviceHeader />
       <HealthSummary />
       <MetricsRow />

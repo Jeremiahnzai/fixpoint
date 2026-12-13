@@ -14,7 +14,7 @@ export function ThemePicker() {
   return (
     <fieldset className="flex flex-wrap items-center justify-between gap-4 py-2">
       <legend className="float-left text-sm text-text">Theme</legend>
-      <div className="flex gap-1 rounded-md border border-border bg-surface-2 p-1">
+      <div className="fp-segmented">
         {OPTIONS.map((o) => (
           <label key={o.value} className="relative">
             <input
@@ -27,9 +27,9 @@ export function ThemePicker() {
             />
             <span
               className={cx(
-                "inline-flex h-7 cursor-pointer items-center rounded-sm px-3 text-sm",
+                "fp-seg-item h-7 cursor-pointer px-3 text-sm",
                 "peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent",
-                theme === o.value ? "bg-surface-1 font-medium text-text shadow-1" : "text-text-muted hover:text-text",
+                theme === o.value && "is-active",
               )}
             >
               {o.label}

@@ -74,7 +74,7 @@ export default function DevicesPage() {
     </Button>
   );
   return (
-    <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(280px,1fr)_2fr]">
+    <div className="fp-stagger grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(300px,360px)_minmax(0,1fr)]">
       <div className="flex min-w-0 flex-col gap-4">
         <Card title="Features">{report ? <FeatureList features={report.features} /> : <ListSkeleton />}</Card>
         <Card title="Devices" actions={refreshButton}>

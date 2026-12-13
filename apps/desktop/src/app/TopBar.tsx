@@ -14,8 +14,8 @@ export function TopBar({ title }: { title: string }) {
   const percent = useScan((s) => Math.floor(s.percent / 10) * 10);
 
   return (
-    <header className="flex h-12 shrink-0 items-center justify-between gap-4 border-b border-border bg-bg px-6">
-      <h1 className="truncate text-base font-semibold text-text">{title}</h1>
+    <header className="fp-glass sticky top-0 z-20 flex h-12 shrink-0 items-center justify-between gap-4 border-b border-border px-6">
+      <h1 className="truncate font-display text-base font-semibold tracking-tight text-text">{title}</h1>
       <div className="flex items-center gap-2">
         {/* Scan status pill (§7.3). */}
         <span role="status" aria-live="polite">
@@ -25,7 +25,7 @@ export function TopBar({ title }: { title: string }) {
           type="button"
           onClick={() => setTheme(next)}
           aria-label={`Switch to ${next} theme`}
-          className="inline-flex size-8 items-center justify-center rounded-sm text-text-muted hover:bg-surface-2 hover:text-text"
+          className="fp-btn inline-flex size-8 items-center justify-center rounded-sm text-text-muted hover:text-text"
         >
           <Icon aria-hidden className="size-4" />
         </button>

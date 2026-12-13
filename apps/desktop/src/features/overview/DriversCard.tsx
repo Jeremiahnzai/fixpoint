@@ -1,5 +1,7 @@
 import { useEffect } from "react";
-import { Cpu, TriangleAlert } from "lucide-react";
+import { ArrowRight, Cpu, TriangleAlert } from "lucide-react";
+import { cx } from "../../lib/cx";
+import { TONE_BG } from "../../lib/status";
 import { unavailableReason, valueOf } from "../../lib/availability";
 import { NOT_YET } from "../../lib/notYet";
 import { hrefFor } from "../../app/router";
@@ -39,21 +41,33 @@ function Body() {
     return <EmptyState icon={Cpu} message={`The device list couldn't be read: ${unavailableReason(report.devices)}`} />;
   }
   const failing = report.features.filter((f) => f.verdict === "failing").length;
+  const counts = countByState(devices);
+  const total = counts.reduce((n, c) => n + c.count, 0) || 1;
   return (
-    <div className="flex flex-col gap-3">
-      <ul aria-label="Devices by state" className="flex flex-col gap-1.5 text-sm">
-        {countByState(devices).map((c) => (
-          <li key={c.kind} className="flex items-center justify-between gap-2">
-            <StatusBadge tone={STATE_TONE[c.kind]} label={c.label} />
-            <span className="text-text tabular-nums">{c.count}</span>
+    <div className="flex flex-col gap-4">
+      <div className="flex items-baseline gap-2">
+        <span className="font-display text-2xl font-semibold tracking-tight text-text">{devices.length}</span>
+        <span className="text-sm text-text-muted">devices found</span>
+      </div>
+      <ul aria-label="Devices by state" className="flex flex-col gap-3 text-sm">
+        {counts.map((c) => (
+          <li key={c.kind} className="flex flex-col gap-1.5">
+            <div className="flex items-center justify-between gap-2">
+              <StatusBadge tone={STATE_TONE[c.kind]} label={c.label} />
+              <span className="font-medium text-text tabular-nums">{c.count}</span>
+            </div>
+            <div aria-hidden className="h-1 overflow-hidden rounded-full bg-surface-2">
+              <div className={cx("h-full rounded-full", TONE_BG[STATE_TONE[c.kind]])} style={{ width: `${(c.count / total) * 100}%` }} />
+            </div>
           </li>
         ))}
       </ul>
       <p className="text-xs text-text-muted">
         {failing === 0 ? "No feature is failing." : `${failing} ${failing === 1 ? "feature isn't" : "features aren't"} working.`}
       </p>
-      <a href={hrefFor("/devices")} className="self-start text-xs font-medium text-accent hover:underline">
+      <a href={hrefFor("/devices")} className="group inline-flex items-center gap-1 self-start rounded-sm text-xs font-medium text-accent">
         Open Drivers &amp; Devices
+        <ArrowRight aria-hidden className="size-3.5 transition-quick group-hover:translate-x-0.5" />
       </a>
     </div>
   );

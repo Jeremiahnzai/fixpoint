@@ -14,15 +14,18 @@ export function UsageBars({ apps, limit = 10, label }: { apps: readonly AppUsage
   const rows = topApps(apps, limit);
   const max = Math.max(1, ...rows.map((a) => a.seconds));
   return (
-    <ul aria-label={label} className="flex flex-col gap-1.5">
+    <ul aria-label={label} className="fp-stagger flex flex-col gap-2.5">
       {rows.map((a) => {
         const text = `${appLabel(a.exe)}: ${usageDuration(a.seconds)}`;
         return (
-          <li key={a.exe} title={text} className="group grid grid-cols-[minmax(0,9rem)_1fr_5rem] items-center gap-3 text-sm">
-            <span className="truncate text-text">{appLabel(a.exe)}</span>
-            <span aria-hidden className="h-2.5 rounded-r-[4px] bg-surface-2/60">
+          <li key={a.exe} title={text} className="grid grid-cols-[minmax(0,11rem)_1fr_5rem] items-center gap-3 text-sm">
+            <span className="flex min-w-0 items-center gap-2.5">
+              <AppBadge name={appLabel(a.exe)} other={a.exe === "Other apps"} />
+              <span className="truncate text-text">{appLabel(a.exe)}</span>
+            </span>
+            <span aria-hidden className="h-2 rounded-r-[4px] bg-surface-2">
               <span
-                className="block h-full rounded-r-[4px] bg-accent group-hover:brightness-110"
+                className="block h-full rounded-r-[4px] bg-accent"
                 style={{ width: `${Math.max(1, (a.seconds / max) * 100)}%` }}
               />
             </span>
@@ -31,5 +34,14 @@ export function UsageBars({ apps, limit = 10, label }: { apps: readonly AppUsage
         );
       })}
     </ul>
+  );
+}
+
+/** Usage only knows executable names, so the app is marked by its initial in a neutral tile (no invented icon). */
+function AppBadge({ name, other }: { name: string; other: boolean }) {
+  return (
+    <span aria-hidden className="flex size-7 shrink-0 items-center justify-center rounded-sm border border-border bg-surface-2 text-xs font-semibold text-text-muted">
+      {other ? "…" : name.charAt(0).toUpperCase()}
+    </span>
   );
 }

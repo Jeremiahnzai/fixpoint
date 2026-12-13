@@ -20,7 +20,7 @@ function OfferRow({ offer, focused, busyReason, onReview }: OfferRowProps) {
     <li
       data-focused={focused || undefined}
       className={cx(
-        "flex flex-col gap-2 rounded-md border border-border bg-surface-2/40 p-3",
+        "fp-lift relative flex flex-col gap-2 rounded-md border border-border bg-surface-2/40 p-3.5",
         focused && "border-accent ring-1 ring-accent",
       )}
     >
@@ -59,7 +59,7 @@ export function OfferList({ title, offers, focus, busyReason, onReview }: OfferL
   if (offers.length === 0) return null;
   return (
     <section aria-label={title} className="flex flex-col gap-2">
-      <h3 className="text-xs font-semibold tracking-wide text-text-muted uppercase">{title}</h3>
+      <h3 className="fp-eyebrow">{title}</h3>
       <ul className="flex flex-col gap-2">
         {offers.map((o) => (
           <OfferRow

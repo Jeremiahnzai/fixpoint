@@ -18,7 +18,7 @@ import type {
 import { finding, report } from "../features/diagnostics/fixtures";
 import { devicesReport, failingWifi } from "../features/devices/fixtures";
 import { status as driverStatus } from "../features/devices/driverFixtures";
-import { guides } from "../features/repairs/fixtures";
+import { guides, offer, result } from "../features/repairs/fixtures";
 
 interface Sink<T> {
   onmessage: (m: T) => void;
@@ -43,28 +43,43 @@ const DEVICE: DeviceInfo = {
   networkAdapters: value([{ name: "Wi-Fi", description: "Contoso Wireless", kind: "wifi" as const, connected: true, linkMbps: 433 }]),
 };
 
+/** Deterministic but lively readings: a few overlapping waves, so charts have shape. */
 function sample(t: number): MetricsSample {
+  const s = t / 1000;
+  const cpu = 14 + 7 * Math.sin(s / 4) + 4 * Math.sin(s * 1.7) + 3 * Math.max(0, Math.sin(s / 2.3)) ** 6 * 6;
+  const used = (7.2 + 0.25 * Math.sin(s / 9) + 0.08 * Math.sin(s * 1.3)) * GB;
   return {
     tMs: t,
-    cpuPercent: value(12 + 6 * Math.sin(t / 3000)),
-    memory: value({ usedBytes: 7.2 * GB, totalBytes: 16 * GB, availableBytes: 8.8 * GB }),
+    cpuPercent: value(Math.max(1, Math.min(100, cpu))),
+    memory: value({ usedBytes: used, totalBytes: 16 * GB, availableBytes: 16 * GB - used }),
     storage: value({ mount: "C:\\", totalBytes: 476 * GB, availableBytes: 120 * GB }),
     battery: { kind: "notSupported", data: { reason: "No battery detected" } },
     network: value({ rxBytesPerS: 12_000, txBytesPerS: 3_000 }),
   };
 }
 
-const PROCESSES: ProcessInfo[] = ["explorer.exe", "msedge.exe", "Code.exe"].map((name, i) => ({
+type Row = [name: string, kind: ProcessInfo["kind"], cpuTenths: number, memMib: number];
+const ROWS: Row[] = [
+  ["explorer.exe", "system", 10, 150],
+  ["msedge.exe", "foreground", 20, 300],
+  ["Code.exe", "foreground", 30, 450],
+  ["svchost.exe", "system", 6, 42],
+  ["OneDrive.exe", "background", 4, 88],
+  ["Notepad.exe", "foreground", 1, 24],
+  ["SearchHost.exe", "background", 2, 120],
+  ["PhoneLink.exe", "background", 0, 36],
+];
+const PROCESSES: ProcessInfo[] = ROWS.map(([name, kind, cpuTenths, memMib], i) => ({
   pid: 1000 + i,
   name,
   description: null,
   exePath: `C:\\Program Files\\${name}`,
-  kind: i === 0 ? "system" : "foreground",
-  cpuTenths: 10 * (i + 1),
-  memoryTenthMib: 1500 * (i + 1),
+  kind,
+  cpuTenths,
+  memoryTenthMib: memMib * 10,
   startedUnixS: 1_765_000_000,
   publisher: value("Contoso"),
-  end: i === 0 ? { kind: "blocked", reason: "Part of Windows" } : { kind: "allowed" },
+  end: kind === "system" ? { kind: "blocked", reason: "Part of Windows" } : { kind: "allowed" },
 }));
 
 const STAGES: ScanStage[] = ["systemInfo", "storage", "startup", "powerRestart", "devices", "performance", "scoring"];
@@ -92,14 +107,29 @@ function scanReport(kind: ScanKind): ScanReport {
 }
 
 let last: ScanReport | null = null;
+/** Scan pacing per message; screenshots slow it down with localStorage `fixpoint.mock.paceMs`. */
+const PACE = (() => {
+  try {
+    return Number(localStorage.getItem("fixpoint.mock.paceMs")) || 60;
+  } catch {
+    return 60;
+  }
+})();
 let timers: number[] = [];
 
 function runScan(kind: ScanKind, ch: Sink<ScanMessage>) {
   const r = scanReport(kind);
   const steps: ScanMessage[] = [
     { kind: "started", scan: kind, stages: STAGES, expectedMs: 1200 },
-    ...STAGES.flatMap((stage): ScanMessage[] => [{ kind: "stageStarted", stage }, { kind: "stageDone", stage, note: null }]),
-    ...r.findings.map((f): ScanMessage => ({ kind: "finding", finding: f })),
+    // Like the engine: progress after each stage, and each finding as soon as its stage finds it.
+    ...STAGES.flatMap((stage, k): ScanMessage[] => [
+      { kind: "stageStarted", stage },
+      { kind: "progress", elapsedMs: PACE * 3 * (k + 1), percent: Math.round(((k + 0.5) / STAGES.length) * 100) },
+      { kind: "stageDone", stage, note: null },
+      ...r.findings
+        .filter((f) => (stage === "storage" && f.category === "storage") || (stage === "performance" && f.category !== "storage"))
+        .map((f): ScanMessage => ({ kind: "finding", finding: f })),
+    ]),
     { kind: "finished", report: r },
   ];
   steps.forEach((m, i) => {
@@ -107,13 +137,20 @@ function runScan(kind: ScanKind, ch: Sink<ScanMessage>) {
       window.setTimeout(() => {
         if (m.kind === "finished") last = r;
         ch.onmessage(m);
-      }, 60 * (i + 1)),
+      }, PACE * (i + 1)),
     );
   });
 }
 
 const LOGS: LogStatus = { config: { enabled: false, retentionDays: 14 }, files: 0, bytes: 0 };
-const USAGE: UsageStatus = { support: { kind: "supported" }, config: { enabled: false, persist: false, retentionDays: 7 }, active: false };
+let usage: UsageStatus = { support: { kind: "supported" }, config: { enabled: false, persist: false, retentionDays: 7 }, active: false };
+const USED: [string, number][] = [
+  ["Code.exe", 3 * 3600 + 1240],
+  ["msedge.exe", 2 * 3600 + 410],
+  ["Notepad.exe", 1880],
+  ["explorer.exe", 960],
+  ["PhoneLink.exe", 420],
+];
 const SAVED: ExportOutcome = { kind: "saved", path: "C:\\Users\\you\\Documents\\FixPoint report.html" };
 
 type Args = Record<string, unknown> & { onMessage?: Sink<unknown> };
@@ -129,7 +166,8 @@ function handle(cmd: string, args: Args): unknown {
       return DEVICE;
     case "subscribe_live": {
       const t0 = Date.now();
-      ch?.onmessage({ kind: "backlog", samples: [sample(t0 - 2000), sample(t0 - 1000)] });
+      // Like the real ring buffer: the last minute arrives at once.
+      ch?.onmessage({ kind: "backlog", samples: Array.from({ length: 60 }, (_, i) => sample(t0 - (60 - i) * 1000)) });
       timers.push(window.setInterval(() => ch?.onmessage({ kind: "sample", sample: sample(Date.now()) }), 1000));
       return 1;
     }
@@ -157,13 +195,32 @@ function handle(cmd: string, args: Args): unknown {
     case "repair_guides":
       return guides;
     case "repair_offers":
+      return last ? [offer()] : [];
     case "repair_history":
-      return [];
+      return [
+        result({ startedUnixMs: Date.now() - 600_000 }),
+        result({
+          planId: "clear-temp",
+          title: "Clear temporary files",
+          target: null,
+          end: { kind: "completed", outcome: "improved" },
+          summary: "Freed 3.1 GB. The drive is still below the 10% free target, so this is better but not fixed.",
+          before: [{ signal: "Free space on C:", observed: "4% (19 GB)", threshold: "10%", durationS: null, source: "Volume API" }],
+          after: [{ signal: "Free space on C:", observed: "5% (22 GB)", threshold: "10%", durationS: null, source: "Volume API" }],
+          startedUnixMs: Date.now() - 300_000,
+        }),
+      ];
     case "usage_status":
+      return usage;
     case "usage_configure":
-      return USAGE;
-    case "usage_summary":
-      return { range: args.range ?? "today", apps: [], totalSeconds: 0, daysWithData: 0 };
+      usage = { ...usage, config: args.config as UsageStatus["config"], active: (args.config as UsageStatus["config"]).enabled };
+      return usage;
+    case "usage_summary": {
+      const scale = args.range === "week" ? 5.5 : 1;
+      const apps = usage.config.enabled ? USED.map(([exe, s]) => ({ exe, seconds: Math.round(s * scale) })) : [];
+      const totalSeconds = apps.reduce((n, a) => n + a.seconds, 0);
+      return { range: args.range ?? "today", apps, totalSeconds, daysWithData: apps.length ? (scale > 1 ? 6 : 1) : 0 };
+    }
     case "logs_status":
     case "logs_configure":
     case "logs_delete":

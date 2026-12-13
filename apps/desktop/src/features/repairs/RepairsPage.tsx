@@ -35,7 +35,9 @@ function Recommended() {
   return (
     <div className="flex flex-col gap-4">
       {forFindings.length === 0 && (
-        <p className="text-sm text-text-muted">No scan findings need a repair. Run a scan to check again.</p>
+        <p className="rounded-md border border-dashed border-border px-3 py-2.5 text-sm text-text-muted">
+          No scan findings need a repair. Run a scan to check again.
+        </p>
       )}
       <OfferList title="For your scan's findings" offers={forFindings} focus={focus} busyReason={busy} onReview={review} />
       <OfferList title="Other repairs" offers={others} focus={focus} busyReason={busy} onReview={review} />
@@ -78,14 +80,16 @@ export default function RepairsPage() {
         </p>
       )}
       {run && <RunPanel run={run} onAnswer={(y) => void answer(y)} onCancel={() => void cancel()} onDismiss={dismissRun} />}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-        <Card title="Recommended" actions={refreshButton}>
-          <Recommended />
-        </Card>
-        <Card title="Guided">
-          <GuideList guides={guides} focus={focus} />
-        </Card>
-        <Card title="History (this session)">
+      <div className="fp-stagger grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
+        <div className="flex min-w-0 flex-col gap-4">
+          <Card title="Recommended" description="Repairs FixPoint can run for you, after you review them." actions={refreshButton}>
+            <Recommended />
+          </Card>
+          <Card title="Guided" description="Steps you take yourself, for things FixPoint won't change on its own.">
+            <GuideList guides={guides} focus={focus} />
+          </Card>
+        </div>
+        <Card title="History" description="This session's repairs and how each one ended.">
           <HistoryList history={history} busyReason={busy} onUndo={(r) => void undo(r)} />
         </Card>
       </div>

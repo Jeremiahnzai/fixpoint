@@ -1,4 +1,7 @@
-import { FileText } from "lucide-react";
+import { Download, FileText } from "lucide-react";
+import type { ScanReport } from "../../lib/bindings";
+import { gradeLabel, gradeTone } from "../../lib/status";
+import { KIND_LABEL, plural } from "../diagnostics/scanView";
 import { Button } from "../../components/ui/Button";
 import { Card } from "../../components/ui/Card";
 import { EmptyState } from "../../components/ui/EmptyState";
@@ -37,9 +40,11 @@ function ExportCard() {
     <Card title="Export">
       <div className="flex flex-col gap-3">
         <div className="flex flex-wrap gap-2">
-          {(Object.keys(FORMAT_LABEL) as ReportFormat[]).map((f) => (
+          {(Object.keys(FORMAT_LABEL) as ReportFormat[]).map((f, i) => (
             <Button
               key={f}
+              variant={i === 0 ? "primary" : "secondary"}
+              icon={i === 0 ? Download : undefined}
               onClick={() => void exportAs(f)}
               disabledReason={exporting ? "Finish the export that's in progress first." : undefined}
             >
@@ -52,6 +57,36 @@ function ExportCard() {
           {banner && <StatusBadge tone={banner.tone} label={banner.text} className="whitespace-normal" />}
         </div>
       </div>
+    </Card>
+  );
+}
+
+const WHEN = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
+
+/** What the report covers, from the scan it's built from. */
+function ReportSummary({ report }: { report: ScanReport }) {
+  return (
+    <Card title="This report">
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-4">
+        <div className="flex flex-col gap-1">
+          <dt className="fp-eyebrow">Grade</dt>
+          <dd>
+            <StatusBadge tone={gradeTone(report.overall ?? null)} label={gradeLabel(report.overall ?? null)} />
+          </dd>
+        </div>
+        <div className="flex flex-col gap-1">
+          <dt className="fp-eyebrow">Findings</dt>
+          <dd className="font-display text-xl leading-none font-semibold text-text">{report.findings.length}</dd>
+        </div>
+        <div className="col-span-2 flex flex-col gap-1">
+          <dt className="fp-eyebrow">From</dt>
+          <dd className="text-sm text-text">
+            {KIND_LABEL[report.kind]}
+            {report.startedUnixMs !== null && ` · ${WHEN.format(new Date(report.startedUnixMs))}`}
+            <span className="text-text-muted"> · {plural(report.checks.length, "check")}</span>
+          </dd>
+        </div>
+      </dl>
     </Card>
   );
 }
@@ -78,9 +113,10 @@ export default function ReportsPage() {
   }
 
   return (
-    <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[2fr_minmax(260px,1fr)]">
+    <div className="fp-stagger grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(300px,1fr)]">
       <ReportPreview report={report} />
       <div className="flex flex-col gap-4">
+        <ReportSummary report={report} />
         <Card title="Redaction">
           <p className="mb-2 text-xs text-text-muted">On by default. Turn an item off only if you need it in the report.</p>
           {REDACTIONS.map((r) => (

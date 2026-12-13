@@ -24,7 +24,7 @@ export const OUTCOME_LABEL: Record<Outcome, string> = {
 
 export const OUTCOME_TONE: Record<Outcome, Tone> = {
   verifiedFixed: "ok",
-  improved: "accent",
+  improved: "warn",
   restartRequired: "warn",
   failed: "crit",
   unableToVerify: "na",

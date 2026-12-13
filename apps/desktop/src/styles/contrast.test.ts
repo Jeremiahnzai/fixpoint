@@ -35,7 +35,7 @@ function translucentOver(theme: Theme, name: string, base: string): Rgb {
 }
 
 const TEXT_TOKENS = ["text", "text-muted", "text-faint", "accent", "ok", "warn", "crit", "na"];
-const BACKGROUNDS = ["bg", "surface-1", "surface-2"];
+const BACKGROUNDS = ["bg", "sidebar", "surface-1", "surface-2"];
 const AA = 4.5;
 
 const themes = parseThemes(tokensCss);
@@ -54,7 +54,7 @@ describe.each(Object.entries(themes))("%s theme tokens", (_name, theme) => {
 
   // The active sidebar item puts text on --accent-soft over the sidebar surface.
   it.each(["text", "text-muted", "accent"])("--%s on --accent-soft (active nav) meets AA", (fg) => {
-    for (const base of ["bg", "surface-1"]) {
+    for (const base of ["sidebar", "surface-1"]) {
       expect(contrastRatio(solid(theme, fg), translucentOver(theme, "accent-soft", base))).toBeGreaterThanOrEqual(AA);
     }
   });

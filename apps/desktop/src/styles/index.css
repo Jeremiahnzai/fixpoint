@@ -34,6 +34,175 @@
   ::selection {
     background: var(--accent-soft);
   }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--border-strong) transparent;
+  }
+}
+
+@layer components {
+  /* Card surface: layered shadow, a faint top sheen and an inner highlight (via --shadow-1). */
+  .fp-card {
+    position: relative;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    background-color: var(--surface-1);
+    background-image: linear-gradient(180deg, var(--sheen), transparent 120px);
+    box-shadow: var(--shadow-1);
+  }
+
+  /* Hover: lift 1px and brighten the border. The brighter border is an overlay faded by opacity, so only
+     transform and opacity animate (§7.6). */
+  .fp-lift {
+    transition: transform var(--dur-1) var(--ease);
+  }
+  .fp-lift::after {
+    content: "";
+    position: absolute;
+    inset: -1px;
+    border: 1px solid var(--border-strong);
+    border-radius: inherit;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--dur-1) var(--ease);
+  }
+  .fp-lift:hover {
+    transform: translateY(-1px);
+  }
+  .fp-lift:hover::after,
+  .fp-lift:focus-within::after {
+    opacity: 1;
+  }
+
+  /* Buttons: a hover wash that fades in by opacity, and a 0.98 press. */
+  .fp-btn {
+    position: relative;
+    isolation: isolate;
+    transition: transform var(--dur-1) var(--ease);
+  }
+  .fp-btn::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    background: var(--btn-wash, var(--text));
+    opacity: 0;
+    transition: opacity var(--dur-1) var(--ease);
+  }
+  .fp-btn:hover:not(:disabled)::before {
+    opacity: var(--btn-wash-opacity, 0.06);
+  }
+  .fp-btn:active:not(:disabled) {
+    transform: scale(0.98);
+  }
+
+  /* Segmented control (tabs, radio groups). */
+  .fp-segmented {
+    display: flex;
+    gap: 2px;
+    padding: 3px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--bg);
+    box-shadow: inset 0 1px 2px var(--shadow-color);
+  }
+
+  .fp-seg-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 26px;
+    padding: 0 10px;
+    border-radius: 7px;
+    font-size: var(--text-xs);
+    color: var(--text-muted);
+    white-space: nowrap;
+    transition: transform var(--dur-1) var(--ease);
+  }
+  .fp-seg-item:hover:not(:disabled) {
+    color: var(--text);
+  }
+  .fp-seg-item:active:not(:disabled) {
+    transform: scale(0.98);
+  }
+  .fp-seg-item:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
+  .fp-seg-item[aria-checked="true"],
+  .fp-seg-item[data-state="active"],
+  .fp-seg-item.is-active {
+    background: var(--surface-2);
+    color: var(--text);
+    font-weight: 500;
+    box-shadow: var(--shadow-1);
+  }
+  :root[data-theme="light"] .fp-seg-item[aria-checked="true"],
+  :root[data-theme="light"] .fp-seg-item[data-state="active"],
+  :root[data-theme="light"] .fp-seg-item.is-active {
+    background: var(--surface-1);
+  }
+
+  /* Light theme: a white knob on a grey track when off, like the OS. */
+  :root[data-theme="light"] .fp-switch[data-state="unchecked"] {
+    background: var(--border-strong);
+    border-color: transparent;
+  }
+  :root[data-theme="light"] .fp-switch-thumb[data-state="unchecked"] {
+    background: var(--surface-1);
+  }
+
+  /* Top bar and dialogs only: translucent with blur, solid where backdrop-filter isn't supported. */
+  .fp-glass {
+    background: var(--bg);
+  }
+  @supports (backdrop-filter: blur(1px)) {
+    .fp-glass {
+      background: color-mix(in oklch, var(--bg) 72%, transparent);
+      backdrop-filter: blur(16px) saturate(150%);
+    }
+  }
+
+  /* Quiet background atmosphere behind Overview. Static: painted once, costs nothing at idle. */
+  .fp-atmosphere {
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: 560px;
+    pointer-events: none;
+    background:
+      radial-gradient(60% 70% at 18% 0%, var(--atmosphere-a), transparent 70%),
+      radial-gradient(45% 60% at 85% 10%, var(--atmosphere-b), transparent 70%);
+    mask-image: linear-gradient(to bottom, black 40%, transparent);
+  }
+
+  /* Small uppercase label above values. */
+  .fp-eyebrow {
+    font-size: var(--text-xs);
+    line-height: var(--text-xs--line-height);
+    font-weight: 500;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--text-faint);
+  }
+
+  .fp-skeleton {
+    position: relative;
+    overflow: hidden;
+    background: var(--surface-2);
+  }
+  .fp-skeleton::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, transparent, var(--highlight), transparent);
+    transform: translateX(-100%);
+    animation: fp-shimmer 1.4s var(--ease) infinite;
+  }
+  :root[data-theme="light"] .fp-skeleton::after {
+    background: linear-gradient(90deg, transparent, oklch(1 0 0 / 0.7), transparent);
+  }
 }
 
 @layer utilities {
@@ -48,6 +217,58 @@
     transition-duration: var(--dur-2);
     transition-timing-function: var(--ease);
   }
+
+  .fp-page-in {
+    animation: fp-rise 180ms var(--ease) both;
+  }
+
+  /* Children rise in one after another, 35 ms apart (first mount only: animations run when an element mounts). */
+  .fp-stagger > * {
+    animation: fp-rise 240ms var(--ease) both;
+  }
+  .fp-stagger > :nth-child(2) { animation-delay: calc(var(--stagger) * 1); }
+  .fp-stagger > :nth-child(3) { animation-delay: calc(var(--stagger) * 2); }
+  .fp-stagger > :nth-child(4) { animation-delay: calc(var(--stagger) * 3); }
+  .fp-stagger > :nth-child(5) { animation-delay: calc(var(--stagger) * 4); }
+  .fp-stagger > :nth-child(6) { animation-delay: calc(var(--stagger) * 5); }
+  .fp-stagger > :nth-child(7) { animation-delay: calc(var(--stagger) * 6); }
+  .fp-stagger > :nth-child(n + 8) { animation-delay: calc(var(--stagger) * 7); }
+
+  /* One element sliding in (a finding arriving mid-scan). */
+  .fp-slide-in {
+    animation: fp-slide 220ms var(--ease) both;
+  }
+
+  .fp-pop {
+    animation: fp-pop 260ms var(--ease) both;
+  }
+}
+
+@keyframes fp-rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@keyframes fp-slide {
+  from {
+    opacity: 0;
+    transform: translateX(-8px);
+  }
+}
+
+@keyframes fp-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+
+@keyframes fp-shimmer {
+  to {
+    transform: translateX(100%);
+  }
 }
 
 @keyframes fp-indeterminate {
@@ -59,9 +280,33 @@
   }
 }
 
-@keyframes fp-pulse {
-  50% {
+/* A soft light sweeping along a progress bar while it moves. */
+@keyframes fp-sweep {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(400%);
+  }
+}
+
+/* Ring segments settle into place on first draw: fade + a small rotation, transform and opacity only. */
+@keyframes fp-segment-in {
+  from {
+    opacity: 0;
+    transform: rotate(-14deg);
+  }
+}
+
+/* Expanding halo behind a "Verified fixed" check, played once. */
+@keyframes fp-halo {
+  from {
     opacity: 0.55;
+    transform: scale(0.8);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.9);
   }
 }
 
@@ -69,8 +314,12 @@
   animation: fp-indeterminate 1.4s var(--ease) infinite;
 }
 
-.fp-skeleton {
-  animation: fp-pulse 1.6s ease-in-out infinite;
+.fp-sweep {
+  animation: fp-sweep 1.8s var(--ease) infinite;
+}
+
+.fp-halo {
+  animation: fp-halo 900ms var(--ease) 1 both;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -78,7 +327,30 @@
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+  .fp-lift:hover,
+  .fp-btn:active:not(:disabled) {
+    transform: none;
+  }
+  .fp-sweep,
+  .fp-halo,
+  .fp-skeleton::after {
+    display: none;
+  }
+}
+
+@keyframes fp-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes fp-sheet {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
   }
 }

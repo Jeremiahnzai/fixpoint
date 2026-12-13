@@ -19,8 +19,8 @@ export function FeatureList({ features }: { features: readonly FeatureGraph[] })
               aria-current={active ? "true" : undefined}
               onClick={() => select({ type: "feature", id: g.feature })}
               className={cx(
-                "flex w-full items-center justify-between gap-2 rounded-sm px-2 py-1.5 text-left text-sm text-text hover:bg-surface-2",
-                active && "bg-accent-soft",
+                "fp-btn flex w-full items-center justify-between gap-2 rounded-sm px-2.5 py-2 text-left text-sm text-text",
+                active && "bg-accent-soft font-medium",
               )}
             >
               <span className="min-w-0 truncate">{g.title}</span>

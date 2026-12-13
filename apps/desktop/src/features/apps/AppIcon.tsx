@@ -39,7 +39,7 @@ export const AppIcon = memo(function AppIcon({ path, kind }: { path: string | nu
     };
   }, [path]);
 
-  if (url) return <img src={url} alt="" width={20} height={20} className="size-5 shrink-0" />;
+  if (url) return <img src={url} alt="" width={16} height={16} className="size-4 shrink-0" />;
   const Fallback = kind === "system" ? Shield : kind === "foreground" ? AppWindow : Cog;
-  return <Fallback aria-hidden className="size-5 shrink-0 text-text-faint" />;
+  return <Fallback aria-hidden strokeWidth={1.75} className="size-4 shrink-0 text-text-faint" />;
 });

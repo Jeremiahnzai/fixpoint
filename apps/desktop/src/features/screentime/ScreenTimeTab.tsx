@@ -3,7 +3,6 @@ import { Clock } from "lucide-react";
 import type { UsageRange } from "../../lib/bindings";
 import { NOT_YET } from "../../lib/notYet";
 import { inDesktopApp } from "../../lib/ipc";
-import { cx } from "../../lib/cx";
 import { Card } from "../../components/ui/Card";
 import { CapabilityNote } from "../../components/ui/CapabilityNote";
 import { EmptyState } from "../../components/ui/EmptyState";
@@ -40,7 +39,7 @@ function ScreenTimeChart({ persist, retentionDays }: { persist: boolean; retenti
   const summary = useUsageSummary(range, true);
   const title = range === "today" ? "Foreground time today" : "Foreground time, last 7 days";
   const toggle = (
-    <div role="radiogroup" aria-label="Period" className="flex gap-1 rounded-md border border-border bg-surface-1 p-1">
+    <div role="radiogroup" aria-label="Period" className="fp-segmented">
       {RANGES.map((r) => (
         <button
           key={r.id}
@@ -48,10 +47,7 @@ function ScreenTimeChart({ persist, retentionDays }: { persist: boolean; retenti
           role="radio"
           aria-checked={range === r.id}
           onClick={() => setRange(r.id)}
-          className={cx(
-            "h-6 rounded-sm px-2.5 text-xs text-text-muted hover:text-text",
-            range === r.id && "bg-surface-2 font-medium text-text",
-          )}
+          className="fp-seg-item"
         >
           {r.label}
         </button>
@@ -68,8 +64,11 @@ function ScreenTimeChart({ persist, retentionDays }: { persist: boolean; retenti
           <EmptyState icon={Clock} message="Nothing recorded yet. Time is counted while an app is in the foreground." />
         ) : (
           <>
-            <p className="text-sm text-text-muted">
-              <span className="font-semibold text-text tabular-nums">{usageDuration(summary.totalSeconds)}</span> across{" "}
+            <p className="flex flex-wrap items-baseline gap-x-2 text-sm text-text-muted">
+              <span className="font-display text-2xl font-semibold tracking-tight text-text tabular-nums">
+                {usageDuration(summary.totalSeconds)}
+              </span>{" "}
+              across{" "}
               {summary.apps.length} {summary.apps.length === 1 ? "app" : "apps"}
               {range === "week" && ` on ${summary.daysWithData} ${summary.daysWithData === 1 ? "day" : "days"}`}
             </p>

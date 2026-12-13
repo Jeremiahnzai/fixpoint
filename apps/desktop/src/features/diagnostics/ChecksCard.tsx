@@ -39,8 +39,9 @@ export function ChecksCard() {
           return (
             <li key={c.id} className="flex flex-col gap-1 py-2.5 first:pt-0 last:pb-0">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-sm text-text">
-                  {c.title} <span className="text-xs text-text-faint">· {CATEGORY_LABEL[c.category]}</span>
+                <span className="flex min-w-0 flex-col">
+                  <span className="text-sm text-text">{c.title}</span>
+                  <span className="text-xs text-text-faint">{CATEGORY_LABEL[c.category]}</span>
                 </span>
                 <StatusBadge tone={d.tone} label={d.label} />
               </div>

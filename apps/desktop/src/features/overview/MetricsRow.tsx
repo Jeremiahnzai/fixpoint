@@ -38,8 +38,9 @@ export function MetricsRow() {
   const memTotal = mem?.totalBytes ?? null;
 
   return (
-    <section aria-label="Live readings" className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    <section aria-label="Live readings" className="fp-stagger grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
       <MetricCard
+        countUp
         label="CPU"
         reading={cpu && numberField(cpu, (n) => n)}
         unit="%"
@@ -50,6 +51,7 @@ export function MetricsRow() {
         footnote={cores ? `${cores} logical processors` : undefined}
       />
       <MetricCard
+        countUp
         label="Memory"
         reading={memory && numberField(memory, (m) => ratio(m.usedBytes, GiB) ?? null)}
         unit="GB"
@@ -63,6 +65,7 @@ export function MetricsRow() {
         }
       />
       <MetricCard
+        countUp
         label="Storage"
         reading={storage && numberField(storage, (d) => ratio(d.availableBytes, GiB) ?? null)}
         unit="GB free"
@@ -76,6 +79,7 @@ export function MetricsRow() {
         }
       />
       <MetricCard
+        countUp
         label="Battery"
         reading={battery && numberField(battery, (b) => b.percent)}
         unit="%"

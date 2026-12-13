@@ -2,6 +2,18 @@
 
 Budgets from spec §8. CI fails if the installer or the initial JS bundle goes over budget.
 
+## UI redesign (2026-12-13)
+
+New design tokens (deeper layered surfaces, layered shadows, accent glow), a reworked component kit and every screen restyled. All motion is CSS (keyframes and transitions on `transform` and `opacity` only, off under `prefers-reduced-motion`), so no animation library was added and no dependency changed. Measured with `vite build` + `pnpm run size:bundle`:
+
+| Metric | Budget | Measured | Result |
+|---|---|---|---|
+| Initial JS (gzip) | ≤ 250 KB | **100.8 KB** (v0.2.0: `index` chunk 103.99 kB gzip → 104.45 kB as Vite reports it, +0.5 kB) | ✅ |
+| Initial CSS (gzip) | — | 9.7 KB (was 6.9 KB: the new card, glass, shimmer and motion styles) | |
+| Largest lazy route chunk (gzip) | — | 16.96 kB (Apps) | |
+
+Looping animations run only while something is loading or a scan or repair is running (skeleton shimmer, progress sweep, the running stage's halo, the step spinner). At rest nothing animates, so idle CPU is unchanged by design; it hasn't been re-measured in the installed app yet.
+
 ## Final report: every OS and architecture (M8, 2026-12-12)
 
 Installers built by `bundle.yml` in CI run 49001913769 (commit `85df9dd`, rustc 1.100.1), measured by `scripts/size-report.mjs`. "Installed" is what lands on disk: `fixpoint.exe` + `fp-helper.exe` for the NSIS installer, the `.deb`'s `Installed-Size`, or the `.app` bundle. All builds use the system WebView (WebView2, WebKitGTK 4.1, WKWebView), which isn't counted.

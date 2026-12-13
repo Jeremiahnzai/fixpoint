@@ -2,65 +2,84 @@
  * FixPoint design tokens (spec §7.1). Dark is the default; light mirrors it with the same hues.
  * Every text/background pair is checked for WCAG AA (4.5:1) by src/styles/contrast.test.ts.
  *
- * Deviations from the spec values (needed to pass AA on --surface-2):
+ * Deviations from the spec values:
  *   --text-faint  L 0.55 → 0.66   (was 3.3:1 on surface-2)
  *   --na          L 0.60 → 0.67   (was 4.05:1 on surface-2)
+ *   --bg / --surface-*  ~0.01 L darker and a touch cooler (hue 255) for deeper layering; contrast only improves.
+ * Added (no spec value): --sidebar, --border-strong, --accent-glow, --sheen, --atmosphere-*, --scrim.
  */
 
 :root,
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --bg: oklch(0.17 0.01 250);
-  --surface-1: oklch(0.21 0.012 250);
-  --surface-2: oklch(0.25 0.014 250);
-  --border: oklch(0.32 0.012 250 / 0.7);
+  --bg: oklch(0.16 0.012 255);
+  --sidebar: oklch(0.18 0.012 255);
+  --surface-1: oklch(0.205 0.013 255);
+  --surface-2: oklch(0.245 0.015 255);
+  --border: oklch(0.34 0.014 255 / 0.55);
+  --border-strong: oklch(0.48 0.02 255 / 0.7);
   --text: oklch(0.96 0.005 250);
   --text-muted: oklch(0.72 0.01 250);
   --text-faint: oklch(0.66 0.01 250);
   --accent: oklch(0.74 0.13 200);
   --accent-soft: oklch(0.74 0.13 200 / 0.14);
+  --accent-glow: oklch(0.74 0.13 200 / 0.35);
   --accent-fg: oklch(0.17 0.01 250);
   --ok: oklch(0.76 0.15 155);
   --warn: oklch(0.8 0.15 80);
   --crit: oklch(0.68 0.19 25);
   --na: oklch(0.67 0.008 250);
-  --shadow-color: oklch(0 0 0 / 0.3);
-  --highlight: oklch(1 0 0 / 0.04);
+  --shadow-color: oklch(0 0 0 / 0.38);
+  --highlight: oklch(1 0 0 / 0.055);
+  --sheen: oklch(1 0 0 / 0.022);
+  --scrim: oklch(0.12 0.01 255 / 0.6);
+  --atmosphere-a: oklch(0.74 0.13 200 / 0.09);
+  --atmosphere-b: oklch(0.62 0.12 265 / 0.07);
 }
 
 :root[data-theme="light"] {
   color-scheme: light;
-  --bg: oklch(0.985 0.003 250);
+  --bg: oklch(0.975 0.004 250);
+  --sidebar: oklch(0.988 0.003 250);
   --surface-1: oklch(1 0 0);
-  --surface-2: oklch(0.965 0.004 250);
-  --border: oklch(0.9 0.006 250);
+  --surface-2: oklch(0.962 0.005 250);
+  --border: oklch(0.89 0.007 250);
+  --border-strong: oklch(0.79 0.012 250);
   --text: oklch(0.22 0.01 250);
   --text-muted: oklch(0.45 0.012 250);
   --text-faint: oklch(0.52 0.012 250);
   --accent: oklch(0.5 0.105 200);
   --accent-soft: oklch(0.5 0.105 200 / 0.1);
+  --accent-glow: oklch(0.5 0.105 200 / 0.28);
   --accent-fg: oklch(1 0 0);
   --ok: oklch(0.5 0.13 155);
   --warn: oklch(0.53 0.12 70);
   --crit: oklch(0.53 0.19 25);
   --na: oklch(0.52 0.01 250);
-  --shadow-color: oklch(0.3 0.02 250 / 0.08);
-  --highlight: oklch(1 0 0 / 0.6);
+  --shadow-color: oklch(0.3 0.03 250 / 0.08);
+  --highlight: oklch(1 0 0 / 0.9);
+  --sheen: oklch(1 0 0 / 0);
+  --scrim: oklch(0.3 0.02 250 / 0.25);
+  --atmosphere-a: oklch(0.7 0.11 200 / 0.12);
+  --atmosphere-b: oklch(0.7 0.09 265 / 0.08);
 }
 
 :root {
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   --dur-1: 120ms;
   --dur-2: 200ms;
+  --stagger: 35ms;
 }
 
 /* Exposed to Tailwind v4. `inline` makes utilities reference the variables, so a theme swap is one attribute. */
 @theme inline {
   --color-*: initial;
   --color-bg: var(--bg);
+  --color-sidebar: var(--sidebar);
   --color-surface-1: var(--surface-1);
   --color-surface-2: var(--surface-2);
   --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
   --color-text: var(--text);
   --color-text-muted: var(--text-muted);
   --color-text-faint: var(--text-faint);
@@ -71,11 +90,18 @@
   --color-warn: var(--warn);
   --color-crit: var(--crit);
   --color-na: var(--na);
-  --shadow-1: 0 1px 0 var(--highlight) inset, 0 1px 2px var(--shadow-color);
+  /* Cards: inner top highlight + a tight contact shadow + a soft ambient one. */
+  --shadow-1: inset 0 1px 0 var(--highlight), 0 1px 2px var(--shadow-color), 0 8px 24px -16px var(--shadow-color);
+  /* Raised: popovers, dialogs, hovered cards. */
+  --shadow-2: inset 0 1px 0 var(--highlight), 0 2px 6px var(--shadow-color), 0 24px 48px -20px var(--shadow-color);
+  /* Accent glow: primary buttons, active nav marker. */
+  --shadow-glow: inset 0 1px 0 oklch(1 0 0 / 0.25), 0 0 0 1px var(--accent-glow), 0 4px 16px -4px var(--accent-glow);
 }
 
 @theme {
   --font-sans: "Segoe UI Variable Text", "Segoe UI Variable", "Segoe UI", -apple-system, "SF Pro Text",
+    BlinkMacSystemFont, Inter, system-ui, sans-serif;
+  --font-display: "Segoe UI Variable Display", "Segoe UI Variable", "Segoe UI", -apple-system, "SF Pro Display",
     BlinkMacSystemFont, Inter, system-ui, sans-serif;
   --font-mono: ui-monospace, "Cascadia Mono", "SF Mono", Consolas, monospace;
   /* Type scale 12 / 13 (body) / 15 / 18 / 24 / 32, in rem so 200% text scaling works. */

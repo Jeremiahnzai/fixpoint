@@ -7,10 +7,20 @@ async function open(page: Page, title: string) {
   await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: title }).click();
   await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
   // Lazy pages: wait until the loading skeletons are gone.
-  await expect(page.locator("[aria-busy=true]")).toHaveCount(0);
+  await expect(page.locator('[aria-busy=true], [role=status][aria-label^="Loading"]')).toHaveCount(0);
+}
+
+/** Entrance animations fade content in; axe would measure contrast mid-fade. Looping ones (shimmer) are skipped. */
+async function settle(page: Page) {
+  await page.waitForFunction(() =>
+    document
+      .getAnimations()
+      .every((a) => a.effect?.getComputedTiming().iterations === Infinity || a.playState !== "running"),
+  );
 }
 
 async function audit(page: Page, label: string) {
+  await settle(page);
   const result = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
   const summary = result.violations.map((v) => `${v.id} (${v.impact}): ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`);
   expect(summary, `axe violations on ${label}`).toEqual([]);

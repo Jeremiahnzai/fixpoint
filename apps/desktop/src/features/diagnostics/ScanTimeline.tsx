@@ -8,22 +8,27 @@ import { cx } from "../../lib/cx";
 import { currentStage, KIND_LABEL, PLANNED_STAGES, plural, stageLabel } from "./scanView";
 import { ScanButtons } from "./ScanButtons";
 
+/** Stepper node. Each state is its own element, so a node pops in when its stage changes state. */
 function StageDot({ info }: { info: StageInfo | undefined }) {
   if (info?.state === "done") {
     return (
-      <span className="flex size-4 items-center justify-center rounded-full bg-ok/15 text-ok">
-        <Check aria-hidden className="size-3" strokeWidth={3} />
+      <span key="done" className="fp-pop flex size-5 items-center justify-center rounded-full bg-ok text-bg shadow-[0_0_10px_color-mix(in_oklch,var(--ok)_45%,transparent)]">
+        <Check aria-hidden className="size-3" strokeWidth={3.5} />
+      </span>
+    );
+  }
+  if (info?.state === "running") {
+    return (
+      <span key="running" aria-hidden className="fp-pop relative flex size-5 items-center justify-center">
+        <span className="absolute inset-0 animate-[fp-halo_1.4s_var(--ease)_infinite] rounded-full bg-accent" />
+        <span className="relative size-2.5 rounded-full bg-accent shadow-[0_0_8px_var(--accent-glow)]" />
       </span>
     );
   }
   return (
-    <span
-      aria-hidden
-      className={cx(
-        "mt-0.5 size-3 rounded-full border-2",
-        info?.state === "running" ? "border-accent bg-accent" : info?.state === "stopped" ? "border-na bg-na" : "border-na bg-transparent",
-      )}
-    />
+    <span aria-hidden className="flex size-5 items-center justify-center">
+      <span className={cx("size-2.5 rounded-full border-2", info?.state === "stopped" ? "border-na bg-na" : "border-border-strong")} />
+    </span>
   );
 }
 
@@ -35,18 +40,21 @@ function StageList({ order, kind }: { order: readonly ScanStage[]; kind: ScanKin
     <ol className="flex flex-col">
       {order.map((stage, i) => {
         const info = stages[stage];
+        const done = info?.state === "done";
         return (
           <li key={stage} className="flex gap-3">
-            <div className="flex w-4 flex-col items-center">
+            <div className="flex w-5 flex-col items-center">
               <StageDot info={info} />
-              {i < order.length - 1 && <span aria-hidden className="my-1 w-px flex-1 bg-border" />}
+              {i < order.length - 1 && (
+                <span aria-hidden className={cx("my-1 w-px flex-1", done ? "bg-ok/50" : "bg-border")} />
+              )}
             </div>
-            <div className="flex flex-1 flex-col gap-0.5 pb-4">
-              <div className="flex items-baseline justify-between gap-2">
-                <span className={cx("text-sm", info?.state === "running" ? "font-medium text-text" : "text-text-muted")}>
+            <div className="flex min-w-0 flex-1 flex-col gap-0.5 pb-4">
+              <div className="flex items-baseline justify-between gap-3">
+                <span className={cx("text-sm", info?.state === "running" ? "font-medium text-text" : done ? "text-text" : "text-text-muted")}>
                   {stageLabel(stage, kind)}
                 </span>
-                <span className="text-xs text-text-faint">{info ? STATE_TEXT[info.state] : "Not run"}</span>
+                <span className="shrink-0 text-xs whitespace-nowrap text-text-faint">{info ? STATE_TEXT[info.state] : "Not run"}</span>
               </div>
               {info?.note && (
                 <p className="flex gap-1 text-xs text-text-muted">
@@ -92,12 +100,14 @@ export function ScanTimeline() {
     <Card title="Scan timeline" actions={<ScanButtons size="sm" />}>
       <div className="flex flex-col gap-4">
         {running && (
+          <div className="rounded-md border border-border bg-surface-2/50 p-3">
           <ProgressRow
             stage={stage ? stageLabel(stage, kind) : "Starting"}
             percent={phase === "starting" ? null : percent}
             elapsedS={elapsedMs / 1000}
             counter={`${plural(findings.length, "finding")} so far`}
           />
+          </div>
         )}
         <Summary />
         <StageList order={order} kind={kind} />

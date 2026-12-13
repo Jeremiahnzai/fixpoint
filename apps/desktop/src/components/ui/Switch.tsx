@@ -21,9 +21,9 @@ export function SwitchField({ label, description, checked, onCheckedChange, disa
       onCheckedChange={onCheckedChange}
       disabled={Boolean(disabledReason)}
       aria-describedby={description ? `${id}-d` : undefined}
-      className="relative h-5 w-9 shrink-0 rounded-full border border-border bg-surface-2 data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50 data-[state=checked]:border-accent data-[state=checked]:bg-accent"
+      className="fp-switch relative h-5 w-9 shrink-0 rounded-full border border-border bg-surface-2 data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50 data-[state=checked]:border-accent data-[state=checked]:bg-accent data-[state=checked]:shadow-glow"
     >
-      <S.Thumb className="block size-4 translate-x-0.5 rounded-full bg-text transition-quick data-[state=checked]:translate-x-[17px] data-[state=checked]:bg-accent-fg" />
+      <S.Thumb className="fp-switch-thumb block size-4 translate-x-0.5 rounded-full bg-text shadow-[0_1px_2px_var(--shadow-color)] transition-quick data-[state=checked]:translate-x-[17px] data-[state=checked]:bg-accent-fg" />
     </S.Root>
   );
   return (

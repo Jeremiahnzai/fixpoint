@@ -24,19 +24,23 @@ export function Shell() {
           e.preventDefault();
           document.getElementById("main")?.focus();
         }}
-        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-sm focus:bg-surface-2 focus:px-3 focus:py-2"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-sm focus:bg-surface-2 focus:shadow-2 focus:px-3 focus:py-2"
       >
         Skip to content
       </a>
       <Sidebar activePath={route.path} />
-      <div className="flex min-w-0 flex-1 flex-col">
+      {/* One scroll area; the top bar stays pinned over it with a blurred, translucent background. */}
+      <div className="relative min-w-0 flex-1 overflow-y-auto">
+        {route.path === "/" && <div aria-hidden className="fp-atmosphere" />}
         <TopBar title={route.title} />
-        <main id="main" tabIndex={-1} className="flex-1 overflow-y-auto focus:outline-none">
-          <div className="mx-auto w-full max-w-[1280px] px-6 py-6">
+        <main id="main" tabIndex={-1} className="relative focus:outline-none">
+          <div className="mx-auto w-full max-w-[1280px] px-6 pt-6 pb-10">
             <RestartBanner />
             <ErrorBoundary key={route.path}>
               <Suspense fallback={<PageSkeleton />}>
-                <Page />
+                <div className="fp-page-in">
+                  <Page />
+                </div>
               </Suspense>
             </ErrorBoundary>
           </div>

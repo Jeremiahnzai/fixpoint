@@ -4,7 +4,6 @@ import { Card } from "../../components/ui/Card";
 import { SwitchField } from "../../components/ui/Switch";
 import { Tooltip } from "../../components/ui/Tooltip";
 import { RETENTION_DAYS, useSettings } from "../../app/stores/settings";
-import { cx } from "../../lib/cx";
 import { inDesktopApp } from "../../lib/ipc";
 import { NOT_YET } from "../../lib/notYet";
 import { deleteLogs, useLogs } from "./logsStore";
@@ -23,7 +22,7 @@ export function LogsSettings() {
   const deleteReason = blocked ?? (files === 0 ? "There are no log files to delete." : undefined);
 
   const retention = (
-    <div role="radiogroup" aria-labelledby="log-retention-label" className="flex gap-1 rounded-md border border-border p-1">
+    <div role="radiogroup" aria-labelledby="log-retention-label" className="fp-segmented">
       {RETENTION_DAYS.map((d) => (
         <button
           key={d}
@@ -32,10 +31,7 @@ export function LogsSettings() {
           aria-checked={prefs.retentionDays === d}
           disabled={Boolean(retentionReason)}
           onClick={() => set({ retentionDays: d })}
-          className={cx(
-            "h-6 rounded-sm px-2.5 text-xs text-text-muted hover:text-text disabled:cursor-not-allowed disabled:opacity-50",
-            prefs.retentionDays === d && "bg-surface-2 font-medium text-text",
-          )}
+          className="fp-seg-item"
         >
           {d} days
         </button>

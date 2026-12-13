@@ -42,11 +42,13 @@ export const ProcessRow = memo(function ProcessRow({ p, index, top, onEnd }: Pro
       role="row"
       aria-rowindex={index + 2}
       style={{ height: ROW_HEIGHT, transform: `translateY(${top}px)` }}
-      className={cx(ROW_GRID, "absolute inset-x-0 top-0 border-b border-border/60 text-sm", system && "text-text-faint")}
+      className={cx(ROW_GRID, "absolute inset-x-0 top-0 rounded-sm border-b border-border/50 text-sm hover:bg-surface-2/60", system && "text-text-faint")}
     >
       <div role="cell" className="flex min-w-0 items-center gap-2">
-        <AppIcon path={p.exePath} kind={p.kind} />
-        <span className={cx("truncate", !system && "text-text")}>{displayName(p)}</span>
+        <span className="flex size-7 shrink-0 items-center justify-center rounded-sm border border-border bg-surface-2">
+          <AppIcon path={p.exePath} kind={p.kind} />
+        </span>
+        <span className={cx("truncate", !system && "font-medium text-text")}>{displayName(p)}</span>
         {p.description && <span className="hidden truncate text-xs text-text-faint lg:inline">{p.name}</span>}
       </div>
       <div role="cell">
@@ -55,7 +57,10 @@ export const ProcessRow = memo(function ProcessRow({ p, index, top, onEnd }: Pro
       <div role="cell" className="flex items-center gap-2">
         <span className="w-12 text-right tabular-nums">{cpuText(p.cpuTenths)}</span>
         <span aria-hidden className="h-1.5 flex-1 overflow-hidden rounded-full bg-surface-2">
-          <span className="block h-full rounded-full bg-accent" style={{ width: `${cpuShare * 100}%` }} />
+          <span
+            className={cx("block h-full min-w-0.5 rounded-full", cpuShare >= 0.5 ? "bg-warn" : "bg-accent", system && "opacity-60")}
+            style={{ width: `${cpuShare * 100}%` }}
+          />
         </span>
       </div>
       <div role="cell" className="text-right tabular-nums">

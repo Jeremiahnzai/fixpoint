@@ -34,9 +34,9 @@ export function FindingCard({ finding, plainLanguage, onAction, actionDisabledRe
   return (
     <article
       aria-labelledby={titleId}
-      className="relative overflow-hidden rounded-lg border border-border bg-surface-1 shadow-1"
+      className="fp-card fp-lift overflow-hidden"
     >
-      <span aria-hidden className={cx("absolute inset-y-0 left-0 w-1", TONE_BG[tone])} />
+      <span aria-hidden className={cx("absolute inset-y-3 left-0 w-[3px] rounded-r-full", TONE_BG[tone])} />
       <div className="flex flex-col gap-3 py-4 pr-4 pl-5">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <h3 id={titleId} className="text-sm font-semibold text-text">

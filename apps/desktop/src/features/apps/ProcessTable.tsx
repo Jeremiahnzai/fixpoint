@@ -53,7 +53,7 @@ export function ProcessTable({ rows, sortKey, sortDir, onSort, onEnd }: ProcessT
   return (
     <div role="table" aria-label="Running processes" aria-rowcount={rows.length + 1} className="flex min-h-0 flex-1 flex-col">
       <div role="rowgroup">
-        <div role="row" aria-rowindex={1} className={cx(ROW_GRID, "h-9 border-b border-border text-xs text-text-muted")}>
+        <div role="row" aria-rowindex={1} className={cx(ROW_GRID, "h-9 border-b border-border text-xs font-medium tracking-wide text-text-faint uppercase")}>
           {COLUMNS.map((c) => {
             const active = c.key !== null && c.key === sortKey;
             const Arrow = sortDir === "asc" ? ArrowUp : ArrowDown;

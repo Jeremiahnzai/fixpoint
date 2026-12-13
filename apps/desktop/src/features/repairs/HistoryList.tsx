@@ -20,12 +20,12 @@ export function HistoryList({ history, busyReason, onUndo }: HistoryListProps) {
     return <EmptyState icon={History} message="Repairs from this session are listed here with their outcome." />;
   }
   return (
-    <ul className="flex flex-col gap-2">
+    <ul className="flex flex-col gap-3">
       {history.map((r, i) => {
         const { label, tone } = endLabel(r.end);
         const key = `${r.planId}-${r.startedUnixMs}`;
         return (
-          <li key={key} className="flex flex-col gap-2 rounded-md border border-border p-3">
+          <li key={key} className="flex flex-col gap-2 rounded-md border border-border bg-surface-2/40 p-3.5">
             <div className="flex flex-wrap items-start justify-between gap-2">
               <span className="text-sm font-medium text-text">{r.title}</span>
               <StatusBadge tone={tone} label={label} />

@@ -21,22 +21,24 @@ export function DeviceHeader() {
         : null;
 
   return (
-    <section
-      aria-label="This device"
-      className="flex flex-wrap items-start justify-between gap-4 rounded-lg border border-border bg-surface-1 p-5 shadow-1"
-    >
-      <DeviceFacts info={shownInfo(device)} reason={reason} />
-      <div className="flex gap-2">
-        <Button
-          variant="ghost"
-          aria-label="Refresh device details"
-          onClick={() => void load()}
-          disabled={device.status === "loading" || device.status === "preview"}
-        >
-          <RefreshCw aria-hidden className="size-4" />
-        </Button>
-        <ScanButtons navigate />
-      </div>
+    <section aria-label="This device" className="fp-card p-5">
+      <DeviceFacts
+        info={shownInfo(device)}
+        reason={reason}
+        actions={
+          <div className="flex gap-2">
+            <Button
+              variant="ghost"
+              aria-label="Refresh device details"
+              onClick={() => void load()}
+              disabled={device.status === "loading" || device.status === "preview"}
+            >
+              <RefreshCw aria-hidden className="size-4" />
+            </Button>
+            <ScanButtons navigate />
+          </div>
+        }
+      />
     </section>
   );
 }

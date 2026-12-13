@@ -16,13 +16,13 @@ export function Sidebar({ activePath }: { activePath: string }) {
   return (
     <nav
       aria-label="Main"
-      className={cx("flex shrink-0 flex-col border-r border-border bg-surface-1", collapsed ? "w-16" : "w-56")}
+      className={cx("flex shrink-0 flex-col border-r border-border bg-sidebar", collapsed ? "w-16" : "w-56")}
     >
-      <div className={cx("flex h-12 items-center gap-2.5 border-b border-border", collapsed ? "justify-center" : "px-4")}>
+      <div className={cx("flex h-12 items-center gap-2.5", collapsed ? "justify-center" : "px-4")}>
         <Logo />
-        {!collapsed && <span className="text-sm font-semibold text-text">FixPoint</span>}
+        {!collapsed && <span className="font-display text-base font-semibold tracking-tight text-text">FixPoint</span>}
       </div>
-      <ul className="flex flex-1 flex-col gap-0.5 overflow-y-auto p-2">
+      <ul className="flex flex-1 flex-col gap-1 overflow-y-auto px-2 py-3">
         {NAV_ROUTES.map((r) => (
           <NavItem key={r.path} route={r} active={r.path === activePath} collapsed={collapsed} />
         ))}
@@ -31,14 +31,14 @@ export function Sidebar({ activePath }: { activePath: string }) {
           <NavItem key={r.path} route={r} active={r.path === activePath} collapsed={collapsed} />
         ))}
       </ul>
-      <div className={cx("flex flex-col gap-2 border-t border-border p-2", collapsed && "items-center")}>
+      <div className={cx("flex items-center gap-2 border-t border-border p-2", collapsed ? "flex-col" : "justify-between pl-3")}>
         {!collapsed && <PrivilegeBadge />}
         <button
           type="button"
           onClick={toggle}
           aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
           aria-expanded={!collapsed}
-          className="inline-flex size-8 items-center justify-center rounded-sm text-text-muted hover:bg-surface-2 hover:text-text"
+          className="fp-btn inline-flex size-8 items-center justify-center rounded-sm text-text-muted hover:text-text"
         >
           <Toggle aria-hidden className="size-4" />
         </button>
@@ -55,12 +55,12 @@ function NavItem({ route, active, collapsed }: { route: RouteDef; active: boolea
       aria-current={active ? "page" : undefined}
       aria-label={collapsed ? route.title : undefined}
       className={cx(
-        "relative flex h-9 items-center gap-3 rounded-sm text-sm",
+        "fp-btn flex h-9 items-center gap-3 rounded-sm text-sm",
         collapsed ? "justify-center" : "px-3",
-        active ? "bg-accent-soft font-medium text-text" : "text-text-muted hover:bg-surface-2 hover:text-text",
+        active ? "bg-accent-soft font-medium text-text" : "text-text-muted hover:text-text",
       )}
     >
-      {active && <span aria-hidden className="absolute inset-y-1.5 left-0 w-[3px] rounded-r-sm bg-accent" />}
+      {active && <span aria-hidden className="absolute inset-y-2 left-0 w-[3px] rounded-r-full bg-accent shadow-[0_0_10px_var(--accent-glow)]" />}
       <Icon aria-hidden className={cx("size-4 shrink-0", active && "text-accent")} />
       {!collapsed && <span className="truncate">{route.title}</span>}
     </a>
@@ -90,7 +90,7 @@ function PrivilegeBadge() {
 
 function Logo() {
   return (
-    <svg viewBox="0 0 24 24" aria-hidden className="size-6 shrink-0">
+    <svg viewBox="0 0 24 24" aria-hidden className="size-7 shrink-0 drop-shadow-[0_0_8px_var(--accent-glow)]">
       <rect x="1" y="1" width="22" height="22" rx="6" fill="var(--accent-soft)" stroke="var(--accent)" strokeWidth="1.5" />
       <circle cx="12" cy="12" r="3" fill="var(--accent)" />
       <path d="M12 5v3M12 16v3M5 12h3M16 12h3" stroke="var(--accent)" strokeWidth="1.5" strokeLinecap="round" />

@@ -30,7 +30,7 @@
 - **Install and rollback** are Medium-risk repairs: consent in the ConfirmSheet, a restore point first (H5), then `pnputil` from `System32` with an argument array (H3). Removing goes through the same path and only ever names the package FixPoint's own install added. FixPoint never restarts the PC.
 ## Read-only tools on Linux and macOS (M8)
 
-`fp-platform/src/exec.rs` runs only these programs, each from fixed absolute paths, with an argument array, a cleared environment (`LC_ALL=C`, a fixed `PATH`), no stdin, a time limit (5 s; 30 s for `system_profiler`) and a 4 MB output cap. Every call site passes query arguments only; none of these can change the system.
+`fp-platform/src/exec.rs` runs only these programs, each from fixed absolute paths, with an argument array, a cleared environment (`LC_ALL=C`, a fixed `PATH`), no stdin, a time limit (5 s; 10 s for `smartctl`; 30 s for `system_profiler`) and a 4 MB output cap. Every call site passes query arguments only; none of these can change the system.
 
 | Tool | Paths | Used for |
 |---|---|---|
@@ -38,7 +38,8 @@
 | `sysctl -n hw.model` / `kern.osversion` | `/usr/sbin/sysctl` | macOS model and build |
 | `pmset -g batt`, `pmset -g` | `/usr/bin/pmset` | macOS battery, power source, Low Power Mode |
 | `ioreg -r -c AppleSmartBattery` | `/usr/sbin/ioreg` | macOS battery capacity and cycles |
-| `system_profiler -json -detailLevel mini <types>` | `/usr/sbin/system_profiler` | macOS devices and network services |
+| `system_profiler -json -detailLevel mini <types>` | `/usr/sbin/system_profiler` | macOS devices, network services and drives' SMART status |
+| `smartctl --json=c --info --health /dev/<disk>` | `/usr/sbin/smartctl`, `/usr/bin/smartctl`, `/sbin/smartctl` | Linux drive health, optional (smartmontools). Disk names come from `/sys/block` and must be letters and digits only. Never `--smart=on`, `--test` or `--set` |
 
 `systemctl --user` keeps only `XDG_RUNTIME_DIR` and `DBUS_SESSION_BUS_ADDRESS` so it can reach the user's own service manager.
 

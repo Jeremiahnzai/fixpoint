@@ -2,7 +2,23 @@
 
 Legend: **Implemented** · **Partial** · **Not started** · **Not supported** (platform can't do it) · **Not tested** (code exists but hasn't been built or run on that OS).
 
-Current milestone: **M8: hardening and release. Done (2026-12-12). v1 is feature-complete;** what remains is listed under Known issues and in the M8 table (signing certificates, real-desktop runs on Linux and macOS).
+Current milestone: **Post-v1: §9 gaps (drive health, temperatures). Done (2026-12-13).** v0.1.0 was released on 2026-12-12 (M8). What remains is listed under Known issues: signing certificates, real-desktop runs on Linux and macOS, Linux restore snapshots and fwupd.
+
+## Post-v1: drive health and temperatures (§9)
+
+v1 shipped without two rows of the §9 capability matrix. This adds them, at the levels §9 sets.
+
+| Item | Windows | Linux | macOS |
+|---|---|---|---|
+| Drive health: each drive's own verdict, in the scan's Storage stage | **Partial (as §9):** `MSFT_PhysicalDisk` health and operational status, read as a standard user. Wear, temperature and error counters need administrator rights and aren't read | **Partial (as §9):** `smartctl --json` when smartmontools is installed (added to the H3 allowlist, read-only arguments only). Without administrator rights the check says so instead of guessing | **ReadOnly (as §9):** `system_profiler` SMART status |
+| Temperatures, read every 2 s during the scan's Performance stage | **Partial:** ACPI thermal zones from the performance counters; 0 °C placeholders dropped | **Partial:** `/sys/class/hwmon`, CPU chips reduced to their package reading, the sensor's own critical limit used | **Unsupported (as §9):** no public API; the check says so |
+| Fans | Not supported: Windows has no standard reading | **Partial:** `hwmon` `fan*_input`, shown in the temperature check's evidence | Not supported (no public API) |
+| Rules: `storage.drive-health` (Failing = Critical, Warning = High) and `thermal.temperatures` (sustained only; hot while idle = High; near the sensor's critical limit = High). Thresholds in `engine.toml`; thermal findings feed the "heat or power" bottleneck | Implemented | Implemented | Drive rule only |
+| Guides in the Repair Centre: "Back up before a drive fails" and "Help the PC cool down", opened from the findings | Implemented | same UI | same UI |
+
+Tests in CI (run 49097081977, all 12 jobs green on the first run): 295 Rust on Windows including the 6 VM tests (24 new); 257 on Linux (22 new); 248 on macOS (21 new); 195 frontend (2 new assertions). The new tests cover the drive verdicts (Windows status codes, smartctl JSON for healthy, failing, warning, permission-denied, USB-bridge and virtual disks, macOS SMART status), the hwmon reader on a fake sysfs tree (package reading, `Tdie` over `Tctl`, hottest core, placeholder and 65535-RPM values dropped), the Windows zone conversion with real readings from this PC, both rules (one hot reading isn't a finding; sustained under load = Medium; hot while idle = High; critical limit lowers the threshold; too few readings = unavailable with the reason) and a full mock scan that reaches the report with the thermal bottleneck.
+
+Real machine (HP laptop, Windows x64, read-only, CI build of 736c268): the Quick scan's Drive health check passed with "INTEL SSDPEMKF256G8H: healthy (Health status: Healthy; operational status: OK)". Temperatures passed with six ACPI zones (CPUZ up to 68 °C, CHGZ 71 °C, LOCZ and EXTZ 61 °C, BATZ 36 °C, HEPZ 30 °C); GFXZ and PCHZ report Windows' 0 °C placeholder and were left out. Quick scan 11.1 and 11.7 s, against 10.8–11.0 s in M8 and a 15 s budget. Installer 1.83 MB (was 1.82 MB), installed 5.05 MB.
 
 ## M8 deliverables
 
@@ -16,15 +32,15 @@ Current milestone: **M8: hardening and release. Done (2026-12-12). v1 is feature
 | H3 source scan: only three files may start a process, and no file names a shell | Implemented (CI on all three OSes) | ✓ | ✓ |
 | Installers per OS/arch, each with the 15 MB budget enforced | x64 + arm64 NSIS (with helper) | x64 + arm64 `.deb` and `.rpm` (no AppImage: 77 MB) | Apple silicon + Intel `.dmg` |
 | Signed release builds | **Partial:** `release.yml` Authenticode-signs and verifies when `WINDOWS_CERTIFICATE` is set; no certificate is configured, so builds are unsigned | Not signed (normal for .deb/.rpm outside a repository) | **Partial:** Developer ID + notarisation when the `APPLE_*` secrets are set; none configured, so ad-hoc signed |
-| Release provenance: SHA256SUMS + Sigstore attestation per file, draft release | Implemented in `release.yml`, **not run yet** (needs a `v*` tag) | same | same |
+| Release provenance: SHA256SUMS + Sigstore attestation per file, draft release | Implemented in `release.yml`. **v0.1.0** (tag on b12fd63, run 49005285954): 8 installers, `SHA256SUMS` and the size reports, published on 2026-12-12; the x64 installer's checksum and attestation verified after download | same | same |
 | Final SIZE_REPORT per OS/arch; README (setup, dev, build, package, test); ARCHITECTURE, CAPABILITIES, PRIVACY, SECURITY updated; licence placeholder + third-party notices | Done | Done | Done |
 
 M8 Definition of Done:
-- **Linux adapter completion** ✅ (what §9 targets for v1, except fwupd, Timeshift/snapper and SMART, which are listed under Known issues): service state, radio switches and backlight unit-tested on parsers and run against the real runner (`linux_services.rs`, `linux_devices.rs`); the graphs' new switch paths are table-tested (`graphs_switch_tests.rs`).
+- **Linux adapter completion** ✅ (what §9 targets for v1, except fwupd, Timeshift/snapper and SMART, which are listed under Known issues; SMART and hwmon temperatures were added after v1, above): service state, radio switches and backlight unit-tested on parsers and run against the real runner (`linux_services.rs`, `linux_devices.rs`); the graphs' new switch paths are table-tested (`graphs_switch_tests.rs`).
 - **macOS read-only adapter** ✅: compiled, clippy-clean and tested on the macOS runner (`device_info_on_this_machine`, `reads_once_and_answers_consistently`, `front_app_off_the_main_thread`, End task refused); the output parsers are tested on every runner (`macos_parse_tests.rs`). Not run on a real Mac.
 - **Accessibility audit (axe + keyboard walk-through)** ✅: found and fixed one real issue: the health ring's segments had `aria-label` without a role, so screen readers ignored the label (axe `aria-prohibited-attr`, serious); they're now `role="img"`. All pages then pass in both themes.
 - **Dependency/licence audit** ✅: `cargo deny check` passes (no advisories, every licence on the allowlist); 48 npm production packages all allowed; 329 crates listed in the notices with 175 distinct licence texts.
-- **Signed release builds** ⚠️ partial: the pipeline signs and verifies when certificates exist; none is configured for this repository, and no release has been cut. Builds are checksummed and will carry Sigstore provenance.
+- **Signed release builds** ⚠️ partial: the pipeline signs and verifies when certificates exist; none is configured for this repository. Builds are checksummed and carry Sigstore provenance (v0.1.0 was released this way, unsigned).
 - **Final SIZE_REPORT per OS/architecture** ✅: six installers, 1.66–2.33 MB each (budget 15 MB): [SIZE_REPORT.md](SIZE_REPORT.md#final-report-every-os-and-architecture-m8-2026-12-12).
 - **Complete docs** ✅: README, ARCHITECTURE, CAPABILITIES, PRIVACY, SECURITY, STATUS, SIZE_REPORT, DEPENDENCIES, THIRD_PARTY_NOTICES.
 
@@ -182,8 +198,9 @@ Overview shows live CPU, memory, storage and battery (once a second, last 60 s a
 ## Known issues
 
 - **Linux and macOS haven't been run on a real desktop.** Every adapter is compiled, linted and tested on GitHub's runners, and the installers are built and measured there, but nobody has launched the UI on a Linux or macOS desktop yet. Start-up, idle CPU and RAM are measured on Windows only.
-- **No signing certificates are configured.** Windows builds are unsigned (SmartScreen warns), macOS builds are ad-hoc signed (Gatekeeper asks). The release workflow signs and verifies as soon as the secrets exist. No release has been cut: that needs a `v*` tag.
-- **Not implemented on any OS (§9 targets):** SMART / drive health, temperatures and fans, Linux restore snapshots (Timeshift/snapper) and fwupd firmware updates. Each is absent rather than faked; nothing shows a made-up value.
+- **No signing certificates are configured.** Windows builds are unsigned (SmartScreen warns), macOS builds are ad-hoc signed (Gatekeeper asks). The release workflow signs and verifies as soon as the secrets exist. v0.1.0 is out unsigned.
+- **Not implemented (§9 targets):** Linux restore snapshots (Timeshift/snapper) and fwupd firmware updates. Linux has no repairs in v1, so there is nothing yet for a snapshot to protect; fwupd would be advisory only. Each is absent rather than faked.
+- **Drive health and temperatures are partial, by design (§9).** Windows reads the drive's health verdict but not its wear or temperature (administrator only). On Linux, `smartctl` usually needs administrator rights to open a disk, so most desktops will see "needs administrator rights" rather than a verdict. Windows' ACPI zones are named by the PC maker's firmware (`CPUZ` is often near the CPU, not in it), and many PCs have none. Only seen on one real PC (Windows); On Linux, `hwmon` and `smartctl` have only run on the CI runner, a VM.
 - **macOS:** Login Items (System Settings › General) aren't counted as startup items, only launch agents; network adapters show no link speed; a battery's time-left updates at most every 30 s.
 - **Linux:** `systemctl --user` needs a desktop session, so audio services outside one show "couldn't be read" with the reason; the radio switches are read from rfkill only, so Wi-Fi turned off in a network manager without an rfkill block isn't recognised as switched off (the link state still shows it isn't connected).
 

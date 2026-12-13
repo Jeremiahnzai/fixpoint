@@ -1,5 +1,5 @@
 import { Moon, Sun } from "lucide-react";
-import { StatusBadge } from "../components/ui/StatusBadge";
+import { cx } from "../lib/cx";
 import { isScanning, useScan } from "./stores/scan";
 import { useSettings } from "./stores/settings";
 import { useResolvedTheme } from "./theme";
@@ -19,7 +19,7 @@ export function TopBar({ title }: { title: string }) {
       <div className="flex items-center gap-2">
         {/* Scan status pill (§7.3). */}
         <span role="status" aria-live="polite">
-          {scanning ? <StatusBadge tone="accent" label={`Scanning ${percent}%`} /> : <StatusBadge tone="na" label="Idle" />}
+          <StatusPill scanning={scanning} label={scanning ? `Scanning ${percent}%` : "Idle"} />
         </span>
         <button
           type="button"
@@ -31,5 +31,25 @@ export function TopBar({ title }: { title: string }) {
         </button>
       </div>
     </header>
+  );
+}
+
+/** Scan status: a breathing dot while idle (ambient, pauses when unused), a bright pulse while scanning. */
+function StatusPill({ scanning, label }: { scanning: boolean; label: string }) {
+  return (
+    <span
+      className={cx(
+        "inline-flex h-7 items-center gap-2 rounded-full border px-3 text-xs font-medium whitespace-nowrap",
+        scanning
+          ? "border-[color-mix(in_oklch,var(--accent)_45%,transparent)] bg-accent-soft text-text shadow-[0_0_14px_-4px_var(--accent)]"
+          : "border-border bg-surface-1 text-text-muted shadow-1",
+      )}
+    >
+      <span aria-hidden className="relative flex size-2">
+        <span className={cx("absolute inset-0 rounded-full", scanning ? "animate-ping bg-accent opacity-60" : "fp-breathe bg-ok")} />
+        <span className={cx("relative size-2 rounded-full", scanning ? "bg-accent" : "bg-ok shadow-[0_0_6px_var(--ok)]")} />
+      </span>
+      <span className="tabular-nums">{label}</span>
+    </span>
   );
 }

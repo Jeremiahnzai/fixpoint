@@ -41,6 +41,7 @@ impl Platform for OtherPlatform {
             memory_total_bytes: common::memory_total(),
             battery_health: Availability::not_supported(NOT_YET),
             network_adapters: Availability::not_supported(NOT_YET),
+            boot_time_unix_s: crate::scan::boot_time(),
         }
     }
 

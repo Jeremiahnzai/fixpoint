@@ -1,4 +1,4 @@
-import { CircleCheck, ScanSearch } from "lucide-react";
+import { CircleCheck, ListChecks, ScanSearch } from "lucide-react";
 import { Card } from "../../components/ui/Card";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { FindingCard } from "../../components/ui/FindingCard";
@@ -18,15 +18,21 @@ function TopIssues() {
   if (!report) {
     return (
       <EmptyState
+        art="radar"
         icon={ScanSearch}
-        message="No issues to show because no scan has run yet."
-        action={{ label: "Run a quick scan", onClick: () => startScanAndShow("quick"), disabledReason: blocked }}
+        title={phase === "starting" || phase === "running" ? "Scanning…" : "Nothing scanned yet"}
+        message={
+          phase === "starting" || phase === "running"
+            ? "Anything that needs attention will be listed here, with the evidence, when the scan ends."
+            : "A quick scan takes under 15 seconds and lists anything that needs attention here, with the evidence."
+        }
+        action={{ label: "Run quick scan", icon: ScanSearch, primary: true, onClick: () => startScanAndShow("quick"), disabledReason: blocked }}
       />
     );
   }
   const top = topIssues(report.findings);
   if (top.length === 0) {
-    return <EmptyState icon={CircleCheck} message="The last scan found no issues." />;
+    return <EmptyState art="clear" icon={CircleCheck} title="All clear" message="The last scan found no issues." />;
   }
   const more = report.findings.length - top.length;
   return (
@@ -46,7 +52,7 @@ function TopIssues() {
 export function IssuesRow() {
   return (
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-[2fr_1fr]">
-      <Card title="Top issues">
+      <Card title="Top issues" icon={ListChecks}>
         <TopIssues />
       </Card>
       <DriversCard />

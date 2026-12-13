@@ -1,7 +1,7 @@
 import { useEffect } from "react";
-import { ArrowRight, Cpu, TriangleAlert } from "lucide-react";
+import { ArrowRight, CircuitBoard, Cpu, TriangleAlert } from "lucide-react";
 import { cx } from "../../lib/cx";
-import { TONE_BG } from "../../lib/status";
+import { TONE_BG, type Tone } from "../../lib/status";
 import { unavailableReason, valueOf } from "../../lib/availability";
 import { NOT_YET } from "../../lib/notYet";
 import { hrefFor } from "../../app/router";
@@ -17,7 +17,7 @@ function Body() {
   const ensure = useDevices((s) => s.ensure);
   const refresh = useDevices((s) => s.refresh);
   useEffect(ensure, [ensure]);
-  if (load.status === "preview") return <EmptyState icon={Cpu} message={NOT_YET.desktopOnly} />;
+  if (load.status === "preview") return <EmptyState art="radar" icon={Cpu} title="Drivers aren't read here" message={NOT_YET.desktopOnly} />;
   if (load.status === "error") {
     return (
       <EmptyState
@@ -43,22 +43,31 @@ function Body() {
   const failing = report.features.filter((f) => f.verdict === "failing").length;
   const counts = countByState(devices);
   const total = counts.reduce((n, c) => n + c.count, 0) || 1;
+  const problems = counts.filter((c) => STATE_TONE[c.kind] === "crit" || STATE_TONE[c.kind] === "warn").reduce((n, c) => n + c.count, 0);
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-baseline gap-2">
-        <span className="font-display text-2xl font-semibold tracking-tight text-text">{devices.length}</span>
-        <span className="text-sm text-text-muted">devices found</span>
+      <div className="flex items-baseline justify-between gap-2">
+        <p className="flex items-baseline gap-2">
+          <span className="font-display text-[2.5rem] leading-10 font-semibold tracking-tight text-text tabular-nums">{devices.length}</span>
+          <span className="text-sm text-text-muted">devices found</span>
+        </p>
+        <StatusBadge tone={problems > 0 ? "warn" : "ok"} label={problems > 0 ? `${problems} need a look` : "No problems"} />
       </div>
-      <ul aria-label="Devices by state" className="flex flex-col gap-3 text-sm">
+      {/* One stacked bar, a 2 px gap between states; the list below carries the numbers. */}
+      <div aria-hidden className="flex h-3 gap-0.5 overflow-hidden rounded-full bg-surface-2">
         {counts.map((c) => (
-          <li key={c.kind} className="flex flex-col gap-1.5">
-            <div className="flex items-center justify-between gap-2">
-              <StatusBadge tone={STATE_TONE[c.kind]} label={c.label} />
-              <span className="font-medium text-text tabular-nums">{c.count}</span>
-            </div>
-            <div aria-hidden className="h-1 overflow-hidden rounded-full bg-surface-2">
-              <div className={cx("h-full rounded-full", TONE_BG[STATE_TONE[c.kind]])} style={{ width: `${(c.count / total) * 100}%` }} />
-            </div>
+          <div
+            key={c.kind}
+            className={cx("h-full first:rounded-l-full last:rounded-r-full", TONE_BG[STATE_TONE[c.kind]])}
+            style={{ width: `${(c.count / total) * 100}%`, boxShadow: glow(STATE_TONE[c.kind]) }}
+          />
+        ))}
+      </div>
+      <ul aria-label="Devices by state" className="flex flex-col gap-1 text-sm">
+        {counts.map((c) => (
+          <li key={c.kind} className="flex h-7 items-center justify-between gap-2">
+            <StatusBadge tone={STATE_TONE[c.kind]} label={c.label} />
+            <span className="font-medium text-text tabular-nums">{c.count}</span>
           </li>
         ))}
       </ul>
@@ -73,10 +82,12 @@ function Body() {
   );
 }
 
+const glow = (tone: Tone) => `0 0 10px -2px var(--${tone === "na" ? "border-strong" : tone})`;
+
 /** Overview row 4: drivers, counted by state (§7.5). */
 export function DriversCard() {
   return (
-    <Card title="Drivers">
+    <Card title="Drivers" icon={CircuitBoard}>
       <Body />
     </Card>
   );

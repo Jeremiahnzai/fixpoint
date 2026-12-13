@@ -1,4 +1,4 @@
-import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import { Lock, PanelLeftClose, PanelLeftOpen, UserRound } from "lucide-react";
 import { cx } from "../lib/cx";
 import { Tooltip } from "../components/ui/Tooltip";
 import { StatusBadge } from "../components/ui/StatusBadge";
@@ -57,10 +57,12 @@ function NavItem({ route, active, collapsed }: { route: RouteDef; active: boolea
       className={cx(
         "fp-btn flex h-9 items-center gap-3 rounded-sm text-sm",
         collapsed ? "justify-center" : "px-3",
-        active ? "bg-accent-soft font-medium text-text" : "text-text-muted hover:text-text",
+        active
+          ? "bg-[linear-gradient(90deg,color-mix(in_oklch,var(--accent)_22%,transparent),color-mix(in_oklch,var(--accent)_6%,transparent))] font-medium text-text shadow-[inset_0_0_0_1px_color-mix(in_oklch,var(--accent)_22%,transparent)]"
+          : "text-text-muted hover:text-text",
       )}
     >
-      {active && <span aria-hidden className="absolute inset-y-2 left-0 w-[3px] rounded-r-full bg-accent shadow-[0_0_10px_var(--accent-glow)]" />}
+      {active && <span aria-hidden className="absolute inset-y-1.5 left-0 w-[3px] rounded-r-full bg-accent shadow-[0_0_12px_var(--accent),0_0_4px_var(--accent)]" />}
       <Icon aria-hidden className={cx("size-4 shrink-0", active && "text-accent")} />
       {!collapsed && <span className="truncate">{route.title}</span>}
     </a>
@@ -78,19 +80,46 @@ function PrivilegeBadge() {
     case "error":
       return <StatusBadge tone="warn" label="Status unknown" className="self-start" />;
     case "ready":
-      return (
-        <StatusBadge
-          tone="accent"
-          label={appInfo.info.privilege === "readOnly" ? "Read-only" : "Standard user"}
-          className="self-start"
+      return appInfo.info.privilege === "readOnly" ? (
+        <PrivilegePill
+          readOnly
+          label="Read-only"
+          tip="This build only reads your system. It can't change settings or run repairs that need administrator rights."
+        />
+      ) : (
+        <PrivilegePill
+          label="Standard user"
+          tip="FixPoint runs without administrator rights. Anything that needs them asks you first, every time."
         />
       );
   }
 }
 
+/** Amber lock pill for read-only builds, quiet pill otherwise; the tooltip says what it means. */
+function PrivilegePill({ label, tip, readOnly = false }: { label: string; tip: string; readOnly?: boolean }) {
+  const Icon = readOnly ? Lock : UserRound;
+  return (
+    <Tooltip content={tip} side="top">
+      <span
+        tabIndex={0}
+        className={cx(
+          "inline-flex h-6 items-center gap-1.5 rounded-full border px-2.5 text-xs font-medium whitespace-nowrap",
+          readOnly
+            ? "border-[color-mix(in_oklch,var(--warn)_45%,transparent)] bg-[color-mix(in_oklch,var(--warn)_12%,var(--sidebar))] text-text shadow-[0_0_12px_-4px_var(--warn)]"
+            : "border-border bg-surface-2 text-text-muted",
+        )}
+      >
+        <Icon aria-hidden strokeWidth={2} className={cx("size-3", readOnly ? "text-warn" : "text-text-faint")} />
+        {label}
+        <span className="sr-only">. {tip}</span>
+      </span>
+    </Tooltip>
+  );
+}
+
 function Logo() {
   return (
-    <svg viewBox="0 0 24 24" aria-hidden className="size-7 shrink-0 drop-shadow-[0_0_8px_var(--accent-glow)]">
+    <svg viewBox="0 0 24 24" aria-hidden className="size-7 shrink-0 drop-shadow-[0_0_10px_var(--accent)]">
       <rect x="1" y="1" width="22" height="22" rx="6" fill="var(--accent-soft)" stroke="var(--accent)" strokeWidth="1.5" />
       <circle cx="12" cy="12" r="3" fill="var(--accent)" />
       <path d="M12 5v3M12 16v3M5 12h3M16 12h3" stroke="var(--accent)" strokeWidth="1.5" strokeLinecap="round" />

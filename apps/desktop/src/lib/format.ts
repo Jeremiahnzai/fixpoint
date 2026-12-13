@@ -37,6 +37,17 @@ export function duration(seconds: number): string {
   return m === 0 ? `${h} h` : `${h} h ${m} min`;
 }
 
+/** Seconds since boot → "3 d 4 h" / "4 h 12 min" / "12 min". */
+export function uptime(seconds: number): string {
+  const s = Math.max(0, seconds);
+  const days = Math.floor(s / 86_400);
+  if (days > 0) {
+    const h = Math.floor((s % 86_400) / 3600);
+    return h === 0 ? `${days} d` : `${days} d ${h} h`;
+  }
+  return duration(s);
+}
+
 export function percent(n: number): string {
   return `${Math.round(n)}%`;
 }

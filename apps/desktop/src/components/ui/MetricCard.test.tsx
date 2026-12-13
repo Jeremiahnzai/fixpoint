@@ -49,4 +49,22 @@ describe("MetricCard", () => {
     expect(container.querySelector('[style*="width: 80%"]')).toBeTruthy();
     expect(screen.getByText("Health 91%")).toBeTruthy();
   });
+
+  it("never draws a critical reading in the calm colour: the state chip and value turn red", () => {
+    render(
+      <MetricCard
+        label="Storage"
+        color="var(--blue)"
+        reading={{ kind: "value", data: 3.2 }}
+        unit="GB free"
+        meter={0.99}
+        state={{ tone: "crit", label: "Critically low space" }}
+      />,
+    );
+    expect(screen.getByText("Critically low space")).toBeTruthy();
+    expect(screen.getByText("3.2").className).toContain("text-crit");
+    const card = screen.getByText("Critically low space").closest("section");
+    expect(card?.getAttribute("style")).toContain("--metric: var(--crit)");
+  });
 });
+

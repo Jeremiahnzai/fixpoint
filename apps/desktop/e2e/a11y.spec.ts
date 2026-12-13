@@ -28,6 +28,8 @@ async function audit(page: Page, label: string) {
 
 for (const scheme of ["light", "dark"] as const) {
   test(`every page passes axe (WCAG 2.2 AA), ${scheme} theme`, async ({ page }) => {
+    // Seven pages, each audited by axe after its entrance animations settle: more than the 30 s default.
+    test.setTimeout(60_000);
     await page.emulateMedia({ colorScheme: scheme });
     await page.goto("/");
     // With a finished scan, Diagnostics and Reports show their full content.

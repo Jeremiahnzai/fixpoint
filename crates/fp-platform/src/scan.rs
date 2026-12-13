@@ -167,3 +167,29 @@ pub(crate) fn uptime() -> Availability<u64> {
         Err(e) => Availability::Error(e.to_string()),
     }
 }
+
+/// When the OS last started, in Unix seconds: the clock now minus the uptime the OS reports.
+pub(crate) fn boot_time() -> Availability<u32> {
+    let Ok(now) = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH) else {
+        return Availability::Error("The system clock is set before 1970".into());
+    };
+    match uptime() {
+        Availability::Value(up) => u32::try_from(now.as_secs().saturating_sub(up))
+            .map_or_else(|_| Availability::Error("The boot time is out of range".into()), Availability::Value),
+        Availability::NotSupported { reason } => Availability::NotSupported { reason },
+        Availability::PermissionRequired => Availability::PermissionRequired,
+        Availability::Error(e) => Availability::Error(e),
+    }
+}
+
+#[cfg(test)]
+mod boot_tests {
+    #[test]
+    fn boot_time_is_in_the_past() {
+        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs();
+        match super::boot_time() {
+            fp_model::Availability::Value(b) => assert!(u64::from(b) <= now && u64::from(b) > 1_000_000_000),
+            other => panic!("boot time unavailable on the CI runner: {other:?}"),
+        }
+    }
+}

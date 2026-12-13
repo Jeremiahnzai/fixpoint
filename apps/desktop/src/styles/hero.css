@@ -1,0 +1,148 @@
+/* Overview's signature pieces: the hero (mesh, dots, chips, call-to-action button), the health ring's
+   scan beam and the always-on "ambient" loops. Imported by index.css. Transform and opacity only (§7.6). */
+
+@layer components {
+  /* Overview hero: a slowly drifting gradient mesh (deep navy → teal) under a faint dot grid. */
+  .fp-hero {
+    overflow: hidden;
+    isolation: isolate;
+  }
+  .fp-hero-mesh {
+    position: absolute;
+    inset: -30%;
+    z-index: -1;
+    pointer-events: none;
+    background:
+      radial-gradient(35% 45% at 72% 30%, var(--mesh-a), transparent 70%),
+      radial-gradient(40% 50% at 25% 75%, var(--mesh-b), transparent 70%);
+    animation: fp-drift 48s ease-in-out infinite alternate;
+  }
+  .fp-hero-dots {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background: radial-gradient(var(--mesh-dot) 1px, transparent 1.5px) 0 0 / 18px 18px;
+    mask-image: linear-gradient(100deg, transparent 20%, black 70%);
+  }
+
+  /* The main call to action: gradient fill, outer glow, and a light sweep on hover. */
+  .fp-cta {
+    overflow: hidden;
+    color: var(--accent-fg);
+    background: linear-gradient(135deg, color-mix(in oklch, var(--accent) 80%, white), var(--accent) 45%, color-mix(in oklch, var(--accent) 75%, var(--blue)));
+    box-shadow:
+      inset 0 1px 0 oklch(1 0 0 / 0.35),
+      0 0 0 1px var(--accent-glow),
+      0 8px 28px -6px var(--accent-glow),
+      0 0 40px -10px var(--accent);
+  }
+  .fp-cta::after {
+    content: "";
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 45%;
+    background: linear-gradient(100deg, transparent, oklch(1 0 0 / 0.45), transparent);
+    transform: translateX(-120%) skewX(-18deg);
+    pointer-events: none;
+  }
+  .fp-cta:hover:not(:disabled)::after {
+    animation: fp-shine 850ms var(--ease) 1;
+  }
+  .fp-cta:disabled {
+    box-shadow: none;
+  }
+
+  /* A translucent button that sits on the hero's mesh. */
+  .fp-glass-btn {
+    border: 1px solid var(--border-strong);
+    background: color-mix(in oklch, var(--surface-2) 55%, transparent);
+    box-shadow: inset 0 1px 0 var(--highlight);
+  }
+  @supports (backdrop-filter: blur(1px)) {
+    .fp-glass-btn {
+      backdrop-filter: blur(10px);
+    }
+  }
+
+  /* Chips on the hero: icon + short fact. */
+  .fp-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 28px;
+    padding: 0 10px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: color-mix(in oklch, var(--surface-2) 70%, transparent);
+    font-size: var(--text-xs);
+    color: var(--text-muted);
+    white-space: nowrap;
+  }
+}
+
+/* Hero mesh: a slow drift, transform only. */
+@keyframes fp-drift {
+  to {
+    transform: translate3d(6%, -4%, 0) rotate(8deg);
+  }
+}
+
+@keyframes fp-shine {
+  to {
+    transform: translateX(320%) skewX(-18deg);
+  }
+}
+
+@keyframes fp-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Unscanned ring segments and the idle status dot: a slow breath. */
+@keyframes fp-breathe {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@keyframes fp-breathe-dot {
+  50% {
+    opacity: 0.4;
+    transform: scale(0.7);
+  }
+}
+
+/* A light beam circling the health ring while a scan runs. */
+.fp-beam {
+  animation: fp-spin 1.6s linear infinite;
+}
+
+.fp-pulse {
+  animation: fp-breathe 3.2s ease-in-out infinite;
+}
+
+.fp-breathe {
+  animation: fp-breathe-dot 2.8s ease-in-out infinite;
+}
+
+/* Ambient (always-on) animations pause while the window is hidden, unfocused or untouched for a while
+   (src/app/ambient.ts), so an idle FixPoint draws no frames (idle CPU budget, §8). */
+:root[data-ambient="off"] .fp-hero-mesh,
+:root[data-ambient="off"] .fp-pulse,
+:root[data-ambient="off"] .fp-breathe {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fp-beam,
+  .fp-cta::after {
+    display: none;
+  }
+  .fp-hero-mesh,
+  .fp-pulse,
+  .fp-breathe {
+    animation: none;
+  }
+}

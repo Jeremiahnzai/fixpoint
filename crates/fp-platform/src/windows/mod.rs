@@ -55,6 +55,7 @@ impl Platform for WindowsPlatform {
             memory_total_bytes: common::memory_total(),
             battery_health,
             network_adapters: wmi.network_adapters,
+            boot_time_unix_s: crate::scan::boot_time(),
         }
     }
 

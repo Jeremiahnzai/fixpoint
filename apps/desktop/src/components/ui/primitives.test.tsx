@@ -73,18 +73,27 @@ describe("ProgressRow", () => {
 });
 
 describe("Sparkline", () => {
-  it("draws no line or area for fewer than two samples", () => {
+  it("draws no line for fewer than two samples and says it's still collecting", () => {
     const { container } = render(<Sparkline values={[5]} />);
     expect(container.querySelectorAll("path")).toHaveLength(0);
+    expect(container.textContent).toContain("Collecting readings");
   });
 
-  it("draws a 1.5px stroke over a gradient area that fades from 18% to 0 (about 8% on average)", () => {
+  it("draws a smooth 2px line over a gradient area that fades to transparent", () => {
     const { container } = render(<Sparkline values={[1, 5, 3]} />);
     const [area, line] = container.querySelectorAll("path");
     const gradient = container.querySelector("linearGradient");
     expect(area?.getAttribute("fill")).toBe(`url(#${gradient?.id})`);
     const stops = [...(gradient?.querySelectorAll("stop") ?? [])].map((s) => s.getAttribute("stop-opacity"));
-    expect(stops).toEqual(["0.18", "0"]);
-    expect(line?.getAttribute("stroke-width")).toBe("1.5");
+    expect(stops).toEqual(["0.32", "0"]);
+    expect(line?.getAttribute("stroke-width")).toBe("2");
+    expect(line?.getAttribute("d")).toContain("C");
+  });
+
+  it("spreads the samples it has across the full width (no invented padding)", () => {
+    const { container } = render(<Sparkline values={[1, 5, 3]} />);
+    const d = container.querySelectorAll("path")[1]?.getAttribute("d") ?? "";
+    expect(d.startsWith("M0.00,")).toBe(true);
+    expect(d).toMatch(/300\.00,[\d.]+$/);
   });
 });

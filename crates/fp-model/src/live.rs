@@ -137,6 +137,9 @@ pub struct DeviceInfo {
     pub memory_total_bytes: Availability<f64>,
     pub battery_health: Availability<BatteryHealth>,
     pub network_adapters: Availability<Vec<NetworkAdapter>>,
+    /// When the OS last started, in Unix seconds (now minus the uptime the OS reports).
+    /// The UI derives uptime from it, so the value stays right however long it's cached.
+    pub boot_time_unix_s: Availability<u32>,
 }
 
 impl DeviceInfo {
@@ -155,6 +158,7 @@ impl DeviceInfo {
             memory_total_bytes: Availability::Error(e()),
             battery_health: Availability::Error(e()),
             network_adapters: Availability::Error(e()),
+            boot_time_unix_s: Availability::Error(e()),
         }
     }
 }

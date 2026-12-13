@@ -1,5 +1,6 @@
 import { Suspense, useEffect } from "react";
 import { PageSkeleton } from "../components/ui/Skeleton";
+import { useAmbientMotion } from "./ambient";
 import { ErrorBoundary } from "./ErrorBoundary";
 import { RestartBanner } from "./RestartBanner";
 import { findRoute } from "./routes";
@@ -11,6 +12,7 @@ export function Shell() {
   const path = useRouter((s) => s.path);
   const route = findRoute(path);
   const Page = route.page;
+  useAmbientMotion();
 
   useEffect(() => {
     document.title = `${route.title} · FixPoint`;
@@ -31,7 +33,7 @@ export function Shell() {
       <Sidebar activePath={route.path} />
       {/* One scroll area; the top bar stays pinned over it with a blurred, translucent background. */}
       <div className="relative min-w-0 flex-1 overflow-y-auto">
-        {route.path === "/" && <div aria-hidden className="fp-atmosphere" />}
+        <div aria-hidden className="fp-atmosphere" />
         <TopBar title={route.title} />
         <main id="main" tabIndex={-1} className="relative focus:outline-none">
           <div className="mx-auto w-full max-w-[1280px] px-6 pt-6 pb-10">

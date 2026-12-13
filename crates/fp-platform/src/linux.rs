@@ -48,6 +48,7 @@ impl Platform for LinuxPlatform {
             memory_total_bytes: common::memory_total(),
             battery_health: battery_health(),
             network_adapters: Availability::Value(adapters()),
+            boot_time_unix_s: crate::scan::boot_time(),
         }
     }
 

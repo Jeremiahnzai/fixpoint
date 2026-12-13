@@ -29,6 +29,18 @@ const GB = 1024 ** 3;
 
 const APP: AppInfo = { name: "FixPoint", version: "0.1.0", os: "windows", arch: "x86_64", privilege: "standardUser", build: "debug" };
 
+/** Screenshot knobs in localStorage: `fixpoint.mock.scenario` = "stressed" (full disk, worn battery,
+ *  busy CPU) and `fixpoint.mock.backlog` = how many seconds of history the first message carries. */
+function knob(key: string): string | null {
+  try {
+    return localStorage.getItem(`fixpoint.mock.${key}`);
+  } catch {
+    return null;
+  }
+}
+const STRESSED = knob("scenario") === "stressed";
+const BACKLOG = Math.min(60, Math.max(0, Number(knob("backlog") ?? 60)));
+
 const DEVICE: DeviceInfo = {
   hostName: value("TEST-PC"),
   manufacturer: value("Contoso"),
@@ -39,21 +51,26 @@ const DEVICE: DeviceInfo = {
   logicalCores: value(8),
   physicalCores: value(4),
   memoryTotalBytes: value(16 * GB),
-  batteryHealth: { kind: "notSupported", data: { reason: "No battery detected" } },
+  batteryHealth: STRESSED
+    ? value({ healthPercent: 64, designCapacity: 57_000, fullChargeCapacity: 36_480, unit: "mWh", cycleCount: 812 })
+    : { kind: "notSupported", data: { reason: "No battery detected" } },
   networkAdapters: value([{ name: "Wi-Fi", description: "Contoso Wireless", kind: "wifi" as const, connected: true, linkMbps: 433 }]),
+  bootTimeUnixS: value(Math.floor(Date.now() / 1000) - (3 * 86_400 + 4 * 3600 + 12 * 60)),
 };
 
 /** Deterministic but lively readings: a few overlapping waves, so charts have shape. */
 function sample(t: number): MetricsSample {
   const s = t / 1000;
-  const cpu = 14 + 7 * Math.sin(s / 4) + 4 * Math.sin(s * 1.7) + 3 * Math.max(0, Math.sin(s / 2.3)) ** 6 * 6;
+  const cpu = (STRESSED ? 78 : 14) + 7 * Math.sin(s / 4) + 4 * Math.sin(s * 1.7) + 3 * Math.max(0, Math.sin(s / 2.3)) ** 6 * 6;
   const used = (7.2 + 0.25 * Math.sin(s / 9) + 0.08 * Math.sin(s * 1.3)) * GB;
   return {
     tMs: t,
     cpuPercent: value(Math.max(1, Math.min(100, cpu))),
     memory: value({ usedBytes: used, totalBytes: 16 * GB, availableBytes: 16 * GB - used }),
-    storage: value({ mount: "C:\\", totalBytes: 476 * GB, availableBytes: 120 * GB }),
-    battery: { kind: "notSupported", data: { reason: "No battery detected" } },
+    storage: value({ mount: "C:\\", totalBytes: 476 * GB, availableBytes: (STRESSED ? 3.2 : 120) * GB }),
+    battery: STRESSED
+      ? value({ percent: 72, charging: false, powerSource: "battery" as const, secondsRemaining: 7_800 })
+      : { kind: "notSupported", data: { reason: "No battery detected" } },
     network: value({ rxBytesPerS: 12_000, txBytesPerS: 3_000 }),
   };
 }
@@ -167,7 +184,7 @@ function handle(cmd: string, args: Args): unknown {
     case "subscribe_live": {
       const t0 = Date.now();
       // Like the real ring buffer: the last minute arrives at once.
-      ch?.onmessage({ kind: "backlog", samples: Array.from({ length: 60 }, (_, i) => sample(t0 - (60 - i) * 1000)) });
+      ch?.onmessage({ kind: "backlog", samples: Array.from({ length: BACKLOG }, (_, i) => sample(t0 - (BACKLOG - i) * 1000)) });
       timers.push(window.setInterval(() => ch?.onmessage({ kind: "sample", sample: sample(Date.now()) }), 1000));
       return 1;
     }

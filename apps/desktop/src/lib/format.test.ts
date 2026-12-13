@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bitRate, duration, gb, linkSpeed, percent, shortCpuName } from "./format";
+import { bitRate, duration, gb, linkSpeed, percent, shortCpuName, uptime } from "./format";
 
 describe("format", () => {
   it("formats binary gigabytes like Windows", () => {
@@ -35,5 +35,14 @@ describe("format", () => {
     expect(shortCpuName("Intel(R) Core(TM) i7-8650U CPU @ 1.90GHz")).toBe("Intel Core i7-8650U");
     expect(shortCpuName("AMD Ryzen 7 5800H with Radeon Graphics")).toBe("AMD Ryzen 7 5800H with Radeon Graphics");
     expect(shortCpuName("Apple M2")).toBe("Apple M2");
+  });
+});
+
+describe("uptime", () => {
+  it("uses days once a day has passed", () => {
+    expect(uptime(3 * 86_400 + 4 * 3600 + 720)).toBe("3 d 4 h");
+    expect(uptime(2 * 86_400 + 60)).toBe("2 d");
+    expect(uptime(4 * 3600 + 720)).toBe("4 h 12 min");
+    expect(uptime(600)).toBe("10 min");
   });
 });

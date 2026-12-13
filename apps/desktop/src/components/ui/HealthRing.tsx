@@ -1,6 +1,7 @@
 import type { Grade } from "../../lib/bindings";
 import { cx } from "../../lib/cx";
 import { gradeLabel, gradeTone, TONE_TEXT } from "../../lib/status";
+import { ScanBeam, SegmentTip } from "./HealthRingParts";
 import { Tooltip } from "./Tooltip";
 
 export interface RingSegment {
@@ -9,104 +10,124 @@ export interface RingSegment {
   grade: Grade | null;
   /** Top reasons for this category's grade, shown on hover/focus. */
   reasons: string[];
+  /** While a scan runs: whether this category's checks have finished (graded only at the end). */
+  scan?: "pending" | "checked";
 }
 
 interface HealthRingProps {
   segments: readonly RingSegment[];
   overall: Grade | null;
+  /** A scan is running: a beam circles the ring and segments fill as their checks finish. */
+  scanning?: boolean;
+  /** Changes when a new result arrives, so the segments draw in again (clockwise). */
+  drawKey?: string | number;
   size?: number;
 }
 
-const R = 50;
-const STROKE = 9;
+const C = 100;
+const R = 80;
+const STROKE = 14;
 const CIRC = 2 * Math.PI * R;
 /** Visible gap between segments (round caps eat STROKE/2 on each side, so it's added back). */
-const GAP = 4;
+const GAP = 5;
+
+/** A word that fits inside the ring at its size. */
+function wordSize(word: string): string {
+  if (word.length <= 8) return "text-[1.75rem] leading-8";
+  if (word.length <= 9) return "text-xl";
+  return "text-lg";
+}
 
 /**
- * One segment per category, coloured by grade, settling into place on first draw. A soft glow in the
- * grade's colour sits behind it. The centre shows a word, never a percentage (§7.4).
+ * One thick segment per category, coloured by grade with a soft glow, drawing in clockwise. Unscanned
+ * segments are a dim track that breathes slowly. The centre shows a word, never a percentage (§7.4).
  */
-export function HealthRing({ segments, overall, size = 120 }: HealthRingProps) {
+export function HealthRing({ segments, overall, scanning = false, drawKey, size = 196 }: HealthRingProps) {
   const slot = CIRC / Math.max(segments.length, 1);
   const dash = Math.max(slot - GAP - STROKE, 0.5);
   const tone = gradeTone(overall);
+  const checked = segments.filter((s) => s.scan === "checked").length;
+  const word = scanning ? "Scanning" : gradeLabel(overall);
+  const caption = scanning ? `${checked} of ${segments.length} checked` : overall ? "Overall" : "Run a scan to grade";
+
+  const arc = (i: number) => ({
+    cx: C,
+    cy: C,
+    r: R,
+    fill: "none",
+    strokeWidth: STROKE,
+    strokeLinecap: "round" as const,
+    strokeDasharray: `${dash} ${CIRC - dash}`,
+    strokeDashoffset: -(i * slot + (GAP + STROKE) / 2),
+  });
+  const colourOf = (s: RingSegment) =>
+    scanning ? (s.scan === "checked" ? "var(--accent)" : "var(--surface-2)") : s.grade ? `var(--${gradeTone(s.grade)})` : "var(--na)";
+
   return (
     <div className="relative shrink-0" style={{ width: size, height: size }}>
-      {overall && (
-        <div
-          aria-hidden
-          className="absolute -inset-4 rounded-full"
-          style={{ background: `radial-gradient(circle, color-mix(in oklch, var(--${tone}) 22%, transparent) 30%, transparent 70%)` }}
-        />
-      )}
+      <div
+        aria-hidden
+        className="absolute -inset-6 rounded-full"
+        style={{
+          background: `radial-gradient(circle, color-mix(in oklch, var(--${scanning ? "accent" : tone}) ${overall || scanning ? 20 : 8}%, transparent) 35%, transparent 70%)`,
+        }}
+      />
       <svg
-        viewBox="0 0 120 120"
+        viewBox="0 0 200 200"
         width={size}
         height={size}
         role="group"
-        aria-label={`Overall health: ${gradeLabel(overall)}`}
+        aria-label={scanning ? `Scan running: ${checked} of ${segments.length} categories checked` : `Overall health: ${gradeLabel(overall)}`}
         className="relative -rotate-90"
       >
-        <circle cx={60} cy={60} r={59} fill="none" stroke="var(--border)" strokeWidth={1} />
-        <circle cx={60} cy={60} r={R} fill="none" stroke="var(--surface-2)" strokeWidth={STROKE} />
-        <circle cx={60} cy={60} r={R - 9} fill="none" stroke="var(--border)" strokeWidth={1} strokeDasharray="1 3" />
-        {/* Keyed on the grade so the segments draw in again when a new result arrives. */}
-        <g key={overall ?? "none"}>
-          {segments.map((s, i) => (
-            <Tooltip key={s.id} content={<SegmentTip segment={s} />}>
-              <circle
-                tabIndex={0}
-                role="img"
-                aria-label={`${s.label}: ${gradeLabel(s.grade)}`}
-                cx={60}
-                cy={60}
-                r={R}
-                fill="none"
-                stroke={`var(--${gradeTone(s.grade)})`}
-                strokeOpacity={s.grade ? 1 : 0.4}
-                strokeWidth={STROKE}
-                strokeLinecap="round"
-                strokeDasharray={`${dash} ${CIRC - dash}`}
-                strokeDashoffset={-(i * slot + (GAP + STROKE) / 2)}
-                className="[transform-box:view-box] origin-center animate-[fp-segment-in_520ms_var(--ease)_backwards]"
-                style={{ animationDelay: `${i * 55}ms` }}
-              />
-            </Tooltip>
-          ))}
+        <circle cx={C} cy={C} r={98} fill="none" stroke="var(--border)" strokeWidth={1} />
+        <circle cx={C} cy={C} r={R - STROKE / 2 - 8} fill="none" stroke="var(--border)" strokeWidth={1} strokeDasharray="1 4" />
+        {/* Soft glow: a blurred copy of the coloured segments, painted once. */}
+        {!scanning && overall && (
+          <g key={`glow-${drawKey ?? overall}`} aria-hidden className="opacity-60 blur-[6px]">
+            {segments.map((s, i) =>
+              s.grade ? <circle key={s.id} {...arc(i)} stroke={colourOf(s)} className="animate-[fp-fade_600ms_var(--ease)_backwards]" style={{ animationDelay: `${i * 60 + 150}ms` }} /> : null,
+            )}
+          </g>
+        )}
+        <g key={scanning ? "scan" : (drawKey ?? overall ?? "none")}>
+          {segments.map((s, i) => {
+            const dim = scanning ? s.scan !== "checked" : !s.grade;
+            return (
+              <Tooltip key={s.id} content={<SegmentTip segment={s} scanning={scanning} />}>
+                <circle
+                  tabIndex={0}
+                  role="img"
+                  aria-label={`${s.label}: ${scanning ? (s.scan === "checked" ? "Checked" : "Checking") : gradeLabel(s.grade)}`}
+                  {...arc(i)}
+                  stroke={colourOf(s)}
+                  strokeOpacity={dim ? (scanning ? 1 : 0.28) : 1}
+                  className={cx(
+                    "[transform-box:view-box] origin-center",
+                    dim && !scanning ? "fp-pulse" : "animate-[fp-segment-in_520ms_var(--ease)_backwards]",
+                  )}
+                  style={dim && !scanning ? { animationDelay: `${i * 300}ms` } : { animationDelay: `${i * 60}ms` }}
+                />
+              </Tooltip>
+            );
+          })}
         </g>
       </svg>
-      <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
+      {scanning && <ScanBeam />}
+      <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-0.5 px-10 text-center">
         <span
           className={cx(
-            "font-display leading-tight font-semibold",
-            gradeLabel(overall).length > 9 ? "text-sm" : "text-base",
-            overall ? TONE_TEXT[tone] : "text-text-muted",
+            "font-display font-semibold tracking-tight",
+            wordSize(word),
+            scanning ? "text-accent" : overall ? TONE_TEXT[tone] : "text-text",
           )}
         >
-          {gradeLabel(overall)}
+          {word}
         </span>
-        <span className="text-xs font-medium tracking-wider text-text-faint uppercase">Overall</span>
+        <span className={cx("text-xs", overall || scanning ? "font-medium tracking-wider text-text-faint uppercase" : "text-text-muted")}>
+          {caption}
+        </span>
       </div>
-    </div>
-  );
-}
-
-function SegmentTip({ segment }: { segment: RingSegment }) {
-  return (
-    <div className="flex flex-col gap-1">
-      <span className="font-medium">
-        {segment.label} · {gradeLabel(segment.grade)}
-      </span>
-      {segment.reasons.length === 0 ? (
-        <span className="text-text-muted">No findings in this category.</span>
-      ) : (
-        <ul className="list-disc pl-4 text-text-muted">
-          {segment.reasons.slice(0, 3).map((r) => (
-            <li key={r}>{r}</li>
-          ))}
-        </ul>
-      )}
     </div>
   );
 }

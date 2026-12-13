@@ -319,6 +319,11 @@ export type DeviceInfo_Deserialize = {
 	memoryTotalBytes: Availability<number | null>,
 	batteryHealth: Availability<BatteryHealth_Deserialize>,
 	networkAdapters: Availability<NetworkAdapter_Deserialize[]>,
+	/**
+	 *  When the OS last started, in Unix seconds (now minus the uptime the OS reports).
+	 *  The UI derives uptime from it, so the value stays right however long it's cached.
+	 */
+	bootTimeUnixS: Availability<number>,
 };
 
 /**  Mostly static facts about the machine. Gathered on demand, never sampled. */
@@ -334,6 +339,11 @@ export type DeviceInfo_Serialize = {
 	memoryTotalBytes: Availability<number | null>,
 	batteryHealth: Availability<BatteryHealth_Serialize>,
 	networkAdapters: Availability<NetworkAdapter_Serialize[]>,
+	/**
+	 *  When the OS last started, in Unix seconds (now minus the uptime the OS reports).
+	 *  The UI derives uptime from it, so the value stays right however long it's cached.
+	 */
+	bootTimeUnixS: Availability<number>,
 };
 
 /**

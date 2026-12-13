@@ -16,9 +16,23 @@ describe("HealthRing", () => {
     expect(container.textContent).not.toMatch(/%/);
   });
 
-  it("says Not scanned when there is no grade", () => {
+  it("says Not scanned, and how to get a grade, when there is none", () => {
     render(<HealthRing segments={segments} overall={null} />);
     expect(screen.getByText("Not scanned")).toBeTruthy();
+    expect(screen.getByText("Run a scan to grade")).toBeTruthy();
+  });
+
+  it("while scanning, counts checked categories instead of showing a grade", () => {
+    const scanning = [
+      { id: "a", label: "Storage", grade: null, reasons: [], scan: "checked" as const },
+      { id: "b", label: "Memory", grade: null, reasons: [], scan: "pending" as const },
+    ];
+    const { container } = render(<HealthRing segments={scanning} overall={null} scanning />);
+    expect(screen.getByText("Scanning")).toBeTruthy();
+    expect(screen.getByText("1 of 2 checked")).toBeTruthy();
+    expect(screen.getByLabelText("Storage: Checked")).toBeTruthy();
+    expect(screen.getByLabelText("Memory: Checking")).toBeTruthy();
+    expect(container.querySelector(".fp-beam")).not.toBeNull();
   });
 
   it("gives every segment an accessible, focusable label", () => {

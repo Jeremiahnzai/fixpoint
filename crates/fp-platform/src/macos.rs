@@ -59,6 +59,7 @@ impl Platform for MacPlatform {
             battery_health: battery_health(),
             network_adapters: profiler(&["SPNetworkDataType"])
                 .map_or_else(Availability::Error, |v| Availability::Value(parse::network_adapters(&v))),
+            boot_time_unix_s: crate::scan::boot_time(),
         }
     }
 

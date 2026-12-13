@@ -81,7 +81,7 @@ describe("Sparkline", () => {
 
   it("draws a smooth 2px line over a gradient area that fades to transparent", () => {
     const { container } = render(<Sparkline values={[1, 5, 3]} />);
-    const [area, line] = container.querySelectorAll("path");
+    const [area, , line] = container.querySelectorAll("path");
     const gradient = container.querySelector("linearGradient");
     expect(area?.getAttribute("fill")).toBe(`url(#${gradient?.id})`);
     const stops = [...(gradient?.querySelectorAll("stop") ?? [])].map((s) => s.getAttribute("stop-opacity"));
@@ -92,7 +92,7 @@ describe("Sparkline", () => {
 
   it("spreads the samples it has across the full width (no invented padding)", () => {
     const { container } = render(<Sparkline values={[1, 5, 3]} />);
-    const d = container.querySelectorAll("path")[1]?.getAttribute("d") ?? "";
+    const d = container.querySelectorAll("path")[2]?.getAttribute("d") ?? "";
     expect(d.startsWith("M0.00,")).toBe(true);
     expect(d).toMatch(/300\.00,[\d.]+$/);
   });

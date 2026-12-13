@@ -122,16 +122,18 @@
   animation: fp-spin 1.6s linear infinite;
 }
 
+/* Breaths play a few times and stop. Measured in the app, any never-ending loop (even a GPU-composited
+   one) kept WebView2 drawing 60 frames a second: about 5 % CPU while the window was in use. */
 .fp-pulse {
-  animation: fp-breathe 3.2s ease-in-out infinite;
+  animation: fp-breathe 3.2s ease-in-out 3;
 }
 
 .fp-breathe {
-  animation: fp-breathe-dot 2.8s ease-in-out infinite;
+  animation: fp-breathe-dot 2.8s ease-in-out 3;
 }
 
-/* Ambient (looping) animations pause while the window is hidden, unfocused or untouched for a while
-   (src/app/ambient.ts), so an idle FixPoint draws no frames (idle CPU budget, §8). */
+/* Ambient animations also wait while the window is hidden, unfocused or untouched for a while
+   (src/app/ambient.ts): they play when someone is there to see them. */
 :root[data-ambient="off"] .fp-pulse,
 :root[data-ambient="off"] .fp-breathe {
   animation-play-state: paused;

@@ -54,6 +54,17 @@ export function Sparkline({ values, capacity = 60, min, max, className }: Sparkl
           </linearGradient>
         </defs>
         <path d={area} fill={`url(#${gradientId})`} />
+        {/* Glow: a wide faint stroke under the line. A blur filter would re-blur on every 1 Hz update. */}
+        <path
+          d={line}
+          fill="none"
+          stroke="currentColor"
+          strokeOpacity={0.14}
+          strokeWidth={7}
+          strokeLinejoin="round"
+          strokeLinecap="round"
+          vectorEffect="non-scaling-stroke"
+        />
         <path
           d={line}
           fill="none"
@@ -62,7 +73,6 @@ export function Sparkline({ values, capacity = 60, min, max, className }: Sparkl
           strokeLinejoin="round"
           strokeLinecap="round"
           vectorEffect="non-scaling-stroke"
-          style={{ filter: "drop-shadow(0 2px 6px color-mix(in oklch, currentColor 45%, transparent))" }}
         />
       </svg>
       {/* The end dot lives outside the stretched SVG so it stays round. */}

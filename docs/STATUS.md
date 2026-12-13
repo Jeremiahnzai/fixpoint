@@ -2,7 +2,7 @@
 
 Legend: **Implemented** · **Partial** · **Not started** · **Not supported** (platform can't do it) · **Not tested** (code exists but hasn't been built or run on that OS).
 
-Current milestone: **Post-v1: §9 gaps (drive health, temperatures, fwupd). Done (2026-12-13).** v0.1.0 was released on 2026-12-12 (M8); v0.2.0, with this work, is a draft release (2026-12-13). What remains is listed under Known issues: signing certificates, real-desktop runs on Linux and macOS, and Linux restore snapshots.
+Current milestone: **Post-v1: §9 gaps (drive health, temperatures, fwupd). Done (2026-12-13).** v0.1.0 was released on 2026-12-12 (M8); v0.2.0, with this work, was released on 2026-12-13. What remains is listed under Known issues: signing certificates, real-desktop runs on Linux and macOS, and Linux restore snapshots.
 
 ## Post-v1: drive health, temperatures and fwupd (§9)
 
@@ -35,7 +35,7 @@ Real machine (HP laptop, Windows x64, read-only, CI build of 736c268): the Quick
 | H3 source scan: only three files may start a process, and no file names a shell | Implemented (CI on all three OSes) | ✓ | ✓ |
 | Installers per OS/arch, each with the 15 MB budget enforced | x64 + arm64 NSIS (with helper) | x64 + arm64 `.deb` and `.rpm` (no AppImage: 77 MB) | Apple silicon + Intel `.dmg` |
 | Signed release builds | **Partial:** `release.yml` Authenticode-signs and verifies when `WINDOWS_CERTIFICATE` is set; no certificate is configured, so builds are unsigned | Not signed (normal for .deb/.rpm outside a repository) | **Partial:** Developer ID + notarisation when the `APPLE_*` secrets are set; none configured, so ad-hoc signed |
-| Release provenance: SHA256SUMS + Sigstore attestation per file, draft release | Implemented in `release.yml`. **v0.1.0** (tag on b12fd63, run 49005285954): 8 installers, `SHA256SUMS` and the size reports, published on 2026-12-12; the x64 installer's checksum and attestation verified after download. **v0.2.0** (tag on c4a11c5, run 49100975998): the same set, draft release, checked the same way | same | same |
+| Release provenance: SHA256SUMS + Sigstore attestation per file, draft release | Implemented in `release.yml`. **v0.1.0** (tag on b12fd63, run 49005285954): 8 installers, `SHA256SUMS` and the size reports, published on 2026-12-12; the x64 installer's checksum and attestation verified after download. **v0.2.0** (tag on c4a11c5, run 49100975998): the same set, checked the same way, published on 2026-12-13 | same | same |
 | Final SIZE_REPORT per OS/arch; README (setup, dev, build, package, test); ARCHITECTURE, CAPABILITIES, PRIVACY, SECURITY updated; licence placeholder + third-party notices | Done | Done | Done |
 
 M8 Definition of Done:

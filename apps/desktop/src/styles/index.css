@@ -219,12 +219,13 @@
   }
 
   .fp-page-in {
-    animation: fp-rise 180ms var(--ease) both;
+    animation: fp-rise 180ms var(--ease) backwards;
   }
 
-  /* Children rise in one after another, 35 ms apart (first mount only: animations run when an element mounts). */
+  /* Children rise in one after another, 35 ms apart (first mount only: animations run when an element mounts).
+     Fill is `backwards`, never `both`: a held finished animation keeps the element on its own GPU layer. */
   .fp-stagger > * {
-    animation: fp-rise 240ms var(--ease) both;
+    animation: fp-rise 240ms var(--ease) backwards;
   }
   .fp-stagger > :nth-child(2) { animation-delay: calc(var(--stagger) * 1); }
   .fp-stagger > :nth-child(3) { animation-delay: calc(var(--stagger) * 2); }
@@ -236,11 +237,11 @@
 
   /* One element sliding in (a finding arriving mid-scan). */
   .fp-slide-in {
-    animation: fp-slide 220ms var(--ease) both;
+    animation: fp-slide 220ms var(--ease) backwards;
   }
 
   .fp-pop {
-    animation: fp-pop 260ms var(--ease) both;
+    animation: fp-pop 260ms var(--ease) backwards;
   }
 }
 
@@ -319,7 +320,7 @@
 }
 
 .fp-halo {
-  animation: fp-halo 900ms var(--ease) 1 both;
+  animation: fp-halo 900ms var(--ease) 1 backwards;
 }
 
 @media (prefers-reduced-motion: reduce) {

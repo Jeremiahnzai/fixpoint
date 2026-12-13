@@ -25,7 +25,7 @@ function Mark({ look }: { look: Look }) {
   if (look === "fixed") {
     return (
       <span aria-hidden className="relative flex size-10 shrink-0 items-center justify-center">
-        <span className="fp-halo absolute inset-0 rounded-full bg-ok" />
+        <span className="fp-halo absolute inset-0 rounded-full bg-ok opacity-0" />
         <span className="fp-pop relative flex size-10 items-center justify-center rounded-full bg-ok text-bg shadow-[0_0_18px_color-mix(in_oklch,var(--ok)_45%,transparent)]">
           <Check className="size-5" strokeWidth={3} />
         </span>

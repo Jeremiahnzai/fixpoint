@@ -18,7 +18,7 @@ export function Tooltip({ content, children, side = "top" }: TooltipProps) {
             side={side}
             sideOffset={6}
             collisionPadding={8}
-            className="z-50 max-w-xs animate-[fp-rise_120ms_var(--ease)_both] rounded-md border border-border-strong bg-surface-2 px-2.5 py-1.5 text-xs text-text shadow-2"
+            className="z-50 max-w-xs animate-[fp-rise_120ms_var(--ease)_backwards] rounded-md border border-border-strong bg-surface-2 px-2.5 py-1.5 text-xs text-text shadow-2"
           >
             {content}
           </T.Content>

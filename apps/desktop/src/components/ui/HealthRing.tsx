@@ -69,7 +69,7 @@ export function HealthRing({ segments, overall, size = 120 }: HealthRingProps) {
                 strokeLinecap="round"
                 strokeDasharray={`${dash} ${CIRC - dash}`}
                 strokeDashoffset={-(i * slot + (GAP + STROKE) / 2)}
-                className="[transform-box:view-box] origin-center animate-[fp-segment-in_520ms_var(--ease)_both]"
+                className="[transform-box:view-box] origin-center animate-[fp-segment-in_520ms_var(--ease)_backwards]"
                 style={{ animationDelay: `${i * 55}ms` }}
               />
             </Tooltip>

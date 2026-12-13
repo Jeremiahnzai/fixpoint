@@ -39,8 +39,8 @@ export function ConfirmSheet({ open, onOpenChange, plan, reason, primaryLabel, o
   return (
     <D.Root open={open} onOpenChange={onOpenChange}>
       <D.Portal>
-        <D.Overlay className="fixed inset-0 z-40 animate-[fp-fade_200ms_var(--ease)_both] bg-[var(--scrim)] backdrop-blur-[2px]" />
-        <D.Content className="fixed inset-y-0 right-0 z-50 flex w-full max-w-md animate-[fp-sheet_220ms_var(--ease)_both] flex-col border-l border-border-strong bg-surface-1 shadow-2 focus:outline-none">
+        <D.Overlay className="fixed inset-0 z-40 animate-[fp-fade_200ms_var(--ease)_backwards] bg-[var(--scrim)] backdrop-blur-[2px]" />
+        <D.Content className="fixed inset-y-0 right-0 z-50 flex w-full max-w-md animate-[fp-sheet_220ms_var(--ease)_backwards] flex-col border-l border-border-strong bg-surface-1 shadow-2 focus:outline-none">
           <div className="flex items-start justify-between gap-3 border-b border-border p-5">
             <div className="flex flex-col gap-2">
               <D.Title className="text-lg font-semibold text-text">{plan.title}</D.Title>

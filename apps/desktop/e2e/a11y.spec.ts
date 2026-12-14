@@ -28,8 +28,9 @@ async function audit(page: Page, label: string) {
 
 for (const scheme of ["light", "dark"] as const) {
   test(`every page passes axe (WCAG 2.2 AA), ${scheme} theme`, async ({ page }) => {
-    // Eight pages, each audited by axe after its entrance animations settle: more than the 30 s default.
-    test.setTimeout(90_000);
+    // Nine pages and the Wi-Fi details, each audited by axe after its entrance animations settle:
+    // well past the 30 s default.
+    test.setTimeout(150_000);
     await page.emulateMedia({ colorScheme: scheme });
     await page.goto("/");
     // With a finished scan, Diagnostics and Reports show their full content.
@@ -41,6 +42,15 @@ for (const scheme of ["light", "dark"] as const) {
       // The process list streams in after the page opens; audit its rows and End task buttons too.
       if (title === "Apps & Screen Time") await expect(page.getByRole("button", { name: /^End task: / }).first()).toBeVisible();
       await audit(page, `${title} (${scheme})`);
+      if (title === "Wi-Fi Radar") {
+        // The radar is one tab stop; Enter opens the access point's details beside it.
+        const marker = page.getByRole("group", { name: /^Radar of nearby Wi-Fi/ }).locator('[role=button][tabindex="0"]');
+        await marker.focus();
+        await page.keyboard.press("Enter");
+        await expect(page.getByRole("region", { name: /^Access point details: / })).toBeVisible();
+        await audit(page, `Wi-Fi Radar details (${scheme})`);
+        await page.keyboard.press("Escape");
+      }
     }
   });
 }

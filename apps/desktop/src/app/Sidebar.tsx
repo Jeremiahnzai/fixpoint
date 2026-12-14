@@ -56,7 +56,9 @@ function NavItem({ route, active, collapsed }: { route: RouteDef; active: boolea
     <a
       href={hrefFor(route.path)}
       aria-current={active ? "page" : undefined}
-      aria-label={collapsed || count !== null ? label : undefined}
+      // Collapsed, the name is all a screen reader gets; open, the visible text (and the badge's
+      // hidden words) make the name, so what's read starts with what's seen (WCAG 2.5.3).
+      aria-label={collapsed ? label : undefined}
       className={cx(
         "fp-btn flex h-9 items-center gap-3 rounded-sm text-sm",
         collapsed ? "justify-center" : "px-3",
@@ -70,13 +72,15 @@ function NavItem({ route, active, collapsed }: { route: RouteDef; active: boolea
       {!collapsed && <span className="truncate">{route.title}</span>}
       {count !== null && (
         <span
-          aria-hidden
+          aria-hidden={collapsed || undefined}
           className={cx(
             "rounded-full border border-border bg-surface-2 px-1.5 text-[11px] leading-4 text-text-muted tabular-nums",
             collapsed ? "absolute top-0.5 right-0.5 px-1 text-[10px]" : "ml-auto",
           )}
         >
+          <span className="sr-only">, </span>
           {count}
+          <span className="sr-only">{count === 1 ? " network" : " networks"}</span>
         </span>
       )}
     </a>

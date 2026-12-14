@@ -81,6 +81,33 @@ export function channelText(ap: { band?: WifiBand | null; channel?: number | nul
   return parts.length > 0 ? parts.join(" · ") : "Channel —";
 }
 
+/** "−52 dBm", or "64%" when the OS gives only a percentage. */
+export function signalText(t: TrackedAp): string {
+  const s = t.ap.signal;
+  return s.dbm != null ? dbmText(s.dbm) : `${Math.round(s.percent ?? 0)}%`;
+}
+
+/** An access point and the network it belongs to, by key. */
+export function findAp(networks: readonly WifiNetwork[], key: string): { network: WifiNetwork; ap: TrackedAp } | null {
+  for (const network of networks) {
+    const ap = network.aps.find((a) => a.key === key);
+    if (ap) return { network, ap };
+  }
+  return null;
+}
+
+/** What a screen reader hears for one access point: "Harbour Lane, −48 dBm, Excellent, 5 GHz · ch 36, WPA3, connected". */
+export function apSummary(t: TrackedAp, name: string): string {
+  const parts = [name, signalText(t), QUALITY[t.ap.signal.quality].label];
+  const ch = channelText(t.ap);
+  if (ch !== "Channel —") parts.push(ch);
+  parts.push(SECURITY_LABEL[t.ap.security]);
+  if (t.ap.connected) parts.push("connected");
+  if (t.isNew && !t.gone) parts.push("new");
+  if (t.gone) parts.push("not seen recently");
+  return parts.join(", ");
+}
+
 export type WifiFilter = "ghz24" | "ghz5" | "ghz6" | "secured" | "open" | "hidden";
 
 export const FILTERS: { value: WifiFilter; label: string }[] = [

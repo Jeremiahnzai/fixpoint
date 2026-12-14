@@ -155,4 +155,102 @@ describe("WifiPage", () => {
     expect(screen.getByRole("note", { name: "Mock data: these networks are made up" }).textContent).toBe("MOCK DATA");
     expect(await screen.findByRole("list", { name: "Networks" })).toBeTruthy();
   });
+
+  describe("radar", () => {
+    const radar = () => screen.findByRole("group", { name: /^Radar of nearby Wi-Fi/ });
+
+    it("shows every access point heard, with the honest caption and dBm rings, never metres", async () => {
+      render(<WifiPage />);
+      const r = await radar();
+      // 10 access points, one not seen recently.
+      expect(r.getAttribute("aria-label")).toContain("9 access points");
+      expect(within(r).getAllByRole("button")).toHaveLength(10);
+      expect(
+        screen.getByText("Closer to the centre = stronger signal. Positions around the circle are for readability. Wi-Fi can't tell where a router physically is."),
+      ).toBeTruthy();
+      expect(r.getAttribute("aria-describedby")).toBeTruthy();
+      expect(document.body.textContent).toContain("−90 dBm");
+      expect(document.body.textContent).not.toMatch(/\d\s?(m|metres|meters|ft)\b/);
+      expect(screen.getByRole("button", { name: "How to read the radar" })).toBeTruthy();
+    });
+
+    it("describes each marker in words", async () => {
+      render(<WifiPage />);
+      const r = await radar();
+      expect(within(r).getByRole("button", { name: "Harbour Lane, −48 dBm, Excellent, 5 GHz · ch 36 · 80 MHz, WPA2/WPA3-Personal, connected" })).toBeTruthy();
+      expect(within(r).getByRole("button", { name: /^Hidden network, −64 dBm/ })).toBeTruthy();
+      expect(within(r).getByRole("button", { name: /^Lantern, .*not seen recently$/ })).toBeTruthy();
+      expect(within(r).getByRole("button", { name: /^PrintHub-7F, .*new$/ })).toBeTruthy();
+    });
+
+    it("opens a marker's details with a masked address, reveals it on request and goes back", async () => {
+      render(<WifiPage />);
+      const r = await radar();
+      fireEvent.click(within(r).getByRole("button", { name: /^Harbour Lane, −48 dBm/ }));
+      const details = screen.getByRole("region", { name: "Access point details: Harbour Lane" });
+      expect(within(details).getByText("8c:44:••:••:16:35")).toBeTruthy();
+      expect(within(details).queryByText("8c:44:4f:a1:16:35")).toBeNull();
+      expect(within(details).getByText("Also part of Harbour Lane")).toBeTruthy();
+      fireEvent.click(within(details).getByRole("button", { name: "Show full addresses" }));
+      expect(within(details).getByText("8c:44:4f:a1:16:35")).toBeTruthy();
+      expect(within(r).getByRole("button", { name: /^Harbour Lane, −48 dBm/ }).getAttribute("aria-pressed")).toBe("true");
+      fireEvent.click(within(details).getByRole("button", { name: "All networks" }));
+      expect(await screen.findByRole("list", { name: "Networks" })).toBeTruthy();
+    });
+
+    it("opens the same details from the list", async () => {
+      render(<WifiPage />);
+      const list = await screen.findByRole("list", { name: "Networks" });
+      fireEvent.click(within(list).getAllByRole("button")[0] as HTMLElement);
+      fireEvent.click(screen.getByRole("button", { name: /^Details for 8c:44:••:••:16:34 on Harbour Lane/ }));
+      const details = screen.getByRole("region", { name: "Access point details: Harbour Lane" });
+      expect(within(details).getByText("8c:44:••:••:16:34")).toBeTruthy();
+      expect(within(await radar()).getByRole("button", { name: /^Harbour Lane, −57 dBm/ }).getAttribute("aria-pressed")).toBe("true");
+    });
+
+    it("lights up a network's markers when its row is pointed at, and its row when a marker is", async () => {
+      render(<WifiPage />);
+      const r = await radar();
+      const list = screen.getByRole("list", { name: "Networks" });
+      const row = within(list).getByText("Studio 4B").closest("li") as HTMLElement;
+      fireEvent.pointerEnter(row);
+      expect(within(r).getByRole("button", { name: /^Studio 4B/ }).getAttribute("class")).toContain("fp-radar-hot");
+      fireEvent.pointerEnter(within(r).getByRole("button", { name: /^Corner Café Guest/ }));
+      const cafe = within(list).getByText("Corner Café Guest").closest("li") as HTMLElement;
+      expect(cafe.className).toContain("border-[var(--accent-glow)]");
+      expect(row.className).not.toContain("border-[var(--accent-glow)]");
+    });
+
+    it("is one tab stop that the arrow keys move round, with Enter to open and Escape to close", async () => {
+      render(<WifiPage />);
+      const r = await radar();
+      const markers = within(r).getAllByRole("button");
+      const stops = markers.filter((m) => m.getAttribute("tabindex") === "0");
+      expect(stops).toHaveLength(1);
+      const first = stops[0] as HTMLElement;
+      first.focus();
+      fireEvent.keyDown(first, { key: "ArrowRight" });
+      const second = document.activeElement as HTMLElement;
+      expect(second).not.toBe(first);
+      expect(second.getAttribute("role")).toBe("button");
+      expect(second.getAttribute("tabindex")).toBe("0");
+      fireEvent.keyDown(second, { key: "ArrowLeft" });
+      expect(document.activeElement).toBe(first);
+      fireEvent.keyDown(first, { key: "Enter" });
+      expect(first.getAttribute("aria-pressed")).toBe("true");
+      expect(screen.getByRole("button", { name: "All networks" })).toBeTruthy();
+      fireEvent.keyDown(first, { key: "Escape" });
+      expect(first.getAttribute("aria-pressed")).toBe("false");
+    });
+
+    it("follows the filters, and says so when nothing matches", async () => {
+      render(<WifiPage />);
+      const r = await radar();
+      fireEvent.click(screen.getByRole("button", { name: "6 GHz" }));
+      expect(within(r).getAllByRole("button")).toHaveLength(1);
+      fireEvent.click(screen.getByRole("button", { name: "Open" }));
+      expect(within(r).queryAllByRole("button")).toHaveLength(0);
+      expect(within(r).getByText("No access points match these filters")).toBeTruthy();
+    });
+  });
 });

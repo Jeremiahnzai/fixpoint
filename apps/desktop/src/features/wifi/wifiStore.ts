@@ -33,6 +33,10 @@ interface WifiStore {
   expanded: string[];
   /** Show full BSSIDs instead of masked ones. Not remembered. */
   reveal: boolean;
+  /** Pointed at in the radar or the list: an access point's key or a network's key. */
+  hovered: string | null;
+  /** The access point whose details the side panel shows. */
+  selected: string | null;
   init: () => Promise<void>;
   scan: () => Promise<void>;
   refreshLink: () => Promise<void>;
@@ -41,6 +45,8 @@ interface WifiStore {
   clearFilters: () => void;
   toggleExpanded: (key: string) => void;
   setReveal: (on: boolean) => void;
+  setHovered: (key: string | null) => void;
+  select: (key: string | null) => void;
 }
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -80,6 +86,8 @@ export const useWifi = create<WifiStore>((set, get) => ({
   filters: [],
   expanded: [],
   reveal: false,
+  hovered: null,
+  selected: null,
   init: async () => {
     const { mode } = get();
     if (mode === "preview") return;
@@ -144,6 +152,8 @@ export const useWifi = create<WifiStore>((set, get) => ({
   clearFilters: () => set({ filters: [] }),
   toggleExpanded: (key) => set((s) => ({ expanded: s.expanded.includes(key) ? s.expanded.filter((k) => k !== key) : [...s.expanded, key] })),
   setReveal: (reveal) => set({ reveal }),
+  setHovered: (hovered) => set((s) => (s.hovered === hovered ? s : { hovered })),
+  select: (selected) => set({ selected }),
 }));
 
 /** True while the page can be seen and the window has focus: the only time FixPoint scans. */

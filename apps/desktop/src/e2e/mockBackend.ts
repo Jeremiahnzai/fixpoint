@@ -19,6 +19,7 @@ import { finding, report } from "../features/diagnostics/fixtures";
 import { devicesReport, failingWifi } from "../features/devices/fixtures";
 import { status as driverStatus } from "../features/devices/driverFixtures";
 import { guides, offer, result } from "../features/repairs/fixtures";
+import { MOCK_NOW, mockLink, mockView } from "../features/wifi/fixtures";
 import { cleanupCommand } from "./mockCleanup";
 
 interface Sink<T> {
@@ -173,6 +174,22 @@ const SAVED: ExportOutcome = { kind: "saved", path: "C:\\Users\\you\\Documents\\
 
 type Args = Record<string, unknown> & { onMessage?: Sink<unknown> };
 
+/** The Wi-Fi fixtures, moved from their fixed clock to now so "3 s ago" reads naturally. */
+function wifiView() {
+  const shift = Date.now() - MOCK_NOW;
+  const view = mockView();
+  const at = (ms: number | null | undefined) => (ms ?? MOCK_NOW) + shift;
+  view.scannedMs = at(view.scannedMs);
+  view.nextScanMs = at(view.nextScanMs);
+  for (const n of view.networks) {
+    for (const a of n.aps) {
+      a.firstSeenMs = at(a.firstSeenMs);
+      a.lastSeenMs = at(a.lastSeenMs);
+    }
+  }
+  return view;
+}
+
 function handle(cmd: string, args: Args): unknown {
   const ch = args.onMessage;
   switch (cmd) {
@@ -243,6 +260,13 @@ function handle(cmd: string, args: Args): unknown {
     case "logs_configure":
     case "logs_delete":
       return LOGS;
+    case "wifi_view":
+    case "wifi_scan":
+      return wifiView();
+    case "wifi_link":
+      return { kind: "connected", link: mockLink() };
+    case "wifi_open_location_settings":
+      return true;
     case "reset_streams":
       timers.forEach((t) => window.clearTimeout(t));
       timers = [];

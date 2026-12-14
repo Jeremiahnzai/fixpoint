@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
-const PAGES = ["Overview", "Diagnostics", "Apps & Screen Time", "Cleanup & Unused Apps", "Drivers & Devices", "Repair Centre", "Reports", "Settings"];
+const PAGES = ["Overview", "Diagnostics", "Apps & Screen Time", "Cleanup & Unused Apps", "Drivers & Devices", "Wi-Fi Radar", "Repair Centre", "Reports", "Settings"];
 
 async function open(page: Page, title: string) {
   await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: title }).click();

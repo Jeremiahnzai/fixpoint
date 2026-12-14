@@ -2,6 +2,7 @@
 @import "./tokens.css";
 @import "./hero.css";
 @import "./cleanup.css";
+@import "./wifi.css";
 
 @layer base {
   html,

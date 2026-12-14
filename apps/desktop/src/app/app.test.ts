@@ -5,13 +5,14 @@ import { resolveTheme } from "./theme";
 import { unavailableReason, valueOf } from "../lib/availability";
 
 describe("routes", () => {
-  it("has exactly the product routes from §7.3 plus Cleanup, in order", () => {
+  it("has exactly the product routes from §7.3 plus Cleanup and Wi-Fi Radar, in order", () => {
     expect(NAV_ROUTES.map((r) => r.title)).toEqual([
       "Overview",
       "Diagnostics",
       "Apps & Screen Time",
       "Cleanup & Unused Apps",
       "Drivers & Devices",
+      "Wi-Fi Radar",
       "Repair Centre",
       "Reports",
       "Settings",

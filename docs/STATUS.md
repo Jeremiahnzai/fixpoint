@@ -6,6 +6,20 @@ Current milestone: **Post-v1: §9 gaps (drive health, temperatures, fwupd). Done
 
 In progress: **Cleanup & Unused Apps** (Windows), below. Not released. Built and tested in CI on all three platforms (PR #1); not yet run on a real PC.
 
+## Wi-Fi Radar & Network Intelligence (in progress, 2026-12-14)
+
+A new page after Drivers & Devices, built in steps: (A) real scan data and the list, (B) a 2D radar, (C) the 3D radar, (D) signal monitor, (E) traffic, (F) channels. Read-only: no connect or disconnect, no passwords, no packet capture, no router changes.
+
+| Step A item | Windows | Linux | macOS |
+|---|---|---|---|
+| Scan for nearby access points: signal, band, channel, width, security and standard parsed from each beacon's information elements; hidden networks; SSIDs decoded lossily with control and bidi characters removed, shown as text only | **Partial:** CI only, not run on a real PC | **Partial:** `nmcli`, CI only | **Partial:** `system_profiler`, CI only |
+| Tracking in memory: last 20 scans per access point, "new" for 10 s, gone after 2 missed scans ("Not seen since 21:42"), forgotten after 5 min, smoothed trend with a ±3 dB dead band, access points grouped by name, stable angle from the BSSID; scans at most once per 15 s | Implemented (engine, unit-tested) | same | same |
+| This PC's connection: name, signal %, dBm, quality, standard, band and channel, security and cipher, link rate ↓/↑ ("radio link speed, not internet speed"), live throughput, "Updated 3 s ago" | **Partial:** CI only | **Partial:** one link rate | **Partial:** one link rate |
+| Location required (Windows 11 24H2+): explained, **Open settings** (`ms-settings:privacy-location`) and Retry; never asks for administrator rights | **Partial:** CI only | — | names withheld: "—" with a note |
+| Page: hero, scan now, auto-scan 15/30/60 s/Off only while visible and focused, filters (2.4/5/6 GHz, Secured, Open, Hidden), grouped list with masked BSSIDs and a reveal toggle, designed states (Location, no adapter, Wi-Fi off, listening, no networks, scan failed, not scanned), sidebar count, emerald accent and `--sig-*` tokens on this page only, `?mock=wifi` in dev builds with a MOCK DATA ribbon | Implemented (UI) | same UI | same UI |
+
+Checked locally (2026-12-14): `pnpm typecheck`, `pnpm lint` and `pnpm test` pass (41 files, 314 tests; new: the view helpers, the page against fixtures, and contrast for the new tokens). Playwright smoke, keyboard walk-through and axe pass with the new page (the keyboard test failed once on a cold dev server and passed on rerun). Build: the page is its own chunk (8.0 KB gzip); initial JS 103.3 KB gzip of 250 KB; mock data isn't in the release build. **Not yet done:** the Rust (model parsers, tracker, WLAN, nmcli and system_profiler adapters, Tauri commands) hasn't compiled yet: there is no Rust toolchain on this machine, so CI is the first build. The hand-written `bindings.ts` will be checked against the generated one there. Not run on a real PC.
+
 ## Cleanup & Unused Apps (in progress, 2026-12-14)
 
 A new page between Apps & Screen Time and Drivers & Devices: what's taking space and safe ways to get it back. Nothing is removed without the user ticking it and confirming (H6).

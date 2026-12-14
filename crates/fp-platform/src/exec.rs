@@ -34,6 +34,11 @@ pub(crate) enum Tool {
     /// fwupd service already knows of. Never `refresh`, `update`, `install` or `downgrade`.
     #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
     Fwupdmgr,
+    /// `nmcli -t` (Linux, NetworkManager, optional): Wi-Fi radio state, devices, nearby access
+    /// points (`device wifi list`, which may ask NetworkManager to rescan) and the link rate.
+    /// Never `connect`, `disconnect`, `radio wifi on|off`, `connection` or `--show-secrets`.
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    Nmcli,
 }
 
 impl Tool {
@@ -46,6 +51,7 @@ impl Tool {
             Self::SystemProfiler => &["/usr/sbin/system_profiler"],
             Self::Smartctl => &["/usr/sbin/smartctl", "/usr/bin/smartctl", "/sbin/smartctl"],
             Self::Fwupdmgr => &["/usr/bin/fwupdmgr", "/bin/fwupdmgr"],
+            Self::Nmcli => &["/usr/bin/nmcli", "/bin/nmcli"],
         }
     }
 
@@ -53,9 +59,17 @@ impl Tool {
     fn keep_env(self) -> &'static [&'static str] {
         match self {
             Self::Systemctl => &["XDG_RUNTIME_DIR", "DBUS_SESSION_BUS_ADDRESS"],
+            // NetworkManager is on the system bus; only set in unusual setups.
+            Self::Nmcli => &["DBUS_SYSTEM_BUS_ADDRESS"],
             _ => &[],
         }
     }
+}
+
+/// Whether `tool` is present at one of its fixed paths.
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+pub(crate) fn installed(tool: Tool) -> bool {
+    tool.paths().iter().any(|p| Path::new(p).is_file())
 }
 
 /// Output is capped so a misbehaving tool can't grow the app's memory.
@@ -143,7 +157,7 @@ mod tests {
 
     #[test]
     fn only_absolute_paths() {
-        for t in [Tool::Systemctl, Tool::Sysctl, Tool::Pmset, Tool::Ioreg, Tool::SystemProfiler, Tool::Smartctl, Tool::Fwupdmgr] {
+        for t in [Tool::Systemctl, Tool::Sysctl, Tool::Pmset, Tool::Ioreg, Tool::SystemProfiler, Tool::Smartctl, Tool::Fwupdmgr, Tool::Nmcli] {
             assert!(t.paths().iter().all(|p| p.starts_with('/')), "{t:?}");
         }
     }

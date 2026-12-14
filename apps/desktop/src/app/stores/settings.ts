@@ -3,6 +3,10 @@ import { createJSONStorage, persist, type StateStorage } from "zustand/middlewar
 
 export type ThemePref = "system" | "dark" | "light";
 
+/** Wi-Fi Radar auto-scan, in seconds; 0 = off. Never faster than 15 s. */
+export const WIFI_AUTO_SCAN = [15, 30, 60, 0] as const;
+export type WifiAutoScan = (typeof WIFI_AUTO_SCAN)[number];
+
 export const RETENTION_DAYS = [7, 14, 30] as const;
 
 /** Screen-time choices (H9): off by default; memory only unless `persist` is on. */
@@ -26,12 +30,15 @@ interface SettingsState {
   logs: LogPrefs;
   /** Settings → Network: ask Windows Update for driver updates. Off by default. */
   driverLookups: boolean;
+  /** Wi-Fi Radar: scan every N seconds while the page is in front (0 = only when asked). */
+  wifiAutoScan: WifiAutoScan;
   setTheme: (theme: ThemePref) => void;
   setPlainLanguage: (on: boolean) => void;
   toggleSidebar: () => void;
   setScreenTime: (patch: Partial<ScreenTimePrefs>) => void;
   setLogs: (patch: Partial<LogPrefs>) => void;
   setDriverLookups: (on: boolean) => void;
+  setWifiAutoScan: (s: WifiAutoScan) => void;
 }
 
 /** Small UI preferences only (H1). Storage failures fall back to in-memory defaults. */
@@ -68,23 +75,26 @@ export const useSettings = create<SettingsState>()(
       screenTime: { enabled: false, persist: false, retentionDays: 7 },
       logs: { enabled: false, retentionDays: 14 },
       driverLookups: false,
+      wifiAutoScan: 30,
       setTheme: (theme) => set({ theme }),
       setPlainLanguage: (plainLanguage) => set({ plainLanguage }),
       toggleSidebar: () => set((s) => ({ sidebarCollapsed: !s.sidebarCollapsed })),
       setScreenTime: (patch) => set((s) => ({ screenTime: { ...s.screenTime, ...patch } })),
       setLogs: (patch) => set((s) => ({ logs: { ...s.logs, ...patch } })),
       setDriverLookups: (driverLookups) => set({ driverLookups }),
+      setWifiAutoScan: (wifiAutoScan) => set({ wifiAutoScan }),
     }),
     {
       name: "fixpoint.settings.v1",
       storage: createJSONStorage(() => safeStorage),
-      partialize: ({ theme, plainLanguage, sidebarCollapsed, screenTime, logs, driverLookups }) => ({
+      partialize: ({ theme, plainLanguage, sidebarCollapsed, screenTime, logs, driverLookups, wifiAutoScan }) => ({
         theme,
         plainLanguage,
         sidebarCollapsed,
         screenTime,
         logs,
         driverLookups,
+        wifiAutoScan,
       }),
     },
   ),

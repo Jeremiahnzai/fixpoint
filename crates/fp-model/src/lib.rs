@@ -18,6 +18,7 @@ mod scan;
 mod system;
 pub mod uninstall;
 mod usage;
+pub mod wifi;
 
 pub use availability::Availability;
 pub use cleanup::{
@@ -59,4 +60,8 @@ pub use system::{AppInfo, BuildKind, Capability, CapabilityLevel, Os, PrivilegeM
 pub use usage::{
     AppUsage, LocalDate, TrackingSupport, UsageConfig, UsageRange, UsageStatus, UsageSummary,
     RETENTION_CHOICES,
+};
+pub use wifi::{
+    AccessPoint, SignalQuality, SignalTrend, TrackedAp, WifiBand, WifiLink, WifiLinkState, WifiNetwork, WifiProblem, WifiScan,
+    WifiSecurity, WifiSignal, WifiStandard, WifiView,
 };

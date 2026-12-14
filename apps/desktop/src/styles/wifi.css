@@ -1,0 +1,28 @@
+/* Wi-Fi Radar: the page's emerald accent and the mock-data ribbon.
+   The accent swap is scoped to `.fp-wifi`, so every shared component on this page (buttons, chips,
+   tabs, the hero mesh) turns emerald and nothing outside it changes. */
+
+@layer components {
+  .fp-wifi {
+    --accent: var(--radar);
+    --accent-soft: var(--radar-soft);
+    --accent-glow: var(--radar-glow);
+    --mesh-a: var(--radar-mesh);
+  }
+
+  /* Dev builds with ?mock=wifi only (R4). Static, never animated. */
+  .fp-mock-ribbon {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    align-self: center;
+    padding: 2px 14px;
+    border: 1px solid color-mix(in oklch, var(--warn) 55%, transparent);
+    border-radius: 999px;
+    background: color-mix(in oklch, var(--warn) 18%, var(--bg));
+    color: var(--text);
+    font-size: var(--text-xs);
+    font-weight: 600;
+    letter-spacing: 0.12em;
+  }
+}

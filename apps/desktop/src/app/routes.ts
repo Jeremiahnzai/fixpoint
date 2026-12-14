@@ -5,6 +5,7 @@ import {
   FileText,
   LayoutDashboard,
   Palette,
+  Radar,
   Settings,
   Sparkles,
   Stethoscope,
@@ -17,15 +18,18 @@ export interface RouteDef {
   title: string;
   icon: LucideIcon;
   page: LazyExoticComponent<ComponentType>;
+  /** A small count after the title in the sidebar, when the page has one. */
+  badge?: "wifi";
 }
 
-/** The eight product routes (§7.3). Each page is its own lazily loaded chunk (§8). */
+/** The product routes (§7.3, plus Cleanup and Wi-Fi Radar). Each page is its own lazily loaded chunk (§8). */
 export const NAV_ROUTES: readonly RouteDef[] = [
   { path: "/", title: "Overview", icon: LayoutDashboard, page: lazy(() => import("../features/overview/OverviewPage")) },
   { path: "/diagnostics", title: "Diagnostics", icon: Stethoscope, page: lazy(() => import("../features/diagnostics/DiagnosticsPage")) },
   { path: "/apps", title: "Apps & Screen Time", icon: AppWindow, page: lazy(() => import("../features/apps/AppsPage")) },
   { path: "/cleanup", title: "Cleanup & Unused Apps", icon: Sparkles, page: lazy(() => import("../features/cleanup/CleanupPage")) },
   { path: "/devices", title: "Drivers & Devices", icon: Cpu, page: lazy(() => import("../features/devices/DevicesPage")) },
+  { path: "/wifi", title: "Wi-Fi Radar", icon: Radar, page: lazy(() => import("../features/wifi/WifiPage")), badge: "wifi" },
   { path: "/repairs", title: "Repair Centre", icon: Wrench, page: lazy(() => import("../features/repairs/RepairsPage")) },
   { path: "/reports", title: "Reports", icon: FileText, page: lazy(() => import("../features/reports/ReportsPage")) },
   { path: "/settings", title: "Settings", icon: Settings, page: lazy(() => import("../features/settings/SettingsPage")) },

@@ -28,6 +28,7 @@ mod shell;
 mod startup;
 mod store;
 mod wifi;
+mod wlan;
 mod wmi_info;
 
 pub use self::connectivity::connectivity as current_connectivity;
@@ -103,5 +104,9 @@ impl Platform for WindowsPlatform {
 
     fn cleanup_probe(&self) -> Box<dyn CleanupProbe> {
         Box::new(cleanup::WinCleanup)
+    }
+
+    fn wifi_probe(&self) -> Box<dyn crate::WifiProbe> {
+        Box::new(wlan::WinWifi)
     }
 }

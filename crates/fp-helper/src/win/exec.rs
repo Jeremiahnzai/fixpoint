@@ -1,8 +1,12 @@
 //! Runs a fixed System32 tool with an argument array (H3): no shell, no command string,
-//! no window. The tool's path comes from Windows, never from `PATH`.
+//! no window. The tool's path comes from Windows, never from `PATH`. The one exception is
+//! [`run_uninstaller`]: an app's own uninstaller, at a path the helper read from the registry
+//! and checked itself (`win::uninstall`), shown in its own window and waited for.
 
 use std::io::Read;
+use std::path::Path;
 use std::process::{Command, Stdio};
+use std::time::{Duration, Instant};
 
 use super::ffi::system32;
 
@@ -87,6 +91,164 @@ pub fn run_streamed(exe: &str, args: &[&str], mut on_line: impl FnMut(&str)) -> 
     }
     lines(&decode_as(&buf, utf16.unwrap_or(false)), &mut on_line);
     let status = child.wait().map_err(|e| e.to_string())?;
+    Ok(code(status))
+}
+
+const CREATE_SUSPENDED: u32 = 0x0000_0004;
+const TH32CS_SNAPTHREAD: u32 = 0x0000_0004;
+const THREAD_SUSPEND_RESUME: u32 = 0x0002;
+/// `JobObjectBasicAccountingInformation`, `JobObjectBasicLimitInformation`.
+const JOB_ACCOUNTING: i32 = 1;
+const JOB_LIMITS: i32 = 2;
+/// Processes the uninstaller starts may leave the job if they ask to; FixPoint then stops
+/// waiting for them rather than making their start fail.
+const JOB_OBJECT_LIMIT_BREAKAWAY_OK: u32 = 0x0000_0800;
+const INVALID_HANDLE: isize = -1;
+const WAIT_EVERY: Duration = Duration::from_millis(500);
+
+#[allow(dead_code)] // filled in for Windows, not read back here
+#[repr(C)]
+#[derive(Default)]
+struct JobAccounting {
+    total_user_time: i64,
+    total_kernel_time: i64,
+    period_user_time: i64,
+    period_kernel_time: i64,
+    page_faults: u32,
+    total_processes: u32,
+    active_processes: u32,
+    terminated_processes: u32,
+}
+
+#[allow(dead_code)] // filled in for Windows, not read back here
+#[repr(C)]
+#[derive(Default)]
+struct JobLimits {
+    per_process_user_time: i64,
+    per_job_user_time: i64,
+    flags: u32,
+    min_working_set: usize,
+    max_working_set: usize,
+    active_process_limit: u32,
+    affinity: usize,
+    priority_class: u32,
+    scheduling_class: u32,
+}
+
+#[allow(dead_code)] // filled in for Windows, not read back here
+#[repr(C)]
+struct ThreadEntry {
+    size: u32,
+    usage: u32,
+    thread_id: u32,
+    owner_process_id: u32,
+    base_priority: i32,
+    delta_priority: i32,
+    flags: u32,
+}
+
+#[link(name = "kernel32")]
+extern "system" {
+    fn CreateJobObjectW(security: *const std::ffi::c_void, name: *const u16) -> isize;
+    fn AssignProcessToJobObject(job: isize, process: isize) -> i32;
+    fn SetInformationJobObject(job: isize, class: i32, info: *const std::ffi::c_void, len: u32) -> i32;
+    fn QueryInformationJobObject(job: isize, class: i32, info: *mut std::ffi::c_void, len: u32, returned: *mut u32) -> i32;
+    fn CreateToolhelp32Snapshot(flags: u32, pid: u32) -> isize;
+    fn Thread32First(snapshot: isize, entry: *mut ThreadEntry) -> i32;
+    fn Thread32Next(snapshot: isize, entry: *mut ThreadEntry) -> i32;
+    fn OpenThread(access: u32, inherit: i32, id: u32) -> isize;
+    fn ResumeThread(thread: isize) -> u32;
+    fn CloseHandle(h: isize) -> i32;
+}
+
+/// A handle closed on drop.
+struct Handle(isize);
+
+impl Drop for Handle {
+    fn drop(&mut self) {
+        if self.0 != 0 && self.0 != INVALID_HANDLE {
+            // SAFETY: a handle this value owns, closed once.
+            unsafe { CloseHandle(self.0) };
+        }
+    }
+}
+
+/// Resumes every thread of a process started suspended (std doesn't expose the thread handle).
+fn resume(pid: u32) -> Result<(), String> {
+    // SAFETY: a plain snapshot call; the handle is owned below.
+    let snap = Handle(unsafe { CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0) });
+    if snap.0 == INVALID_HANDLE {
+        return Err("Windows couldn't list the uninstaller's threads".into());
+    }
+    let mut e = ThreadEntry { size: std::mem::size_of::<ThreadEntry>() as u32, usage: 0, thread_id: 0, owner_process_id: 0, base_priority: 0, delta_priority: 0, flags: 0 };
+    let mut resumed = 0;
+    // SAFETY: `e.size` is set as Toolhelp requires; the snapshot is open.
+    let mut more = unsafe { Thread32First(snap.0, &mut e) } != 0;
+    while more {
+        if e.owner_process_id == pid {
+            // SAFETY: opening a thread by ID with only the resume right; the handle is owned.
+            let t = Handle(unsafe { OpenThread(THREAD_SUSPEND_RESUME, 0, e.thread_id) });
+            // SAFETY: a valid thread handle (checked) from OpenThread.
+            if t.0 != 0 && unsafe { ResumeThread(t.0) } != u32::MAX {
+                resumed += 1;
+            }
+        }
+        // SAFETY: as for Thread32First.
+        more = unsafe { Thread32Next(snap.0, &mut e) } != 0;
+    }
+    if resumed == 0 {
+        return Err("The uninstaller couldn't be started".into());
+    }
+    Ok(())
+}
+
+fn active_processes(job: &Handle) -> u32 {
+    let mut info = JobAccounting::default();
+    // SAFETY: `info` matches JOBOBJECT_BASIC_ACCOUNTING_INFORMATION and its size is passed.
+    let ok = unsafe {
+        QueryInformationJobObject(job.0, JOB_ACCOUNTING, (&mut info as *mut JobAccounting).cast(), std::mem::size_of::<JobAccounting>() as u32, std::ptr::null_mut())
+    };
+    if ok == 0 {
+        0
+    } else {
+        info.active_processes
+    }
+}
+
+/// Starts an app's own uninstaller with an argument array, in its own visible window (no
+/// shell, H3), and waits until it and every program it started have exited: many
+/// uninstallers copy themselves elsewhere and exit straight away. Returns the first
+/// program's exit code. `timeout` bounds the wait; the uninstaller is never killed.
+pub fn run_uninstaller(exe: &Path, args: &[String], timeout: Duration) -> Result<i64, String> {
+    use std::os::windows::io::AsRawHandle;
+    use std::os::windows::process::CommandExt;
+    // SAFETY: an unnamed job with default security; the handle is owned below.
+    let job = Handle(unsafe { CreateJobObjectW(std::ptr::null(), std::ptr::null()) });
+    if job.0 == 0 {
+        return Err("Windows couldn't prepare to follow the uninstaller".into());
+    }
+    let limits = JobLimits { flags: JOB_OBJECT_LIMIT_BREAKAWAY_OK, ..JobLimits::default() };
+    // SAFETY: `limits` matches JOBOBJECT_BASIC_LIMIT_INFORMATION and its size is passed.
+    unsafe { SetInformationJobObject(job.0, JOB_LIMITS, (&limits as *const JobLimits).cast(), std::mem::size_of::<JobLimits>() as u32) };
+    let mut child = Command::new(exe)
+        .args(args)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .creation_flags(CREATE_SUSPENDED)
+        .spawn()
+        .map_err(|e| format!("The uninstaller couldn't start: {e}"))?;
+    // SAFETY: the child's process handle is valid while `child` lives.
+    let assigned = unsafe { AssignProcessToJobObject(job.0, child.as_raw_handle() as isize) } != 0;
+    if let Err(e) = resume(child.id()) {
+        let _ = child.kill(); // it never ran: still suspended
+        return Err(e);
+    }
+    let started = Instant::now();
+    let status = child.wait().map_err(|e| e.to_string())?;
+    while assigned && active_processes(&job) > 0 && started.elapsed() < timeout {
+        std::thread::sleep(WAIT_EVERY);
+    }
     Ok(code(status))
 }
 

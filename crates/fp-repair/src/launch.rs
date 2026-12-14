@@ -57,9 +57,11 @@ fn relay(line: &str, sink: &mut dyn ActionSink, out: &mut Outcome) {
         HelperEvent::Health { stage, healthy, text } => sink.health(&stage, healthy, &text),
         HelperEvent::Done { ok, detail, restart } => out.done = Some(ActionReport { ok, detail, restart }),
         HelperEvent::Rejected { reason } => out.rejected = Some(reason),
-        other @ (HelperEvent::Bytes { .. } | HelperEvent::Gate { .. } | HelperEvent::Staged { .. } | HelperEvent::Published { .. }) => {
-            sink.event(&other)
-        }
+        other @ (HelperEvent::Bytes { .. }
+        | HelperEvent::Gate { .. }
+        | HelperEvent::Staged { .. }
+        | HelperEvent::Published { .. }
+        | HelperEvent::Exit { .. }) => sink.event(&other),
     }
 }
 

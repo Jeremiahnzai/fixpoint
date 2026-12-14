@@ -1,0 +1,92 @@
+# Cleanup & Unused Apps: which apps FixPoint never lists as unused and never offers to
+# uninstall, and the thresholds for the "unused apps" finding. Compiled into the app.
+#
+# How a [[protect]] rule matches (lowercase; compared case-insensitively, each word or phrase
+# from the start of a word, so "eset" matches "ESET Security" but not "Password Reset"):
+#   - `names`:      the app's name contains one of these;
+#   - `publishers`: its publisher contains one of these (with `names` too, both must match);
+#   - `families`:   or, for Store apps, the package family name starts with one of these.
+# The first matching rule wins, so the order below matters. Rules are checked by
+# `cargo test -p fp-engine cleanup`; add a test case when you add a rule.
+#
+# `kind` is one of: runtime, hardware, security, fixPoint, system. `reason` is shown on the
+# disabled Uninstall button, so write it for the person using the PC.
+
+[unused]
+# The "Unused apps" tab's choices, and the one it starts on.
+choices = [30, 60, 90, 180]
+default_days = 90
+# Diagnostics: an informational finding when apps unused for this long take this much.
+finding_days = 90
+finding_min_gb = 5.0
+# How much the finding trusts Windows' launch history, and how much the space matters (0..1).
+w_history = 0.7
+user_impact = 0.3
+
+[[protect]]
+kind = "fixPoint"
+names = ["fixpoint"]
+reason = "This is FixPoint itself."
+
+[[protect]]
+kind = "security"
+names = [
+    "defender", "antivirus", "anti-virus", "antimalware", "anti-malware", "endpoint protection",
+    "endpoint security", "internet security", "total security", "wolf security", "sure sense",
+    "firewall", "bitdefender", "norton", "mcafee", "kaspersky", "eset", "avast", "avg antivirus",
+    "sophos", "malwarebytes", "trend micro", "webroot", "crowdstrike", "sentinelone", "bitlocker",
+]
+families = ["microsoft.sechealthui_"]
+reason = "Security software protects this PC. Remove it from its own settings if you're replacing it."
+
+[[protect]]
+kind = "runtime"
+names = [
+    "visual c++", "vcredist", "redistributable", ".net framework", ".net runtime",
+    ".net desktop runtime", "windows desktop runtime", "asp.net core", "microsoft .net",
+    "webview2", "directx", "java(tm)", "java 8 update", "java se runtime", "openjdk",
+    "temurin", "xna framework", "openal", "physx", "vulkan runtime", "windows app runtime",
+    "windows app sdk", "microsoft update health tools", "visual studio tools for office runtime",
+]
+reason = "Other apps need this to run. Removing it can stop them working."
+
+[[protect]]
+kind = "hardware"
+names = [
+    "driver", "chipset", "graphics command center", "intel(r) graphics", "intel graphics",
+    "intel® graphics", "nvidia graphics", "nvidia hd audio", "nvidia control panel",
+    "amd software", "radeon", "realtek", "conexant", "synaptics", "elan", "alps",
+    "touchpad", "precision touchpad", "wacom", "pen tablet", "management engine",
+    "serial io", "rapid storage", "optane", "dynamic platform", "dynamic tuning",
+    "thermal framework", "bluetooth", "wi-fi", "wireless", "wlan", "killer performance",
+    "qualcomm", "broadcom", "dolby", "bang & olufsen", "b&o audio", "audio console",
+    "audio control", "hp audio", "hotkey", "hp system event", "hp wireless button",
+    "hp programmable key", "hp sure", "hp quick touch", "power manager", "system interface",
+    "lenovo vantage service", "dell optimizer service", "armoury crate service", "myasus",
+    "card reader", "fingerprint", "face recognition", "ir camera", "thunderbolt",
+    "smart sound technology", "sound research", "waves maxxaudio", "nahimic",
+]
+families = [
+    "realteksemiconductorcorp.", "appup.intelgraphicsexperience_", "nvidiacorp.nvidiacontrolpanel_",
+    "advancedmicrodevicesinc-2.", "dolbylaboratories.", "synapticsincorporated.", "elanmicroelectronicscorpo.",
+    "ad2f1837.hpaudiocontrol", "ad2f1837.hpsystemeventutility", "ad2f1837.hpquicktouch",
+]
+reason = "Your Fn keys, audio or other hardware may need this."
+
+# Anything from these hardware makers, whatever it's called.
+[[protect]]
+kind = "hardware"
+publishers = [
+    "realtek", "synaptics", "elan microelectronic", "conexant", "alps alpine", "cirrus logic",
+    "waves audio", "dolby", "wacom", "intel corporation", "intel(r) corporation",
+]
+reason = "Your Fn keys, audio or other hardware may need this."
+
+[[protect]]
+kind = "system"
+names = ["microsoft edge", "microsoft store", "app installer", "windows store"]
+families = [
+    "microsoft.windowsstore_", "microsoft.desktopappinstaller_", "microsoft.storepurchaseapp_",
+    "microsoft.vclibs", "microsoft.ui.xaml", "microsoft.net.native", "microsoft.windowsappruntime",
+]
+reason = "Windows uses this to run or install apps."

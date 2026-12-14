@@ -2,8 +2,10 @@ import type { Availability } from "../../lib/bindings";
 import { notSupported, numberField, valueOf } from "../../lib/availability";
 import { duration, gb, percent, shortCpuName } from "../../lib/format";
 import { batteryState, cpuState, memoryState, storageState } from "../../lib/metricState";
-import { BatteryMedium, Cpu, HardDrive, MemoryStick } from "lucide-react";
+import { BatteryMedium, Cpu, HardDrive, MemoryStick, Sparkles } from "lucide-react";
+import { Button } from "../../components/ui/Button";
 import { MetricCard } from "../../components/ui/MetricCard";
+import { openCleanup } from "../cleanup/cleanupNav";
 import { shownInfo, useDevice } from "./deviceStore";
 import { useLive, useLiveSubscription } from "./liveStore";
 
@@ -31,6 +33,7 @@ export function MetricsRow() {
   const battery = pick(s?.battery);
   const mem = memory ? valueOf(memory) : null;
   const disk = storage ? valueOf(storage) : null;
+  const storageNow = disk?.availableBytes != null && disk.totalBytes != null ? storageState(disk.availableBytes, disk.totalBytes) : undefined;
   const bat = battery ? valueOf(battery) : null;
   const health = info ? valueOf(info.batteryHealth) : null;
   const cpuName = info ? valueOf(info.cpuName) : null;
@@ -77,7 +80,7 @@ export function MetricsRow() {
         label="Storage"
         icon={HardDrive}
         color="var(--blue)"
-        state={disk?.availableBytes != null && disk.totalBytes != null ? storageState(disk.availableBytes, disk.totalBytes) : undefined}
+        state={storageNow}
         reading={storage && numberField(storage, (d) => ratio(d.availableBytes, GiB) ?? null)}
         unit="GB free"
         format={(n) => (n >= 100 ? n.toFixed(0) : n.toFixed(1))}
@@ -86,6 +89,13 @@ export function MetricsRow() {
           disk?.totalBytes != null
             ? `of ${gb(disk.totalBytes)} GB on ${disk.mount.replace(/\\$/, "")}${diskUsed !== undefined ? ` · ${percent(diskUsed * 100)} used` : ""}`
             : undefined
+        }
+        footnote={
+          storageNow?.tone === "crit" ? (
+            <Button size="sm" variant="primary" icon={Sparkles} onClick={() => openCleanup("unused")} className="mt-1">
+              Free up space
+            </Button>
+          ) : undefined
         }
       />
       <MetricCard

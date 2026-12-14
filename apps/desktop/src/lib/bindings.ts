@@ -116,6 +116,42 @@ export const commands = {
 	logsConfigure: (config: LogConfig, options?: InvokeOptions) => __TAURI_INVOKE<LogStatus>("logs_configure", { config }, options),
 	/** Delete every repair log file. */
 	logsDelete: (options?: InvokeOptions) => __TAURI_INVOKE<LogStatus>("logs_delete", undefined, options),
+	/**
+	 * Installed apps with protection and "last used". `measure`: also add up the folders of apps
+	 * whose installer didn't record a size (slower). Remembered for the uninstall queue.
+	 */
+	cleanupApps: (measure: boolean, options?: InvokeOptions) => __TAURI_INVOKE<Availability<AppInventory_Serialize>>("cleanup_apps", { measure }, options),
+	/**
+	 * Uninstall the apps the user confirmed in the review sheet, one at a time. IDs must come
+	 * from the last `cleanup_apps` list. Returns `false` if a queue is already running or
+	 * none of the IDs is known.
+	 */
+	startUninstall: (ids: string[], onMessage: Channel<UninstallMessage_Serialize>, options?: InvokeOptions) => __TAURI_INVOKE<boolean>("start_uninstall", { ids, onMessage }, options),
+	/** The user's answer to a `decision` message (continue without a restore point?). */
+	answerUninstall: (yes: boolean, options?: InvokeOptions) => __TAURI_INVOKE<boolean>("answer_uninstall", { yes }, options),
+	/** Stop before the next app. An uninstaller already open is never interrupted. */
+	cancelUninstall: (options?: InvokeOptions) => __TAURI_INVOKE<boolean>("cancel_uninstall", undefined, options),
+	/**
+	 * Moves files or folders FixPoint listed to the Recycle Bin, after the user confirmed.
+	 * Anything else is refused. Each result comes from checking afterwards.
+	 */
+	recyclePaths: (paths: string[], options?: InvokeOptions) => __TAURI_INVOKE<RecycleResult[]>("recycle_paths", { paths }, options),
+	/** Opens the folder holding a file FixPoint listed, with the file selected. */
+	openInFolder: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<boolean>("open_in_folder", { path }, options),
+	/** Free and total space on the system drive. */
+	cleanupSpace: (options?: InvokeOptions) => __TAURI_INVOKE<Availability<DriveSpace>>("cleanup_space", undefined, options),
+	/** Each junk category's size, measured now, with the Recycle Bin and drive space. */
+	junkReport: (options?: InvokeOptions) => __TAURI_INVOKE<JunkReport_Serialize>("junk_report", undefined, options),
+	/** Clear the categories the user ticked. Returns `false` if a cleanup is already running. */
+	cleanJunk: (kinds: JunkKind[], onMessage: Channel<CleanMessage_Serialize>, options?: InvokeOptions) => __TAURI_INVOKE<boolean>("clean_junk", { kinds, onMessage }, options),
+	/** Empty the Recycle Bin, after the user confirmed. The space freed is measured. */
+	emptyRecycleBin: (options?: InvokeOptions) => __TAURI_INVOKE<CleanResult_Serialize>("empty_recycle_bin", undefined, options),
+	/**
+	 * Look for files over 100 MB in Downloads, Desktop, Videos and Documents, in the
+	 * background. Returns `false` if a scan is already running.
+	 */
+	scanLargeFiles: (onMessage: Channel<LargeScanMessage_Serialize>, options?: InvokeOptions) => __TAURI_INVOKE<boolean>("scan_large_files", { onMessage }, options),
+	cancelLargeScan: (options?: InvokeOptions) => __TAURI_INVOKE<boolean>("cancel_large_scan", undefined, options),
 };
 
 /** Built-in Tauri events */
@@ -180,6 +216,13 @@ export type Advice = { kind: "noAction" } |
 /**  Nothing failed that FixPoint can see; a short manual check settles it. */
 { kind: "followGuidedCheck" };
 
+/**  Where an app's icon comes from. */
+export type AppIconSource = 
+/**  A program or icon file; the UI asks for it with `app_icon` while the row is visible. */
+{ kind: "exe"; path: string } | 
+/**  A small logo already encoded as a `data:` URL (Store apps). */
+{ kind: "image"; url: string };
+
 export type AppInfo = {
 	name: string,
 	version: string,
@@ -187,6 +230,43 @@ export type AppInfo = {
 	arch: string,
 	privilege: PrivilegeMode,
 	build: BuildKind,
+};
+
+export type AppInventory = AppInventory_Serialize | AppInventory_Deserialize;
+
+export type AppInventory_Deserialize = {
+	/**  Largest first. */
+	apps: InstalledApp_Deserialize[],
+	sources: SourceNote[],
+	/**  What couldn't be listed, in plain words (e.g. Store apps on an edition without them). */
+	notes: string[],
+	/**  "Not opened for" thresholds the Unused tab offers, and the one it starts on. */
+	dayChoices: number[],
+	defaultDays: number,
+	scannedUnixMs: number | null,
+};
+
+export type AppInventory_Serialize = {
+	/**  Largest first. */
+	apps: InstalledApp_Serialize[],
+	sources: SourceNote[],
+	/**  What couldn't be listed, in plain words (e.g. Store apps on an edition without them). */
+	notes: string[],
+	/**  "Not opened for" thresholds the Unused tab offers, and the one it starts on. */
+	dayChoices: number[],
+	defaultDays: number,
+	scannedUnixMs: number | null,
+};
+
+export type AppKind = 
+/**  A desktop program registered under the Windows Uninstall keys. */
+"desktop" | 
+/**  A Microsoft Store (packaged) app installed for this user. */
+"store";
+
+export type AppSize = {
+	bytes: number | null,
+	source: SizeSource,
 };
 
 /**  Foreground time for one executable. */
@@ -296,6 +376,39 @@ export type CheckStatus =
 { kind: "found"; findingIds: string[] } | 
 /**  Couldn't be checked, and why. Never counted as healthy. */
 { kind: "unavailable"; reason: string };
+
+export type CleanMessage = CleanMessage_Serialize | CleanMessage_Deserialize;
+
+export type CleanMessage_Deserialize = { kind: "category"; category: JunkKind; state: CleanState; detail?: string | null } | { kind: "finished"; result: CleanResult_Deserialize };
+
+export type CleanMessage_Serialize = { kind: "category"; category: JunkKind; state: CleanState; detail: string | null } | { kind: "finished"; result: CleanResult_Serialize };
+
+/**  The result of a cleanup, measured: free space before and after, never an estimate. */
+export type CleanResult = CleanResult_Serialize | CleanResult_Deserialize;
+
+/**  The result of a cleanup, measured: free space before and after, never an estimate. */
+export type CleanResult_Deserialize = {
+	before: Availability<DriveSpace>,
+	after: Availability<DriveSpace>,
+	/**  `after.free − before.free`, only when both were measured. */
+	freedBytes?: number | null,
+	/**  Files left alone because a program had them open. */
+	skippedInUse: number,
+	notes: string[],
+};
+
+/**  The result of a cleanup, measured: free space before and after, never an estimate. */
+export type CleanResult_Serialize = {
+	before: Availability<DriveSpace>,
+	after: Availability<DriveSpace>,
+	/**  `after.free − before.free`, only when both were measured. */
+	freedBytes: number | null,
+	/**  Files left alone because a program had them open. */
+	skippedInUse: number,
+	notes: string[],
+};
+
+export type CleanState = "waiting" | "running" | "done" | "failed" | "skipped";
 
 /**  One device, as shown in the Drivers & Devices tree. */
 export type Device = Device_Serialize | Device_Deserialize;
@@ -412,6 +525,13 @@ export type DevicesReport_Serialize = {
 	devices: Availability<Device_Serialize[]>,
 	features: FeatureGraph_Serialize[],
 	collectedUnixMs: number | null,
+};
+
+export type DriveSpace = {
+	/**  e.g. `C:` */
+	mount: string,
+	totalBytes: number | null,
+	freeBytes: number | null,
 };
 
 /**  A driver update for one device. */
@@ -644,6 +764,8 @@ export type FeatureVerdict =
 /**  The hardware isn't there, so there's nothing to fix. */
 "notPresent";
 
+export type FileKind = "video" | "audio" | "image" | "archive" | "installer" | "diskImage" | "document" | "other";
+
 export type Finding = Finding_Serialize | Finding_Deserialize;
 
 export type Finding_Deserialize = {
@@ -798,6 +920,192 @@ export type GuidedCheck = {
 	/**  Rough time it takes, e.g. 30. */
 	seconds: number,
 	steps: string[],
+};
+
+export type InstalledApp = InstalledApp_Serialize | InstalledApp_Deserialize;
+
+export type InstalledApp_Deserialize = {
+	/**  Opaque key the backend resolves again before acting; never a command. */
+	id: string,
+	kind: AppKind,
+	name: string,
+	publisher?: string | null,
+	version?: string | null,
+	/**  `YYYY-MM-DD`, as the installer recorded it. */
+	installDate?: string | null,
+	size?: AppSize | null,
+	/**  `None` when no source knows: shown as "Last used: unknown", never guessed. */
+	lastUsed?: LastUsed_Deserialize | null,
+	icon?: AppIconSource | null,
+	protection?: Protection | null,
+	/**  A neutral note on where it came from, e.g. "Pre-installed by HP". */
+	origin?: string | null,
+	uninstall: UninstallSupport,
+};
+
+export type InstalledApp_Serialize = {
+	/**  Opaque key the backend resolves again before acting; never a command. */
+	id: string,
+	kind: AppKind,
+	name: string,
+	publisher: string | null,
+	version: string | null,
+	/**  `YYYY-MM-DD`, as the installer recorded it. */
+	installDate: string | null,
+	size: AppSize | null,
+	/**  `None` when no source knows: shown as "Last used: unknown", never guessed. */
+	lastUsed: LastUsed_Serialize | null,
+	icon: AppIconSource | null,
+	protection: Protection | null,
+	/**  A neutral note on where it came from, e.g. "Pre-installed by HP". */
+	origin: string | null,
+	uninstall: UninstallSupport,
+};
+
+export type JunkCategory = JunkCategory_Serialize | JunkCategory_Deserialize;
+
+export type JunkCategory_Deserialize = {
+	kind: JunkKind,
+	title: string,
+	explanation: string,
+	/**  Measured now. Unavailable when the folder needs administrator rights to read. */
+	size: Availability<number | null>,
+	/**  Some of its locations couldn't be read, so the size is a lower bound. */
+	partial: boolean,
+	needsAdmin: boolean,
+	/**  Who clears it, e.g. "Windows Disk Cleanup". */
+	method: string,
+	preselected: boolean,
+	/**  A side effect worth knowing before ticking it. */
+	caution?: string | null,
+};
+
+export type JunkCategory_Serialize = {
+	kind: JunkKind,
+	title: string,
+	explanation: string,
+	/**  Measured now. Unavailable when the folder needs administrator rights to read. */
+	size: Availability<number | null>,
+	/**  Some of its locations couldn't be read, so the size is a lower bound. */
+	partial: boolean,
+	needsAdmin: boolean,
+	/**  Who clears it, e.g. "Windows Disk Cleanup". */
+	method: string,
+	preselected: boolean,
+	/**  A side effect worth knowing before ticking it. */
+	caution: string | null,
+};
+
+/**
+ *  Temporary and cache files FixPoint knows how to clear. Nothing outside these locations
+ *  is ever touched: no browser data, passwords or cookies, and no personal folders.
+ */
+export type JunkKind = 
+/**  The user's temp folder; FixPoint clears it itself, without administrator rights. */
+"userTemp" | "windowsTemp" | 
+/**  Superseded Windows Update components (Disk Cleanup's "Windows Update Cleanup"). */
+"updateCleanup" | "deliveryOptimization" | "thumbnails" | 
+/**  Crash dumps and Windows error reports. */
+"crashDumps";
+
+export type JunkReport = JunkReport_Serialize | JunkReport_Deserialize;
+
+export type JunkReport_Deserialize = {
+	categories: JunkCategory_Deserialize[],
+	recycleBin: Availability<RecycleBinInfo>,
+	space: Availability<DriveSpace>,
+};
+
+export type JunkReport_Serialize = {
+	categories: JunkCategory_Serialize[],
+	recycleBin: Availability<RecycleBinInfo>,
+	space: Availability<DriveSpace>,
+};
+
+export type LargeFile = LargeFile_Serialize | LargeFile_Deserialize;
+
+export type LargeFile_Deserialize = {
+	path: string,
+	name: string,
+	root: UserFolder,
+	/**  The folder under `root` it sits in ("" for the root itself). */
+	folder: string,
+	bytes: number | null,
+	modifiedUnixS?: number | null,
+	kind: FileKind,
+	/**  Synced by OneDrive: recycling it also removes it from OneDrive. */
+	inOneDrive: boolean,
+};
+
+export type LargeFile_Serialize = {
+	path: string,
+	name: string,
+	root: UserFolder,
+	/**  The folder under `root` it sits in ("" for the root itself). */
+	folder: string,
+	bytes: number | null,
+	modifiedUnixS: number | null,
+	kind: FileKind,
+	/**  Synced by OneDrive: recycling it also removes it from OneDrive. */
+	inOneDrive: boolean,
+};
+
+export type LargeScanMessage = LargeScanMessage_Serialize | LargeScanMessage_Deserialize;
+
+export type LargeScanMessage_Deserialize = { kind: "progress"; files: number; folder: UserFolder } | 
+/**  Largest first. `skipped`: folders that couldn't be read, with the reason. */
+{ kind: "finished"; files: LargeFile_Deserialize[]; scanned: number; skipped: string[]; cancelled: boolean };
+
+export type LargeScanMessage_Serialize = { kind: "progress"; files: number; folder: UserFolder } | 
+/**  Largest first. `skipped`: folders that couldn't be read, with the reason. */
+{ kind: "finished"; files: LargeFile_Serialize[]; scanned: number; skipped: string[]; cancelled: boolean };
+
+export type LastUsed = LastUsed_Serialize | LastUsed_Deserialize;
+
+/**  Where a "last used" time came from. The UI names it next to the time. */
+export type LastUsedSource = 
+/**  FixPoint's own opt-in screen time (day precision). */
+"screenTime" | 
+/**  Windows' launch history for the Start menu, taskbar and desktop (UserAssist). */
+"launchHistory" | 
+/**  Windows Prefetch, readable only when FixPoint already runs as administrator. */
+"prefetch";
+
+export type LastUsed_Deserialize = {
+	unixS: number | null,
+	source: LastUsedSource,
+	/**  Launches Windows counted, when the source keeps a count. */
+	launches?: number | null,
+};
+
+export type LastUsed_Serialize = {
+	unixS: number | null,
+	source: LastUsedSource,
+	/**  Launches Windows counted, when the source keeps a count. */
+	launches: number | null,
+};
+
+/**  A folder an uninstalled app left behind. Listed only, never removed automatically. */
+export type LeftoverFolder = LeftoverFolder_Serialize | LeftoverFolder_Deserialize;
+
+/**  A folder an uninstalled app left behind. Listed only, never removed automatically. */
+export type LeftoverFolder_Deserialize = {
+	path: string,
+	bytes?: number | null,
+	/**  In Program Files or ProgramData: recycling it needs administrator permission. */
+	needsAdmin: boolean,
+	/**  "Program Files", "ProgramData" or "AppData". */
+	location: string,
+};
+
+/**  A folder an uninstalled app left behind. Listed only, never removed automatically. */
+export type LeftoverFolder_Serialize = {
+	path: string,
+	bytes: number | null,
+	/**  In Program Files or ProgramData: recycling it needs administrator permission. */
+	needsAdmin: boolean,
+	/**  "Program Files", "ProgramData" or "AppData". */
+	location: string,
 };
 
 /**  What the live channel carries: first the recent history, then one sample per tick. */
@@ -1000,6 +1308,44 @@ export type ProcessMessage_Serialize =
 /**  The list couldn't be read this time; the previous rows stay as they were. */
 { kind: "error"; message: string };
 
+/**  Why an app is kept off the "unused" list and can't be uninstalled here. */
+export type ProtectKind = 
+/**  A runtime or framework other apps need (Visual C++, .NET, WebView2, Java…). */
+"runtime" | 
+/**  A driver package or a helper that controls hardware (hotkeys, audio, touchpad…). */
+"hardware" | "security" | "fixPoint" | 
+/**  Part of Windows itself, or how apps get installed (Store, App Installer). */
+"system";
+
+export type Protection = {
+	kind: ProtectKind,
+	/**  Shown on the disabled Uninstall button. */
+	reason: string,
+};
+
+export type QueueState = "waiting" | "running" | "verifying" | "finished";
+
+export type RecycleBinInfo = {
+	bytes: number | null,
+	items: number | null,
+};
+
+export type RecycleOutcome = 
+/**  In the Recycle Bin; it can be restored from there. */
+{ kind: "recycled" } | 
+/**  It was already gone. */
+{ kind: "missing" } | 
+/**
+ *  Windows asked to delete it permanently (too big for the Recycle Bin) and the
+ *  answer was no, so it's untouched.
+ */
+{ kind: "declined" } | { kind: "failed"; reason: string };
+
+export type RecycleResult = {
+	path: string,
+	outcome: RecycleOutcome,
+};
+
 /**  What a report hides. Everything is hidden unless the user turns it off. */
 export type Redaction = {
 	/**  Computer name and the signed-in user's name. */
@@ -1149,6 +1495,10 @@ export type ReportFormat = "html" | "markdown" | "text";
 
 export type RestartNeed = "none" | "recommended" | "required";
 
+export type RestoreState = 
+/**  No app installed for all users was selected. */
+"notNeeded" | "creating" | "created" | "failed";
+
 export type Risk = "low" | "medium" | "high";
 
 export type RollbackMethod = 
@@ -1235,6 +1585,19 @@ export type SearchOutcome_Serialize = { kind: "done"; search: DriverSearch_Seria
 
 export type Severity = "info" | "low" | "medium" | "high" | "critical";
 
+export type SizeSource = 
+/**  FixPoint added up the files in the app's folder. */
+"measured" | 
+/**  The size the app's installer registered (`EstimatedSize`); it can be out of date. */
+"reported";
+
+/**  Whether a "last used" source could be read on this PC, and what that means. */
+export type SourceNote = {
+	source: LastUsedSource,
+	available: boolean,
+	note: string,
+};
+
 export type Step = {
 	id: string,
 	title: string,
@@ -1281,6 +1644,70 @@ export type TrustedSource = {
 	available: boolean,
 };
 
+export type UninstallMessage = UninstallMessage_Serialize | UninstallMessage_Deserialize;
+
+export type UninstallMessage_Deserialize = { kind: "restore"; state: RestoreState; detail?: string | null } | 
+/**  The queue waits for a yes or no (the restore point failed, H5). */
+{ kind: "decision"; question: string } | { kind: "app"; id: string; state: QueueState } | { kind: "done"; id: string; outcome: UninstallOutcome_Deserialize; leftovers: LeftoverFolder_Deserialize[] } | { kind: "finished"; cancelled: boolean };
+
+export type UninstallMessage_Serialize = { kind: "restore"; state: RestoreState; detail: string | null } | 
+/**  The queue waits for a yes or no (the restore point failed, H5). */
+{ kind: "decision"; question: string } | { kind: "app"; id: string; state: QueueState } | { kind: "done"; id: string; outcome: UninstallOutcome_Serialize; leftovers: LeftoverFolder_Serialize[] } | { kind: "finished"; cancelled: boolean };
+
+/**  How one uninstall ended, after FixPoint looked again (H7). */
+export type UninstallOutcome = UninstallOutcome_Serialize | UninstallOutcome_Deserialize;
+
+/**  How one uninstall ended, after FixPoint looked again (H7). */
+export type UninstallOutcome_Deserialize = 
+/**  Verified gone. `restart`: the uninstaller asked for a restart to finish tidying up. */
+{ kind: "removed"; restart: boolean } | 
+/**  Still listed, and the uninstaller says a restart finishes the job. */
+{ kind: "restartNeeded" } | 
+/**  The uninstaller reported that it was cancelled. */
+{ kind: "cancelled" } | 
+/**
+ *  The uninstaller closed without an error, but the app is still installed (perhaps
+ *  cancelled in its own window).
+ */
+{ kind: "stillInstalled" } | 
+/**
+ *  `code`: the uninstaller's exit code (a Windows DWORD, shown signed); `reason`: what it
+ *  means, in plain words.
+ */
+{ kind: "failed"; code?: number | null; reason: string } | 
+/**  Nothing was started (permission declined, protected app, unsupported uninstaller). */
+{ kind: "notRun"; reason: string } | 
+/**  The uninstaller finished, but FixPoint couldn't check whether the app is gone. */
+{ kind: "unverified"; reason: string };
+
+/**  How one uninstall ended, after FixPoint looked again (H7). */
+export type UninstallOutcome_Serialize = 
+/**  Verified gone. `restart`: the uninstaller asked for a restart to finish tidying up. */
+{ kind: "removed"; restart: boolean } | 
+/**  Still listed, and the uninstaller says a restart finishes the job. */
+{ kind: "restartNeeded" } | 
+/**  The uninstaller reported that it was cancelled. */
+{ kind: "cancelled" } | 
+/**
+ *  The uninstaller closed without an error, but the app is still installed (perhaps
+ *  cancelled in its own window).
+ */
+{ kind: "stillInstalled" } | 
+/**
+ *  `code`: the uninstaller's exit code (a Windows DWORD, shown signed); `reason`: what it
+ *  means, in plain words.
+ */
+{ kind: "failed"; code: number | null; reason: string } | 
+/**  Nothing was started (permission declined, protected app, unsupported uninstaller). */
+{ kind: "notRun"; reason: string } | 
+/**  The uninstaller finished, but FixPoint couldn't check whether the app is gone. */
+{ kind: "unverified"; reason: string };
+
+/**  Whether FixPoint can start this app's own uninstaller. */
+export type UninstallSupport = 
+/**  `admin`: installed for all users, so Windows asks for administrator permission. */
+{ kind: "supported"; admin: boolean } | { kind: "unsupported"; reason: string };
+
 export type UsageConfig = {
 	/**  Off by default. Nothing is recorded unless the user turns this on. */
 	enabled: boolean,
@@ -1309,6 +1736,9 @@ export type UsageSummary = {
 	/**  Days in the range that have any data. */
 	daysWithData: number,
 };
+
+/**  The personal folders the large-file scan looks in. Nothing else is scanned. */
+export type UserFolder = "downloads" | "desktop" | "videos" | "documents";
 
 /**  Which diagnostic to re-run after the repair, and what a pass looks like (H7). */
 export type VerificationSpec = {

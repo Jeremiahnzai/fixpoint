@@ -6,6 +6,7 @@ import {
   LayoutDashboard,
   Palette,
   Settings,
+  Sparkles,
   Stethoscope,
   Wrench,
   type LucideIcon,
@@ -18,11 +19,12 @@ export interface RouteDef {
   page: LazyExoticComponent<ComponentType>;
 }
 
-/** The seven product routes (§7.3). Each page is its own lazily loaded chunk (§8). */
+/** The eight product routes (§7.3). Each page is its own lazily loaded chunk (§8). */
 export const NAV_ROUTES: readonly RouteDef[] = [
   { path: "/", title: "Overview", icon: LayoutDashboard, page: lazy(() => import("../features/overview/OverviewPage")) },
   { path: "/diagnostics", title: "Diagnostics", icon: Stethoscope, page: lazy(() => import("../features/diagnostics/DiagnosticsPage")) },
   { path: "/apps", title: "Apps & Screen Time", icon: AppWindow, page: lazy(() => import("../features/apps/AppsPage")) },
+  { path: "/cleanup", title: "Cleanup & Unused Apps", icon: Sparkles, page: lazy(() => import("../features/cleanup/CleanupPage")) },
   { path: "/devices", title: "Drivers & Devices", icon: Cpu, page: lazy(() => import("../features/devices/DevicesPage")) },
   { path: "/repairs", title: "Repair Centre", icon: Wrench, page: lazy(() => import("../features/repairs/RepairsPage")) },
   { path: "/reports", title: "Reports", icon: FileText, page: lazy(() => import("../features/reports/ReportsPage")) },

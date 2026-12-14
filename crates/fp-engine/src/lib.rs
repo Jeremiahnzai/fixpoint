@@ -3,9 +3,11 @@
 //!
 //! M2: live metrics stream and ring-buffer statistics. M3: the process stream and opt-in
 //! screen time. M4: rules, evidence fusion, scoring and scans. M5: device classification
-//! (`devices`) and feature dependency graphs (`graphs`, `features`, `guided`).
+//! (`devices`) and feature dependency graphs (`graphs`, `features`, `guided`). Cleanup &
+//! Unused Apps: protected apps, honest "last used" and leftovers (`cleanup`).
 //! This crate must never depend on Tauri.
 
+pub mod cleanup;
 pub mod config;
 pub mod devices;
 pub mod features;

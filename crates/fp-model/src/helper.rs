@@ -4,6 +4,8 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::JunkKind;
+
 /// Services a repair may start or restart: the ones the feature graphs depend on, none of
 /// them critical to keeping Windows running.
 pub const RESTARTABLE_SERVICES: [&str; 6] =
@@ -49,6 +51,17 @@ pub enum HelperRequest {
     /// Remove a driver package FixPoint added (`oemNN.inf`), so Windows goes back to the
     /// previous driver: the undo for an update.
     RemoveDriver { inf: String },
+    /// Run one registered desktop app's own uninstaller. The app names only where the entry
+    /// is (`HKLM` or `HKCU`, which registry view, the key name); the helper reads the
+    /// command itself and checks it (`crate::uninstall`), so no command line ever crosses.
+    /// Per-user (`HKCU`) apps run unelevated.
+    UninstallApp { machine: bool, wow64: bool, key: String },
+    /// Disk Cleanup with only these categories selected. The user's temp folder isn't one:
+    /// the app clears that itself, without administrator rights.
+    CleanJunk { drive: String, kinds: Vec<JunkKind> },
+    /// Move folders an uninstalled app left in Program Files or ProgramData to the Recycle
+    /// Bin. The helper checks each one again (`win::leftover`).
+    RecycleLeftovers { paths: Vec<String> },
 }
 
 impl HelperRequest {
@@ -64,6 +77,9 @@ impl HelperRequest {
             Self::DownloadDriver { .. } => "download-driver",
             Self::InstallDriver { .. } => "install-driver",
             Self::RemoveDriver { .. } => "remove-driver",
+            Self::UninstallApp { .. } => "uninstall-app",
+            Self::CleanJunk { .. } => "clean-junk",
+            Self::RecycleLeftovers { .. } => "recycle-leftovers",
         }
     }
 
@@ -95,14 +111,7 @@ impl HelperRequest {
             Self::RestartService { name } => Err(format!("{name} isn't a service FixPoint may restart")),
             Self::EnableDevice { instance } => instance_id(instance),
             Self::CreateRestorePoint { description } => plain_text(description, 64),
-            Self::Cleanup { drive } => {
-                let b = drive.as_bytes();
-                if b.len() == 2 && b[0].is_ascii_uppercase() && b[1] == b':' {
-                    Ok(())
-                } else {
-                    Err(format!("{drive} isn't a drive letter like C:"))
-                }
-            }
+            Self::Cleanup { drive } => drive_letter(drive),
             Self::NetworkQuickFix | Self::SystemFiles => Ok(()),
             Self::SetStartup { sub, value, enabled, .. } => {
                 if !enabled && startup_is_protected(value) {
@@ -127,8 +136,65 @@ impl HelperRequest {
                 driver_version(version)
             }
             Self::RemoveDriver { inf } => published_inf(inf),
+            Self::UninstallApp { key, .. } => uninstall_key(key),
+            Self::CleanJunk { drive, kinds } => {
+                drive_letter(drive)?;
+                let mut seen = kinds.clone();
+                seen.sort();
+                seen.dedup();
+                if kinds.is_empty() || seen.len() != kinds.len() {
+                    return Err("pick each cleanup category once".into());
+                }
+                if kinds.contains(&JunkKind::UserTemp) {
+                    return Err("the user's temp folder is cleared by the app, not the helper".into());
+                }
+                Ok(())
+            }
+            Self::RecycleLeftovers { paths } => {
+                if paths.is_empty() || paths.len() > MAX_LEFTOVERS {
+                    return Err(format!("between 1 and {MAX_LEFTOVERS} folders at a time"));
+                }
+                paths.iter().try_for_each(|p| folder_path(p))
+            }
         }
     }
+}
+
+/// Folders one `recycle-leftovers` run may take.
+pub const MAX_LEFTOVERS: usize = 16;
+
+fn drive_letter(drive: &str) -> Result<(), String> {
+    let b = drive.as_bytes();
+    if b.len() == 2 && b[0].is_ascii_uppercase() && b[1] == b':' {
+        Ok(())
+    } else {
+        Err(format!("{drive} isn't a drive letter like C:"))
+    }
+}
+
+/// An Uninstall subkey name: one registry key name, never a path.
+fn uninstall_key(s: &str) -> Result<(), String> {
+    let ok = !s.is_empty()
+        && s.chars().count() <= 255
+        && s != "."
+        && s != ".."
+        && !s.contains(['\\', '/'])
+        && !s.chars().any(char::is_control);
+    ok.then_some(()).ok_or_else(|| "not an Uninstall key name".into())
+}
+
+/// An absolute local folder path: `X:\…`, no `..`, no wildcards, quotes or control characters.
+fn folder_path(s: &str) -> Result<(), String> {
+    let b = s.as_bytes();
+    let ok = b.len() > 3
+        && s.chars().count() <= 400
+        && b[0].is_ascii_alphabetic()
+        && b[1] == b':'
+        && b[2] == b'\\'
+        && !s.split(['\\', '/']).any(|c| c == "..")
+        && !s.contains(['*', '?', '"', '<', '>', '|'])
+        && !s.chars().any(char::is_control);
+    ok.then_some(()).ok_or_else(|| "not a folder path FixPoint can check".into())
 }
 
 /// Staging folders are `FixPoint-` plus 16 lowercase hex digits; the helper builds the full
@@ -239,114 +305,10 @@ pub enum HelperEvent {
     Staged { staging: String, inf: String, version: String, date: String, signer: String, files: u32 },
     /// Windows added the package to its driver store under this name (`oemNN.inf`).
     Published { inf: String },
+    /// The program the helper started (an uninstaller) exited with this code.
+    Exit { code: i64 },
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn parses_allowlisted_actions_only() {
-        let r = HelperRequest::from_args("restart-service", r#"{"name":"WlanSvc"}"#).unwrap();
-        assert_eq!(r, HelperRequest::RestartService { name: "WlanSvc".into() });
-        assert_eq!(HelperRequest::from_args("system-files", "{}").unwrap(), HelperRequest::SystemFiles);
-        let rejected = [
-            ("restart-service", r#"{"name":"WinDefend"}"#),
-            ("restart-service", r#"{"name":"WlanSvc","extra":1}"#),
-            ("cmd", r#"{"line":"del /s c:\\"}"#),
-            ("system-files", r#"{"action":"cleanup"}"#),
-            ("sfc", "{}"),
-            ("enable-device", r#"{"instance":"..\\..\\x"}"#),
-            ("enable-device", r#"{"instance":"PCI\\VEN_1 & calc"}"#),
-            ("cleanup", r#"{"drive":"C:\\Users"}"#),
-            ("set-startup", r#"{"sub":"RunOnce","value":"x","enabled":false,"machine":false}"#),
-            ("create-restore-point", r#"{"description":"line\nbreak"}"#),
-            ("set-startup", r#"{"sub":"StartupFolder","value":"..\\x.lnk","enabled":false,"machine":false}"#),
-            ("system-files", "not json"),
-        ];
-        for (action, params) in rejected {
-            assert!(HelperRequest::from_args(action, params).is_err(), "{action} {params}");
-        }
-    }
-
-    #[test]
-    fn startup_values() {
-        assert_eq!(startup_approved(true, 99), [2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
-        let off = startup_approved(false, 0x0102);
-        assert_eq!(off[0], 3);
-        assert_eq!(&off[4..6], &[2, 1]);
-        assert!(!startup_is_on(Some(&off[..])));
-        assert!(startup_is_on(Some(&[6u8, 0][..])));
-        assert!(startup_is_on(None));
-    }
-
-    #[test]
-    fn driver_actions_take_only_well_formed_names() {
-        let guid = "fac1fb01-e980-48a1-9e36-53f80abed5fc";
-        let ok = [
-            HelperRequest::DownloadDriver { update_id: guid.into(), instance: r"PCI\VEN_8086&DEV_9DF0\3&11583659&0&A3".into() },
-            HelperRequest::InstallDriver {
-                staging: "FixPoint-0123456789abcdef".into(),
-                instance: r"SWC\VID_056A&PID_F004\1".into(),
-                inf: "wacom_svc.inf".into(),
-                version: "7.6.1.55".into(),
-            },
-            HelperRequest::RemoveDriver { inf: "oem42.inf".into() },
-        ];
-        for r in ok {
-            assert_eq!(HelperRequest::from_args(r.action_id(), &r.params_json()), Ok(r));
-        }
-        let bad = [
-            HelperRequest::DownloadDriver { update_id: "not-a-guid".into(), instance: r"PCI\X\1".into() },
-            HelperRequest::InstallDriver {
-                staging: r"..\..\Windows".into(),
-                instance: r"PCI\X\1".into(),
-                inf: "a.inf".into(),
-                version: "1.0".into(),
-            },
-            HelperRequest::InstallDriver {
-                staging: "FixPoint-0123456789abcdef".into(),
-                instance: r"PCI\X\1".into(),
-                inf: r"C:\evil\a.inf".into(),
-                version: "1.0".into(),
-            },
-            HelperRequest::InstallDriver {
-                staging: "FixPoint-0123456789abcdef".into(),
-                instance: r"PCI\X\1".into(),
-                inf: "a.inf".into(),
-                version: "1.0 & del".into(),
-            },
-            HelperRequest::RemoveDriver { inf: "netkdnic.inf".into() },
-            HelperRequest::RemoveDriver { inf: "oem1.inf.exe".into() },
-            HelperRequest::InstallDriver {
-                staging: "FixPoint-XYZ".into(),
-                instance: r"PCI\X\1".into(),
-                inf: "a.inf".into(),
-                version: "1.0".into(),
-            },
-        ];
-        for r in bad {
-            assert!(r.validate().is_err(), "{r:?}");
-        }
-    }
-
-    #[test]
-    fn windows_security_startup_entries_are_never_switched_off() {
-        for value in ["SecurityHealth", "securityhealth", "WindowsDefender"] {
-            let off = HelperRequest::SetStartup { sub: "Run".into(), value: value.into(), enabled: false, machine: true };
-            assert!(off.validate().is_err(), "{value}");
-            let on = HelperRequest::SetStartup { sub: "Run".into(), value: value.into(), enabled: true, machine: true };
-            assert!(on.validate().is_ok(), "{value}");
-        }
-    }
-
-    #[test]
-    fn params_round_trip_without_the_action() {
-        let r = HelperRequest::SetStartup { sub: "Run".into(), value: "Contoso".into(), enabled: false, machine: true };
-        let params = r.params_json();
-        assert!(!params.contains("action"));
-        assert_eq!(HelperRequest::from_args(r.action_id(), &params).unwrap(), r);
-        let device = HelperRequest::EnableDevice { instance: r"ROOT\KDNIC\0000".into() };
-        assert_eq!(HelperRequest::from_args("enable-device", &device.params_json()).unwrap(), device);
-    }
-}
+#[path = "helper_tests.rs"]
+mod tests;

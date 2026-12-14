@@ -14,8 +14,15 @@ sysinfo = { version = "0.40", default-features = false, features = ["system", "d
 # Already compiled into the app (Tauri's menu code); encodes 32 px app icons.
 png = "0.18"
 wmi = { version = "0.18", default-features = false }
-# Same version sysinfo already pulls in; only the IP Helper bindings are used.
-windows = { version = "0.62", features = ["Win32_Foundation", "Win32_NetworkManagement_IpHelper", "Win32_NetworkManagement_Ndis"] }
+# Same version sysinfo already pulls in: the IP Helper bindings, and the Store package
+# manager (WinRT `Windows.Management.Deployment`) for listing and removing Store apps.
+windows = { version = "0.62", features = [
+    "Win32_Foundation",
+    "Win32_NetworkManagement_IpHelper",
+    "Win32_NetworkManagement_Ndis",
+    "ApplicationModel",
+    "Management_Deployment",
+] }
 serde.workspace = true
 
 [target.'cfg(target_os = "linux")'.dependencies]

@@ -4,11 +4,15 @@ mod cleanup;
 mod driver;
 mod exec;
 mod ffi;
+mod junk;
+mod known;
+mod leftover;
 mod registry;
 mod restore;
 mod service;
 mod startup;
 mod system_files;
+mod uninstall;
 
 use fp_model::helper::{HelperEvent, HelperRequest};
 
@@ -58,5 +62,8 @@ pub fn perform(req: &HelperRequest) -> HelperEvent {
         HelperRequest::DownloadDriver { update_id, instance } => driver::download(update_id, instance),
         HelperRequest::InstallDriver { staging, instance, inf, version } => driver::install(staging, instance, inf, version),
         HelperRequest::RemoveDriver { inf } => driver::remove(inf),
+        HelperRequest::UninstallApp { machine, wow64, key } => uninstall::run(*machine, *wow64, key),
+        HelperRequest::CleanJunk { drive, kinds } => junk::run(drive, kinds),
+        HelperRequest::RecycleLeftovers { paths } => leftover::run(paths),
     }
 }

@@ -1,8 +1,11 @@
 //! Windows adapter: sysinfo for memory and disk, the "% Processor Utility" counter for
 //! CPU (what Task Manager shows), `GetIfEntry2` on hardware adapters for network,
 //! `GetSystemPowerStatus` for live battery state and WMI for static facts (model, OS
-//! edition, battery capacity, network adapters).
+//! edition, battery capacity, network adapters). Cleanup reads the Uninstall keys, the
+//! Store package manager and UserAssist (`apps`, `store`, `launches`, `cleanup`).
 
+mod apps;
+mod cleanup;
 mod connectivity;
 mod device_probe;
 mod devices;
@@ -11,6 +14,8 @@ mod ffi;
 mod foreground;
 mod health;
 mod icon;
+mod known;
+mod launches;
 mod net;
 mod pdh;
 mod power;
@@ -19,7 +24,9 @@ mod procs;
 mod registry;
 mod scan;
 mod services;
+mod shell;
 mod startup;
+mod store;
 mod wifi;
 mod wmi_info;
 
@@ -30,7 +37,7 @@ use fp_model::{Availability, DeviceInfo, EndOutcome};
 
 use crate::common::{self, NetFilter, SysinfoSampler};
 use crate::processes::SysinfoLister;
-use crate::{DeviceProbe, ForegroundProbe, MetricsSampler, Platform, ProcessLister, ScanProbe};
+use crate::{CleanupProbe, DeviceProbe, ForegroundProbe, MetricsSampler, Platform, ProcessLister, ScanProbe};
 
 pub(crate) struct WindowsPlatform;
 
@@ -92,5 +99,9 @@ impl Platform for WindowsPlatform {
 
     fn device_probe(&self) -> Box<dyn DeviceProbe> {
         Box::new(device_probe::WinDeviceProbe)
+    }
+
+    fn cleanup_probe(&self) -> Box<dyn CleanupProbe> {
+        Box::new(cleanup::WinCleanup)
     }
 }

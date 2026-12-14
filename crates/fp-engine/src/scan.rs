@@ -10,6 +10,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use fp_model::{Availability, CheckStatus, DeviceInfo, Finding, MetricsSample, ScanKind, ScanMessage, ScanReport, ScanStage};
 use fp_platform::{Platform, ScanProbe};
 
+use crate::cleanup::{build_inventory, CleanupConfig, ScreenTimeSeen};
 use crate::config::EngineConfig;
 use crate::{features, graphs};
 use crate::rules::{self, PerfInputs, ProcFrame, RuleOutput, ThermalInputs};
@@ -183,6 +184,18 @@ impl Scanner {
     }
 }
 
+/// The informational "unused apps" check: installed apps and Windows' launch history only
+/// (sizes as installers reported them; no folder is measured during a scan).
+fn unused_apps(platform: &dyn Platform, cfg: &EngineConfig) -> RuleOutput {
+    let cleanup = CleanupConfig::embedded();
+    let now = now_ms();
+    let inventory = platform
+        .cleanup_probe()
+        .inventory(false)
+        .map(|raw| build_inventory(raw, &ScreenTimeSeen::default(), &cleanup, now));
+    rules::unused_apps(&inventory, &cleanup, cfg, now / 1000.0)
+}
+
 fn now_ms() -> f64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis() as f64).unwrap_or(0.0)
 }
@@ -252,7 +265,8 @@ fn run(
     r.stage(ScanStage::Storage);
     let a = r.add(rules::space(&probe.volumes(), cfg));
     let b = r.add(rules::drives(&probe.drive_health(), cfg));
-    r.done(ScanStage::Storage, vec![a, b]);
+    let c = r.add(unused_apps(platform, cfg));
+    r.done(ScanStage::Storage, vec![a, b, c]);
     cancel.check()?;
 
     r.stage(ScanStage::Startup);

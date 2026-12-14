@@ -4,12 +4,14 @@
 //! `fp-engine` can be tested headless against [`mock`]. Every reading is an
 //! `Availability<T>`: an adapter says why a value is missing instead of returning 0 (H8).
 
+mod cleanup;
 mod common;
 #[cfg(any(windows, test))]
 mod encode;
 mod devices;
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 mod exec;
+pub mod files;
 mod fwupd;
 mod health;
 #[cfg(any(target_os = "linux", target_os = "macos", test))]
@@ -52,6 +54,9 @@ use std::sync::Arc;
 
 use fp_model::{DeviceInfo, EndOutcome, MetricsSample, Os, ProcessInfo, TrackingSupport};
 
+pub use cleanup::{
+    AppId, CleanupProbe, LaunchRecord, LaunchTarget, LeftoverRoot, NoCleanup, RawApp, RawInventory, TempClean,
+};
 pub use devices::{
     Backlight, Consent, ConsentKind, DeviceProbe, Radio, RadioSwitch, RawCondition, RawDevice, RunState, ServiceReading,
     ServiceRole, ServiceStatus, StartType,
@@ -102,6 +107,11 @@ pub trait Platform: Send + Sync {
     fn scan_probe(&self) -> Box<dyn ScanProbe>;
     /// Device, service and privacy-setting facts (M5). Cheap until a method runs.
     fn device_probe(&self) -> Box<dyn DeviceProbe>;
+    /// Installed apps, junk files, the Recycle Bin and personal folders (Cleanup & Unused
+    /// Apps). Cheap until a method runs. Windows only for now; elsewhere it says so (H8).
+    fn cleanup_probe(&self) -> Box<dyn CleanupProbe> {
+        Box::new(NoCleanup)
+    }
 }
 
 /// Lists running processes. CPU shares are computed between consecutive calls.

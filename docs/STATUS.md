@@ -4,6 +4,27 @@ Legend: **Implemented** · **Partial** · **Not started** · **Not supported** (
 
 Current milestone: **Post-v1: §9 gaps (drive health, temperatures, fwupd). Done (2026-12-13).** v0.1.0 was released on 2026-12-12 (M8); v0.2.0, with this work, was released on 2026-12-13. v0.2.1 (the redesigned UI and Overview) was released on 2026-12-14. What remains is listed under Known issues: signing certificates, real-desktop runs on Linux and macOS, and Linux restore snapshots.
 
+In progress: **Cleanup & Unused Apps** (Windows), below. Not released. Built and tested in CI on all three platforms (PR #1); not yet run on a real PC.
+
+## Cleanup & Unused Apps (in progress, 2026-12-14)
+
+A new page between Apps & Screen Time and Drivers & Devices: what's taking space and safe ways to get it back. Nothing is removed without the user ticking it and confirming (H6).
+
+| Item | Windows | Linux | macOS |
+|---|---|---|---|
+| Installed apps: the `Uninstall` keys (HKLM, HKLM WOW6432Node, HKCU), skipping system components and updates (`ParentKeyName`); Store apps for the current user from `PackageManager` (main packages only, framework, resource and system packages skipped). Icon, publisher, version, install date, size (installer's figure shown with `~`, or measured on request) | **Partial:** CI only, not run on a real PC | Not supported, with the reason | Not supported, with the reason |
+| Honest "last used": newest of FixPoint's screen time, Explorer's UserAssist launch history and Prefetch (only when already readable). Each date names its source; with none, "Last used: unknown". File access times are never used. Apps with no record are listed apart and never counted as unused | **Partial:** CI only | — | — |
+| Protected apps: runtimes, drivers and hardware helpers, security software, Windows parts and FixPoint itself, by word-start rules in `crates/fp-engine/cleanup.toml` (unit-tested; checked at start-up). Never listed as unused; the checkbox is disabled with the reason | **Partial:** CI only | — | — |
+| Safe uninstall: review sheet, restore point first when an app is machine-wide (H5, asks on failure), the app's own uninstaller one at a time with its window visible, verified by re-reading the registry (H7). Outcomes: Removed / Uninstaller cancelled by user / Failed (exit code in plain words) / Restart needed / Still installed | **Partial:** CI only | — | — |
+| Leftover folders after a verified removal: sizes shown, never ticked or deleted automatically, sent to the Recycle Bin on request | **Partial:** CI only | — | — |
+| Temporary files: your temp folder (in-app), Windows temp, Update cleanup, Delivery Optimization, thumbnails, crash dumps (Windows Disk Cleanup, preset slot 43, one administrator prompt). Recycle Bin separate, always asked. "Freed" is free space measured before and after | **Partial:** CI only | — | — |
+| Large files: over 100 MB in Downloads, Desktop, Videos and Documents only, cancellable background scan; filters for installers in Downloads and files older than 6 months; Open folder, Send to Recycle Bin (confirmed, OneDrive noted) | **Partial:** CI only | — | — |
+| Links: Overview's Storage card shows "Free up space" when space is critically low; the Repair Centre's cleanup offer links to Junk files; Diagnostics' new Info finding `apps.unused-space` (unused apps over 5 GB) opens the Unused tab | Implemented (UI) | same UI | same UI |
+
+Checked locally (2026-12-14): `pnpm typecheck`, `pnpm lint` and `pnpm test` pass (39 files, 256 tests; 20 new: the view helpers, the queue, and the page against fixtures: unused list and sorting, protected apps disabled with the reason, review → uninstall → verified outcome → measured "Freed", the Recycle Bin confirmation, preview without zeros). Playwright smoke, keyboard walk-through and axe (WCAG 2.2 AA, both themes) pass with the new page.
+
+CI (run 49351532685, PR #1, all 12 jobs green; the macOS jobs needed re-runs because GitHub's macOS runners dropped them before they started): `cargo check`, `clippy -D warnings`, the bindings check and 367 Rust tests on Windows including the VM tests (66 new); 315 on Linux (51 new) and 305 on macOS (51 new). The new Rust tests cover UninstallString parsing (quoted paths, arguments, `a.exe & del` and other shell strings), the MSI product-code validator, uninstallers outside the allowed folders being rejected, the protection rules and their config, last-used fusion, leftover-folder safety, the junk categories, the unused-apps finding, and the uninstall queue and junk cleaning with fake hosts (restore point only for machine-wide apps, a failed restore point asks, exit codes 1602/1603/3010, cancel, verified removal, measured freed space). Two compile errors from the first CI build were fixed (a lifetime in the Windows app-folder list, a type in the junk report's error fallback). Installers: Windows x64 1.99 MB (was 1.84 MB), Linux x64 `.deb` 2.51 MB (was 2.36 MB). **Not yet done:** a run on a real PC (listing apps, uninstalling a per-user test app, cleaning temporary files); nothing has been uninstalled or deleted outside tests.
+
 ## Post-v1: drive health, temperatures and fwupd (§9)
 
 v1 shipped without three parts of the §9 capability matrix. This adds them, at the levels §9 sets.
@@ -196,6 +217,7 @@ Overview shows live CPU, memory, storage and battery (once a second, last 60 s a
 | Repairs and elevated helper | Implemented (M6) | Unavailable, with the reason (guides shown) | Unavailable, with the reason (guides shown) |
 | Driver updates | Implemented (M7) | Firmware from fwupd, listed as advice (post-v1); kernel drivers come with the distribution | Unsupported (Apple ships drivers with macOS) |
 | Report export | Implemented (M4) | Implemented (M8, GTK dialog), CI-built only | Implemented (M8, AppKit dialog), CI-built only |
+| Cleanup & unused apps | Partial (in progress): built and tested in CI, not run on a real PC | Not supported, with the reason | Not supported, with the reason |
 | Installers | x64, arm64 | x64, arm64 (.deb, .rpm) | Apple silicon, Intel (.dmg) |
 
 ## Known issues

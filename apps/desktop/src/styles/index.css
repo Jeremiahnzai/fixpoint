@@ -1,6 +1,7 @@
 @import "tailwindcss";
 @import "./tokens.css";
 @import "./hero.css";
+@import "./cleanup.css";
 
 @layer base {
   html,

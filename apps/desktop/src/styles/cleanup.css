@@ -1,0 +1,93 @@
+/* Cleanup & Unused Apps: the sliding tab indicator, size and storage bars, the sticky selection bar.
+   Motion is transform and opacity only (§7.6); reduced motion is handled globally in index.css. */
+
+@layer components {
+  /* Equal-width tabs, so the indicator moves by whole widths: translateX only.
+     Two classes so it outranks `.fp-segmented` (declared later, in index.css). */
+  .fp-segmented.fp-slide-tabs {
+    position: relative;
+    display: grid;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+    gap: 0;
+  }
+  .fp-slide-tabs .fp-seg-item {
+    position: relative;
+    z-index: 1;
+    justify-content: center;
+    background: transparent;
+    box-shadow: none;
+  }
+  .fp-slide-tabs .fp-seg-item[data-state="active"] {
+    background: transparent;
+    box-shadow: none;
+  }
+  .fp-tab-indicator {
+    position: absolute;
+    top: 3px;
+    bottom: 3px;
+    left: 3px;
+    border-radius: 7px;
+    background: var(--surface-2);
+    box-shadow: var(--shadow-1), inset 0 0 0 1px color-mix(in oklch, var(--accent) 22%, transparent);
+    transition: transform 280ms var(--ease);
+  }
+  :root[data-theme="light"] .fp-tab-indicator {
+    background: var(--surface-1);
+  }
+
+  /* A bar that fills from the left: the fill is scaled, never resized. */
+  .fp-bar {
+    position: relative;
+    overflow: hidden;
+    border-radius: 999px;
+    background: color-mix(in oklch, var(--border) 70%, transparent);
+  }
+  .fp-bar-fill {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    transform-origin: left center;
+    transition: transform 700ms var(--ease);
+  }
+  .fp-bar-size {
+    background: linear-gradient(90deg, color-mix(in oklch, var(--accent) 55%, transparent), var(--accent) 70%, var(--blue));
+  }
+  .fp-bar-storage {
+    background: linear-gradient(90deg, color-mix(in oklch, var(--accent) 70%, var(--blue)), var(--accent));
+  }
+  .fp-bar-storage.is-low {
+    background: linear-gradient(90deg, color-mix(in oklch, var(--warn) 80%, var(--crit)), var(--warn));
+  }
+  .fp-bar-storage.is-critical {
+    background: linear-gradient(90deg, color-mix(in oklch, var(--crit) 75%, var(--warn)), var(--crit));
+    box-shadow: 0 0 16px -2px var(--crit);
+  }
+
+  /* The app icon's tile. */
+  .fp-icon-tile {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: linear-gradient(160deg, var(--surface-2), color-mix(in oklch, var(--surface-1) 80%, var(--bg)));
+    box-shadow: inset 0 1px 0 var(--highlight);
+  }
+
+  /* Bottom bar that slides up while something is selected. */
+  .fp-action-bar {
+    position: sticky;
+    bottom: 12px;
+    z-index: 20;
+    animation: fp-bar-up 260ms var(--ease) backwards;
+  }
+}
+
+@keyframes fp-bar-up {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+}

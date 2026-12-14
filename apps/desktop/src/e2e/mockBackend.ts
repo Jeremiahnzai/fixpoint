@@ -19,6 +19,7 @@ import { finding, report } from "../features/diagnostics/fixtures";
 import { devicesReport, failingWifi } from "../features/devices/fixtures";
 import { status as driverStatus } from "../features/devices/driverFixtures";
 import { guides, offer, result } from "../features/repairs/fixtures";
+import { cleanupCommand } from "./mockCleanup";
 
 interface Sink<T> {
   onmessage: (m: T) => void;
@@ -246,9 +247,12 @@ function handle(cmd: string, args: Args): unknown {
       timers.forEach((t) => window.clearTimeout(t));
       timers = [];
       return null;
-    default:
+    default: {
+      const cleanup = cleanupCommand(cmd, args);
+      if (cleanup !== undefined) return cleanup;
       // Anything else (unsubscribe, cancel, end_process…) is a no-op here.
       return null;
+    }
   }
 }
 

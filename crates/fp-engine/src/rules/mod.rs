@@ -2,11 +2,13 @@
 //! findings. A finding can only be built through [`Draft::finish`], which refuses one without
 //! evidence or without a corroborating signal, and computes confidence and priority (§6.2).
 
+mod cleanup;
 mod devices;
 mod health;
 mod perf;
 mod system;
 
+pub use cleanup::{unused_apps, UNUSED};
 pub use devices::{advice_text, device_problems, feature_failures};
 pub use health::{drives, thermal, ThermalInputs};
 pub use perf::{cpu, disk, memory, PerfInputs, ProcFrame, Series};

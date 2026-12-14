@@ -4,9 +4,11 @@
 //! headless. Commands are registered through tauri-specta, which also generates the
 //! TypeScript bindings (`apps/desktop/src/lib/bindings.ts`).
 
+mod cleanup_cmds;
 mod commands;
 mod device_cmds;
 mod drivers_cmds;
+mod files_cmds;
 mod live;
 mod repair_cmds;
 mod scan_cmds;
@@ -38,6 +40,7 @@ pub struct AppState {
     pub usage: UsageTracker,
     pub scanner: Scanner,
     pub repairs: repair_cmds::Repairs,
+    pub cleanup: cleanup_cmds::Cleanup,
     pub minimized: AtomicBool,
 }
 
@@ -80,6 +83,18 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             repair_cmds::logs_status,
             repair_cmds::logs_configure,
             repair_cmds::logs_delete,
+            cleanup_cmds::cleanup_apps,
+            cleanup_cmds::start_uninstall,
+            cleanup_cmds::answer_uninstall,
+            cleanup_cmds::cancel_uninstall,
+            cleanup_cmds::recycle_paths,
+            cleanup_cmds::open_in_folder,
+            files_cmds::cleanup_space,
+            files_cmds::junk_report,
+            files_cmds::clean_junk,
+            files_cmds::empty_recycle_bin,
+            files_cmds::scan_large_files,
+            files_cmds::cancel_large_scan,
         ])
         // Model types the UI already renders, exported ahead of the commands that use them.
         .typ::<fp_model::Finding>()
@@ -133,6 +148,7 @@ pub fn run() {
         usage: UsageTracker::new(platform.foreground_probe(), None, fp_platform::local_today, USAGE_TICK),
         scanner: Scanner::new(Arc::clone(&platform), EngineConfig::embedded()),
         repairs: repair_cmds::Repairs::new(Arc::clone(&platform)),
+        cleanup: cleanup_cmds::Cleanup::new(Arc::clone(&platform)),
         platform,
         minimized: AtomicBool::new(false),
     };
@@ -197,6 +213,18 @@ mod tests {
             "logsStatus",
             "logsConfigure",
             "logsDelete",
+            "cleanupApps",
+            "startUninstall",
+            "answerUninstall",
+            "cancelUninstall",
+            "recyclePaths",
+            "openInFolder",
+            "cleanupSpace",
+            "junkReport",
+            "cleanJunk",
+            "emptyRecycleBin",
+            "scanLargeFiles",
+            "cancelLargeScan",
         ] {
             assert!(text.contains(command), "{command} must be exported");
         }

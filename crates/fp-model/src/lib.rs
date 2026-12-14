@@ -4,8 +4,10 @@
 //! `apps/desktop/src/lib/bindings.ts` are generated from this one source.
 
 mod availability;
+mod cleanup;
 mod device;
 mod drivers;
+mod files;
 mod finding;
 pub mod helper;
 mod live;
@@ -14,9 +16,15 @@ mod repair;
 mod repair_run;
 mod scan;
 mod system;
+pub mod uninstall;
 mod usage;
 
 pub use availability::Availability;
+pub use cleanup::{
+    exit_code_cancelled, exit_code_restart, exit_code_text, AppIconSource, AppInventory, AppKind, AppSize, InstalledApp,
+    LastUsed, LastUsedSource, LeftoverFolder, ProtectKind, Protection, QueueState, RestoreState, SizeSource, SourceNote,
+    UninstallMessage, UninstallOutcome, UninstallSupport,
+};
 pub use device::{
     Advice, Device, DeviceGroup, DeviceState, DevicesReport, DriverDetails, FeatureGraph, FeatureId,
     FeatureVerdict, GraphNode, GuidedCheck, NodeLayer, NodeStatus,
@@ -24,6 +32,10 @@ pub use device::{
 pub use drivers::{
     CandidateState, DriverCandidate, DriverMessage, DriverSearch, DriverSource, DriverStatus, FirmwareOutcome,
     FirmwareSearch, FirmwareStatus, FirmwareUpdate, GateLine, PackageFacts, SearchOutcome, TrustCheck, TrustedSource,
+};
+pub use files::{
+    CleanMessage, CleanResult, CleanState, DriveSpace, FileKind, JunkCategory, JunkKind, JunkReport, LargeFile,
+    LargeScanMessage, RecycleBinInfo, RecycleOutcome, RecycleResult, UserFolder,
 };
 pub use finding::{ActionKind, Category, Evidence, Finding, Grade, Severity};
 pub use live::{

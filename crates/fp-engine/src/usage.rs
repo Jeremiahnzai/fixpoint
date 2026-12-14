@@ -221,6 +221,19 @@ impl UsageTracker {
         UsageSummary { range, apps, total_seconds, days_with_data }
     }
 
+    /// The last day each program (lowercase file name) was in front, from what's recorded,
+    /// and whether tracking is on. Feeds Cleanup's "last used" (day precision).
+    pub fn last_seen(&self) -> (bool, HashMap<String, LocalDate>) {
+        let st = lock(&self.inner);
+        let mut seen = HashMap::new();
+        for (day, apps) in &st.days {
+            for exe in apps.keys() {
+                seen.insert(exe.to_lowercase(), *day); // days are in order: the last one wins
+            }
+        }
+        (st.config.enabled, seen)
+    }
+
     /// Forget everything: memory and every daily file.
     pub fn clear(&self) {
         let mut st = lock(&self.inner);
@@ -329,6 +342,9 @@ mod tests {
         let frozen = summary.total_seconds;
         thread::sleep(Duration::from_millis(30));
         assert_eq!(t.summary(UsageRange::Today).total_seconds, frozen, "recorded while off");
+        let (enabled, seen) = t.last_seen();
+        assert!(!enabled);
+        assert_eq!(seen.get("code.exe"), Some(&today()));
     }
 
     #[test]

@@ -1,10 +1,11 @@
-import { ShieldAlert } from "lucide-react";
+import { ShieldAlert, Sparkles } from "lucide-react";
 import type { RepairOffer } from "../../lib/bindings";
 import { Button } from "../../components/ui/Button";
 import { RiskTag } from "../../components/ui/RiskTag";
 import { StatusBadge } from "../../components/ui/StatusBadge";
 import { cx } from "../../lib/cx";
 import { offerMatches } from "./repairView";
+import { openCleanup } from "../cleanup/cleanupNav";
 
 interface OfferRowProps {
   offer: RepairOffer;
@@ -38,7 +39,12 @@ function OfferRow({ offer, focused, busyReason, onReview }: OfferRowProps) {
           <span>Unavailable: {offer.unavailable}</span>
         </p>
       )}
-      <div className="flex justify-end">
+      <div className="flex flex-wrap justify-end gap-2">
+        {offerMatches(offer, "cleanup") && (
+          <Button size="sm" variant="ghost" icon={Sparkles} onClick={() => openCleanup("junk")}>
+            Clean up temporary files
+          </Button>
+        )}
         <Button size="sm" variant="primary" onClick={() => onReview(offer)} disabledReason={offer.unavailable ?? busyReason}>
           Review fix
         </Button>

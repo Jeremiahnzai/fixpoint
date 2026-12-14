@@ -139,11 +139,16 @@ export function cancelBlockedReason(run: RunView): string | undefined {
 }
 
 /** What a finding's action button does: open its repair, open a guide, or nothing (with why). */
-export type FindingAction = { kind: "repair"; planId: string } | { kind: "guide"; guideId: string } | { kind: "none"; reason: string };
+export type FindingAction =
+  | { kind: "repair"; planId: string }
+  | { kind: "guide"; guideId: string }
+  | { kind: "cleanup"; tab: "unused" }
+  | { kind: "none"; reason: string };
 
 export function findingAction(f: Finding): FindingAction {
   const plan = f.recommended[0];
   if (plan) return { kind: "repair", planId: plan };
+  if (f.id === "apps.unused-space") return { kind: "cleanup", tab: "unused" };
   if (f.id.startsWith("restart.")) return { kind: "guide", guideId: "restart" };
   if (f.id.startsWith("devices.problem:")) return { kind: "guide", guideId: "driver-update" };
   if (f.id.startsWith("storage.low-space:")) return { kind: "guide", guideId: "storage-sense" };

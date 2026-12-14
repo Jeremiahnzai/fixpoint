@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
-const PAGES = ["Overview", "Diagnostics", "Apps & Screen Time", "Drivers & Devices", "Repair Centre", "Reports", "Settings"];
+const PAGES = ["Overview", "Diagnostics", "Apps & Screen Time", "Cleanup & Unused Apps", "Drivers & Devices", "Repair Centre", "Reports", "Settings"];
 
 async function open(page: Page, title: string) {
   await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: title }).click();
@@ -28,8 +28,8 @@ async function audit(page: Page, label: string) {
 
 for (const scheme of ["light", "dark"] as const) {
   test(`every page passes axe (WCAG 2.2 AA), ${scheme} theme`, async ({ page }) => {
-    // Seven pages, each audited by axe after its entrance animations settle: more than the 30 s default.
-    test.setTimeout(60_000);
+    // Eight pages, each audited by axe after its entrance animations settle: more than the 30 s default.
+    test.setTimeout(90_000);
     await page.emulateMedia({ colorScheme: scheme });
     await page.goto("/");
     // With a finished scan, Diagnostics and Reports show their full content.

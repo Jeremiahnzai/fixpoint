@@ -37,8 +37,8 @@ pub async fn junk_report(app: AppHandle) -> JunkReport {
     })
     .await
     .unwrap_or_else(|e| {
-        let why = || Availability::Error(format!("Measuring failed: {e}"));
-        JunkReport { categories: Vec::new(), recycle_bin: why(), space: why() }
+        let why = format!("Measuring failed: {e}");
+        JunkReport { categories: Vec::new(), recycle_bin: Availability::Error(why.clone()), space: Availability::Error(why) }
     })
 }
 

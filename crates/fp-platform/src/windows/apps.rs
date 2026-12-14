@@ -67,8 +67,8 @@ impl Places {
 
     /// Folders whose programs count as the app's own when matching its icon and launches:
     /// the uninstaller folders, by the same machine-wide/per-user split.
-    fn allowed(&self, machine: bool, location: Option<&str>) -> Vec<&str> {
-        let mut out: Vec<&str> = self.program_files.iter().map(String::as_str).collect();
+    fn allowed<'a>(&'a self, machine: bool, location: Option<&'a str>) -> Vec<&'a str> {
+        let mut out: Vec<&'a str> = self.program_files.iter().map(String::as_str).collect();
         out.extend(self.package_cache.as_deref());
         if !machine {
             out.extend(location);

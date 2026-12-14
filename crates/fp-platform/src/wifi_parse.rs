@@ -57,7 +57,7 @@ pub(crate) const NMCLI_FIELDS: &str = "IN-USE,BSSID,SSID-HEX,CHAN,FREQ,SIGNAL,SE
 pub(crate) const NMCLI_FIELDS_PLAIN: &str = "IN-USE,BSSID,SSID,CHAN,FREQ,SIGNAL,SECURITY,DEVICE";
 
 fn unhex(s: &str) -> Option<Vec<u8>> {
-    if s.len() % 2 != 0 || !s.is_ascii() {
+    if !s.len().is_multiple_of(2) || !s.is_ascii() {
         return None;
     }
     (0..s.len()).step_by(2).map(|i| u8::from_str_radix(&s[i..i + 2], 16).ok()).collect()

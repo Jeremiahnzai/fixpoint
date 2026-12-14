@@ -26,10 +26,10 @@ pub fn quality_from_dbm(dbm: f64) -> SignalQuality {
 pub fn band_channel(mhz: u32) -> Option<(WifiBand, u32)> {
     match mhz {
         2484 => Some((WifiBand::Ghz24, 14)),
-        2412..=2472 if (mhz - 2407) % 5 == 0 => Some((WifiBand::Ghz24, (mhz - 2407) / 5)),
+        2412..=2472 if (mhz - 2407).is_multiple_of(5) => Some((WifiBand::Ghz24, (mhz - 2407) / 5)),
         5935 => Some((WifiBand::Ghz6, 2)),
-        5955..=7115 if (mhz - 5950) % 5 == 0 => Some((WifiBand::Ghz6, (mhz - 5950) / 5)),
-        5150..=5895 if mhz % 5 == 0 => Some((WifiBand::Ghz5, (mhz - 5000) / 5)),
+        5955..=7115 if (mhz - 5950).is_multiple_of(5) => Some((WifiBand::Ghz6, (mhz - 5950) / 5)),
+        5150..=5895 if mhz.is_multiple_of(5) => Some((WifiBand::Ghz5, (mhz - 5000) / 5)),
         _ => None,
     }
 }

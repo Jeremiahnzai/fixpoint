@@ -11,6 +11,15 @@ fn terse_lines_unescape_colons_and_backslashes() {
 }
 
 #[test]
+fn nmcli_fields_match_what_the_parser_reads() {
+    // `nmcli_access_points` reads the columns by position.
+    let hex: Vec<&str> = NMCLI_FIELDS.split(',').collect();
+    let plain: Vec<&str> = NMCLI_FIELDS_PLAIN.split(',').collect();
+    assert_eq!(hex, ["IN-USE", "BSSID", "SSID-HEX", "CHAN", "FREQ", "SIGNAL", "SECURITY", "DEVICE"]);
+    assert_eq!(plain, ["IN-USE", "BSSID", "SSID", "CHAN", "FREQ", "SIGNAL", "SECURITY", "DEVICE"]);
+}
+
+#[test]
 fn nmcli_devices_and_radio() {
     let devices = "lo:loopback:connected (externally)\nwlp2s0:wifi:connected\np2p-dev-wlp2s0:wifi-p2p:disconnected\neth0:ethernet:unavailable\n";
     assert_eq!(nmcli_wifi_devices(devices), [("wlp2s0".to_owned(), "connected".to_owned())]);

@@ -237,11 +237,11 @@ export default function Radar3D({ networks, namesHidden, filtered, describedBy, 
     <div ref={host} className="fp-radar fp-radar3d" onPointerLeave={() => setHovered(null)}>
       <div aria-hidden className="fp-radar3d-labels">
         {RING_DBM.map((dbm) => (
-          <Slot key={dbm} registry={labels} id={`ring${dbm}`} x={0.15} y={0} z={radiusFor(dbm) * WORLD_R} className="fp-radar3d-ring">
+          <Slot key={dbm} registry={labels} id={`ring${dbm}`} kind="ring" x={0.15} y={0} z={radiusFor(dbm) * WORLD_R} className="fp-radar3d-ring">
             {`${dbm} dBm`.replace("-", "−")}
           </Slot>
         ))}
-        <Slot registry={labels} id="centre" x={0} y={0.75} z={-0.3} className="fp-radar3d-centre">
+        <Slot registry={labels} id="centre" kind="centre" x={0} y={1.05} z={-0.3} className="fp-radar3d-centre">
           This PC
         </Slot>
         {markers
@@ -250,7 +250,7 @@ export default function Radar3D({ networks, namesHidden, filtered, describedBy, 
             const [x, y, z] = markerWorld(m);
             const name = names.get(m.networkKey) ?? "";
             return (
-              <Slot key={m.key} registry={labels} id={`m:${m.key}`} x={x} y={y + 0.55} z={z} className="fp-radar3d-label">
+              <Slot key={m.key} registry={labels} id={`m:${m.key}`} kind="marker" x={x} y={y + 0.55} z={z} className="fp-radar3d-label">
                 <span className={cx("fp-radar3d-label-name", m.ap.ap.hidden && "italic")}>{name.length > 22 ? `${name.slice(0, 21)}…` : name}</span>
                 <span className="fp-radar3d-label-value">{signalText(m.ap)}</span>
               </Slot>
@@ -309,22 +309,42 @@ export default function Radar3D({ networks, namesHidden, filtered, describedBy, 
 }
 
 /** A piece of HTML pinned to a point in the scene: the scene moves it there every frame. */
-function Slot(props: { registry: RefObject<Map<string, LabelSlot>>; id: string; x: number; y: number; z: number; className: string; children: ReactNode }) {
-  const { registry, id, x, y, z } = props;
+function Slot(props: {
+  registry: RefObject<Map<string, LabelSlot>>;
+  id: string;
+  kind: LabelSlot["kind"];
+  x: number;
+  y: number;
+  z: number;
+  className: string;
+  children: ReactNode;
+}) {
+  const { registry, id, kind, x, y, z } = props;
   const el = useRef<HTMLSpanElement>(null);
+  const lead = useRef<HTMLSpanElement>(null);
   useLayoutEffect(() => {
     const node = el.current;
     const map = registry.current;
     if (!node) return;
-    map.set(id, { el: node, pos: [x, y, z] });
+    map.set(id, { el: node, lead: lead.current ?? undefined, pos: [x, y, z], kind, w: node.offsetWidth, h: node.offsetHeight });
     return () => {
       map.delete(id);
     };
-  }, [registry, id, x, y, z]);
+  }, [registry, id, kind, x, y, z]);
+  // Its text can change (a new signal reading): the scene keeps labels apart by their size.
+  useLayoutEffect(() => {
+    const node = el.current;
+    const map = registry.current;
+    const slot = map.get(id);
+    if (node && slot) map.set(id, { ...slot, w: node.offsetWidth, h: node.offsetHeight });
+  });
   return (
-    <span ref={el} className={props.className}>
-      {props.children}
-    </span>
+    <>
+      {kind === "marker" && <span ref={lead} className="fp-radar3d-lead" />}
+      <span ref={el} className={props.className}>
+        {props.children}
+      </span>
+    </>
   );
 }
 

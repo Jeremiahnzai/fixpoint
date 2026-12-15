@@ -224,6 +224,7 @@
   }
   .fp-radar3d-ring {
     margin: 0.15em 0 0 0.3em;
+    transition: opacity 0.15s;
     color: var(--text-faint);
     font-size: 10px;
     font-variant-numeric: tabular-nums;
@@ -244,6 +245,17 @@
     border-radius: var(--radius-sm);
     background: color-mix(in oklch, var(--surface-1) 82%, transparent);
     line-height: 1.25;
+  }
+  /* A label moved up out of another's way keeps a line down to its marker, under every label. */
+  .fp-radar3d-labels > .fp-radar3d-lead {
+    z-index: 0;
+    width: 1px;
+    height: 0;
+    margin-left: -0.5px;
+    background: color-mix(in oklch, var(--text-muted) 75%, transparent);
+  }
+  .fp-radar3d-labels > .fp-radar3d-label {
+    z-index: 1;
   }
   .fp-radar3d-label-name {
     color: var(--text);

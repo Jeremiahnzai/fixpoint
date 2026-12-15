@@ -28,6 +28,7 @@ import {
   SpriteMaterial,
   TorusGeometry,
   Vector3,
+  type Camera,
   type Material,
   type Object3D,
 } from "three";
@@ -35,7 +36,22 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import type { SignalQuality } from "../../../lib/bindings";
 import { RING_DBM, linkBend, radiusFor, type Marker } from "../radarLayout";
 import type { RadarPalette, Rgb } from "./palette";
-import { MARKER_H, WORLD_R, advanceSweep, circlePoints, frameRate, markerWorld, pingProgress, sweepFan, toWorld } from "./sceneMath";
+import {
+  MARKER_H,
+  WORLD_R,
+  advanceSweep,
+  circlePoints,
+  frameRate,
+  labelRect,
+  liftLabels,
+  markerWorld,
+  overlaps,
+  pingProgress,
+  sweepFan,
+  toWorld,
+  type LabelBox,
+  type ScreenRect,
+} from "./sceneMath";
 
 const DEG = Math.PI / 180;
 const UP = new Vector3(0, 1, 0);
@@ -54,8 +70,76 @@ const FLAT = -Math.PI / 2;
 export interface LabelSlot {
   el: HTMLElement;
   pos: [number, number, number];
-  /** The transform last written, so an unmoved label isn't written again. */
+  /**
+   * marker: an access point's name, hung above its point and moved up out of others' way.
+   * centre: "This PC", likewise hung above its point; marker labels keep off it.
+   * ring: a dBm value, its top-left corner at the point; it hides under a marker label.
+   */
+  kind: "marker" | "centre" | "ring";
+  /** A marker label's line down to its marker, drawn under every label. */
+  lead?: HTMLElement;
+  /** Its size in CSS pixels, measured after each render. */
+  w: number;
+  h: number;
+  /** What was last written, so an unmoved label isn't written again. */
   at?: string;
+  lift?: number;
+}
+
+const projected = new Vector3();
+
+/**
+ * Moves the HTML labels to their points on screen. Behind the camera, a label hides. Marker labels
+ * that would cover each other (or "This PC") move up over their marker, with a line down to it; a
+ * dBm ring label under a marker label hides. A label is written only when something changed: with
+ * the camera still, the sweep redraws the canvas and not the page.
+ */
+function placeLabels(slots: Map<string, LabelSlot> | null, camera: Camera, size: { width: number; height: number }) {
+  if (!slots) return;
+  const at = new Map<LabelSlot, { x: number; y: number; shown: boolean }>();
+  for (const slot of slots.values()) {
+    projected.set(...slot.pos).project(camera);
+    at.set(slot, { x: ((projected.x + 1) / 2) * size.width, y: ((1 - projected.y) / 2) * size.height, shown: projected.z <= 1 });
+  }
+  const boxes: LabelBox[] = [];
+  const keepClear: ScreenRect[] = [];
+  for (const [id, slot] of slots) {
+    const p = at.get(slot);
+    if (!p?.shown || slot.kind === "ring") continue;
+    const b = { id, x: p.x, y: p.y, w: slot.w, h: slot.h };
+    if (slot.kind === "marker") boxes.push(b);
+    else keepClear.push(labelRect(b));
+  }
+  const lifts = liftLabels(boxes, keepClear);
+  // Ring labels hide under marker labels and "This PC".
+  const covers = [...boxes.map((b) => labelRect(b, lifts.get(b.id))), ...keepClear];
+  for (const [id, slot] of slots) {
+    const p = at.get(slot);
+    if (!p) continue;
+    const lift = lifts.get(id) ?? 0;
+    let shown = p.shown;
+    if (shown && slot.kind === "ring") {
+      // Its box as CSS draws it: top-left at the point, plus the small margin.
+      const ring = { left: p.x + 3, top: p.y + 1.5, right: p.x + 3 + slot.w, bottom: p.y + 1.5 + slot.h };
+      shown = !covers.some((c) => overlaps(ring, c));
+    }
+    const transform = `translate(${p.x.toFixed(1)}px, ${(p.y - lift).toFixed(1)}px)`;
+    if (slot.at !== transform) {
+      slot.el.style.transform = transform;
+      slot.at = transform;
+    }
+    const opacity = shown ? "1" : "0";
+    if (slot.el.style.opacity !== opacity) slot.el.style.opacity = opacity;
+    if (slot.lead) {
+      const line = shown ? Math.round(lift) : 0;
+      if (slot.lift !== line) {
+        slot.lead.style.height = `${line}px`;
+        slot.lift = line;
+      }
+      if (line > 0 && slot.lead.style.transform !== transform) slot.lead.style.transform = transform;
+      if (slot.lead.style.opacity !== opacity) slot.lead.style.opacity = opacity;
+    }
+  }
 }
 
 /** Camera moves for the on-screen buttons. */
@@ -270,7 +354,6 @@ export function Scene(props: SceneProps) {
   const kick = useRef<() => void>(() => {});
   const pending = useRef(0);
   const sweepGroup = useRef<Group>(null);
-  const scratch = useMemo(() => new Vector3(), []);
 
   useEffect(() => {
     live.current = props;
@@ -474,19 +557,7 @@ export function Scene(props: SceneProps) {
       }
     }
     controls.update(Math.min(dt, 0.1));
-    // Labels follow their marker on screen; behind the camera, they hide. A label is touched only
-    // when it moves: the sweep alone redraws the canvas, not the page.
-    const { width, height } = state.size;
-    for (const slot of s.labels.current?.values() ?? []) {
-      scratch.set(...slot.pos).project(camera);
-      const at = `translate(${(((scratch.x + 1) / 2) * width).toFixed(1)}px, ${(((1 - scratch.y) / 2) * height).toFixed(1)}px)`;
-      const shown = scratch.z > 1 ? "0" : "1";
-      if (slot.at !== at) {
-        slot.el.style.transform = at;
-        slot.at = at;
-      }
-      if (slot.el.style.opacity !== shown) slot.el.style.opacity = shown;
-    }
+    placeLabels(s.labels.current, camera, state.size);
   });
 
   return (

@@ -9,7 +9,7 @@ New dependencies: three 0.187 and @react-three/fiber 9.8 (both MIT), loaded only
 | Metric | Budget | Measured | Result |
 |---|---|---|---|
 | Initial JS (gzip) | ≤ 250 KB | **103.5 KB** (unchanged; three.js isn't in it) | ✅ |
-| Wi-Fi Radar 3D chunk (gzip) | ≤ 220 KB | **192.3 KB** | ✅ |
+| Wi-Fi Radar 3D chunk (gzip) | ≤ 220 KB | **192.9 KB** (192.3 before label layout) | ✅ |
 | Wi-Fi page chunk (gzip) | — | 14.9 KB | |
 
 Frame pacing and main-thread cost: production build (`vite build --mode e2e`, the mock backend's 9 access points), headless Edge on this PC's Intel UHD Graphics 620 (ANGLE, Direct3D 11), 1440 × 900, DPR 1. Frames are counted at WebGL's `clear`; main thread from DevTools' Performance metrics. GPU time isn't in these figures.

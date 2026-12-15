@@ -67,6 +67,62 @@ export function sweepFan(radius: number, segments = 24): { positions: Float32Arr
   return { positions, t };
 }
 
+/** A rectangle on screen, in CSS pixels. */
+export interface ScreenRect {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
+/** A label hanging above its point: (x, y) is the middle of its bottom edge, in CSS pixels. */
+export interface LabelBox {
+  id: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/** Space kept between labels, in CSS pixels. */
+export const LABEL_GAP = 3;
+
+export function labelRect(b: LabelBox, lift = 0): ScreenRect {
+  const bottom = b.y - lift;
+  return { left: b.x - b.w / 2, top: bottom - b.h, right: b.x + b.w / 2, bottom };
+}
+
+/** Whether two rectangles come closer than `gap`. */
+export function overlaps(a: ScreenRect, b: ScreenRect, gap = 0): boolean {
+  return a.left < b.right + gap && b.left < a.right + gap && a.top < b.bottom + gap && b.top < a.bottom + gap;
+}
+
+/**
+ * Keeps labels from covering each other. The label lowest on screen (nearest the camera) stays where
+ * it belongs; one that would cover a label already placed, or anything in `keepClear`, moves straight
+ * up until it fits. It stays above its own marker, so a line can join them. Returns each label's lift
+ * in pixels (0 = not moved).
+ */
+export function liftLabels(boxes: readonly LabelBox[], keepClear: readonly ScreenRect[] = [], gap = LABEL_GAP): Map<string, number> {
+  const placed: ScreenRect[] = [...keepClear];
+  const lifts = new Map<string, number>();
+  const order = [...boxes].sort((a, b) => b.y - a.y || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  for (const b of order) {
+    let lift = 0;
+    let rect = labelRect(b, lift);
+    // Each move puts the label just above what it hit, so it can hit each placed rectangle once at most.
+    for (let tries = 0; tries <= placed.length; tries++) {
+      const hit = placed.find((p) => overlaps(rect, p, gap));
+      if (!hit) break;
+      lift = b.y - hit.top + gap;
+      rect = labelRect(b, lift);
+    }
+    placed.push(rect);
+    lifts.set(b.id, lift);
+  }
+  return lifts;
+}
+
 /** Points round a circle on the disc (for rings), `segments + 1` points so it closes. */
 export function circlePoints(radius: number, segments = 96, y = 0): Float32Array {
   const out = new Float32Array((segments + 1) * 3);

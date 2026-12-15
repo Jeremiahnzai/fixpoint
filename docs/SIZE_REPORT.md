@@ -2,6 +2,20 @@
 
 Budgets from spec §8. CI fails if the installer or the initial JS bundle goes over budget.
 
+## Wi-Fi Radar signal monitor (step D, 2026-12-15)
+
+Initial JS 104.0 KB gzip (+0.5 KB: the new toaster, on every page); Wi-Fi page chunk 18.8 KB (was 14.9); 3D chunk unchanged (192.8 KB).
+
+The installed CI build (run for ea3e592) on the same PC (8 logical cores, Intel UHD 620), Wi-Fi page open on real data. The app window was behind another, so the page was told it had focus over the debugging connection: the same code path, but the 3D canvas, which draws nothing while hidden, wasn't measured here (see step C). Whole app (`fixpoint.exe` and its WebView2 processes), CPU as a share of all 8 cores:
+
+| State | CPU (all cores) | CPU (one core) | Memory |
+|---|---|---|---|
+| Wi-Fi page, readings every 2 s, sweep paused (idle 45 s), run 1 | 0.8 % | 6 % | 244 MB |
+| The same, run 2 | 0.4 % | 3 % | 245 MB |
+| Window in the background (no readings, no scans) | 0.1 % | 1 % | 179 MB |
+
+Per process, readings on: `fixpoint.exe` 0–0.1 % of one core between scans (3.6 % over a window that included the 30 s auto-scan); the WebView's renderer and GPU processes about 3 % of one core each, for the page's repaints (the chart every 2 s, "Updated … ago" every second). Hiding the Signal panel or turning off backdrop blur changed the WebView figures by under 0.5 points, so neither is the cost. Memory here is private bytes (commit), not the private working set the 150 MB idle budget uses (M6 measured 113 MB working set against 167 MB commit), so it isn't compared with the budget; in step C the Overview page measured 211 MB the same way.
+
 ## Wi-Fi Radar 3D (step C, 2026-12-15)
 
 New dependencies: three 0.187 and @react-three/fiber 9.8 (both MIT), loaded only when the 3D radar shows. R3F's `Canvas` registers all of three.js, which tree-shaking can't remove; the radar uses R3F's `createRoot` and registers only `Group`, `Mesh` and `Sprite`. `vite build` + `pnpm run size:bundle` (which now fails CI if the 3D chunk passes 220 KB or loads at startup):

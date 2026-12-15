@@ -6,6 +6,7 @@ import { NetworkList, WifiToolbar } from "./NetworkList";
 import { RadarCard } from "./RadarCard";
 import { ScanControls } from "./ScanControls";
 import { WifiHero } from "./WifiHero";
+import { WifiTabs } from "./WifiTabs";
 import { CallFailedState, ListeningState, MockRibbon, NotScannedState, PreviewState, ProblemState } from "./WifiStates";
 import { usePageActive, useWifi, useWifiPolling } from "./wifiStore";
 import { applyFilters } from "./wifiView";
@@ -35,6 +36,8 @@ export default function WifiPage() {
       <WifiHero />
       <ScanControls />
       <Body mode={mode} scanning={scanning} error={error} />
+      {/* Own connection only: shown even when Location access hides the nearby networks. */}
+      {mode !== "preview" && <WifiTabs />}
     </div>
   );
 }

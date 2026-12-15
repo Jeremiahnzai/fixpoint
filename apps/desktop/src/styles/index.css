@@ -3,6 +3,7 @@
 @import "./hero.css";
 @import "./cleanup.css";
 @import "./wifi.css";
+@import "./toasts.css";
 
 @layer base {
   html,

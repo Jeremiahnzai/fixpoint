@@ -1,7 +1,11 @@
 import { useEffect, useState } from "react";
 import { create } from "zustand";
+import { useSettings } from "../../app/stores/settings";
+import { toast } from "../../app/stores/toasts";
 import { commands, type WifiLinkState, type WifiView } from "../../lib/bindings";
 import { inDesktopApp } from "../../lib/ipc";
+import { SAMPLE_MS, WEAKENING_EVERY_MS, addSample, sampleOf, weakeningAlert, type SignalSample } from "./signalHistory";
+import { newNetworkAlert } from "./wifiAlerts";
 import { useWifiBadge } from "./wifiBadge";
 import { liveCount, type WifiFilter } from "./wifiView";
 
@@ -29,6 +33,12 @@ interface WifiStore {
   error: string | null;
   link: LinkLoad;
   linking: boolean;
+  /** The Signal tab's readings of this PC's connection: the last 5 minutes, memory only. */
+  samples: SignalSample[];
+  /** Networks heard this session (null until the first list), for "New network nearby". */
+  known: Set<string> | null;
+  /** When "Connection is weakening" last showed. */
+  weakAlertMs: number;
   filters: WifiFilter[];
   expanded: string[];
   /** Show full BSSIDs instead of masked ones. Not remembered. */
@@ -62,6 +72,22 @@ function showView(view: WifiView): Partial<WifiStore> {
   return { view, error: null };
 }
 
+/** A fresh scan: the view, plus "New network nearby" when something new turned up (one per scan). */
+function showScan(view: WifiView, known: Set<string> | null): Partial<WifiStore> {
+  if (view.problem) return showView(view);
+  const alert = newNetworkAlert(known, view.networks, view.namesHidden);
+  if (alert.title && useSettings.getState().wifiAlerts.newNetworks) toast({ title: alert.title });
+  return { ...showView(view), known: alert.known };
+}
+
+/** Dev mock only: a connection whose signal drifts and wobbles, so the Signal tab has something to show. */
+function mockLinkState(link: Extract<WifiLinkState, { kind: "connected" }>["link"], t: number): WifiLinkState {
+  const dbm = Math.round(-58 + 7 * Math.sin(t / 40_000) + 2.5 * Math.sin(t / 3_100) + (Math.random() - 0.5) * 2);
+  const percent = Math.min(100, Math.max(0, 2 * (dbm + 100)));
+  const quality = dbm >= -55 ? "excellent" : dbm >= -67 ? "good" : dbm >= -75 ? "fair" : "weak";
+  return { kind: "connected", link: { ...link, signal: { dbm, percent, reported: false, quality } } };
+}
+
 async function mockData() {
   // Dead code in release builds, so the made-up networks aren't even shipped there (R4).
   if (!import.meta.env.DEV) throw new Error("Mock data exists only in dev builds");
@@ -89,6 +115,9 @@ export const useWifi = create<WifiStore>((set, get) => ({
   error: null,
   link: { status: "idle" },
   linking: false,
+  samples: [],
+  known: null,
+  weakAlertMs: 0,
   filters: [],
   expanded: [],
   reveal: false,
@@ -100,8 +129,9 @@ export const useWifi = create<WifiStore>((set, get) => ({
     const { mode } = get();
     if (mode === "preview") return;
     if (mode === "mock") {
-      const { view, link } = await mockData();
-      set({ ...showView(view), ready: true, askedMs: view.scannedMs, link: { status: "ready", state: { kind: "connected", link }, atMs: Date.now() } });
+      const { view } = await mockData();
+      set({ ...showScan(view, null), ready: true, askedMs: view.scannedMs });
+      void get().refreshLink();
       return;
     }
     try {
@@ -110,7 +140,7 @@ export const useWifi = create<WifiStore>((set, get) => ({
       // A recent scan (from an earlier visit) counts, so returning to the page doesn't rescan at once.
       const askedMs = Math.max(cur.askedMs ?? 0, view.scannedMs ?? 0) || null;
       // A scan that finished first is newer than this view.
-      set(cur.view && cur.view.scans > view.scans ? { askedMs } : { ...showView(view), askedMs });
+      set(cur.view && cur.view.scans > view.scans ? { askedMs } : { ...showScan(view, cur.known), askedMs });
     } catch (e) {
       set({ error: message(e) });
     } finally {
@@ -126,9 +156,9 @@ export const useWifi = create<WifiStore>((set, get) => ({
       if (mode === "mock") {
         await new Promise((r) => setTimeout(r, 1200));
         const { view } = await mockData();
-        set(showView(view));
+        set(showScan(view, get().known));
       } else {
-        set(showView(await commands.wifiScan()));
+        set(showScan(await commands.wifiScan(), get().known));
       }
     } catch (e) {
       set({ error: message(e) });
@@ -137,11 +167,20 @@ export const useWifi = create<WifiStore>((set, get) => ({
     }
   },
   refreshLink: async () => {
-    if (get().mode !== "desktop" || get().linking) return;
+    const { mode, linking } = get();
+    if (mode === "preview" || linking) return;
     set({ linking: true });
     try {
-      const state = await commands.wifiLink();
-      set({ link: { status: "ready", state, atMs: Date.now() } });
+      const state = mode === "mock" ? mockLinkState((await mockData()).link, Date.now()) : await commands.wifiLink();
+      const now = Date.now();
+      const sample = sampleOf(state, now);
+      const samples = sample ? addSample(get().samples, sample) : get().samples;
+      set({ link: { status: "ready", state, atMs: now }, samples });
+      const weak = sample ? weakeningAlert(samples, now) : null;
+      if (weak && now - get().weakAlertMs >= WEAKENING_EVERY_MS && useSettings.getState().wifiAlerts.weakening) {
+        toast({ title: "Connection is weakening", body: weak, tone: "warn" });
+        set({ weakAlertMs: now });
+      }
     } catch (e) {
       set({ link: { status: "error", message: message(e), atMs: Date.now() } });
     } finally {
@@ -185,12 +224,12 @@ export function usePageActive(): boolean {
   return active;
 }
 
-/** How often the connection card refreshes while the page is in front. */
-export const LINK_EVERY_MS = 5_000;
+/** How often the connection is read while the page is in front: the Signal tab's sampling (§4). */
+export const LINK_EVERY_MS = SAMPLE_MS;
 
 /**
- * Scans every `everyS` seconds (never under 15 s; 0 = off) and refreshes the connection every
- * 5 s, only while `active`. One 1 Hz check, and nothing at all while the page is hidden.
+ * Scans every `everyS` seconds (never under 15 s; 0 = off) and reads the connection every 2 s, only
+ * while `active`. One 1 Hz check, and nothing at all while the page is hidden.
  */
 export function useWifiPolling(everyS: number, active: boolean) {
   useEffect(() => {
@@ -199,7 +238,9 @@ export function useWifiPolling(everyS: number, active: boolean) {
       const s = useWifi.getState();
       const now = Date.now();
       if (everyS > 0 && s.ready && !s.scanning && (s.askedMs === null || now - s.askedMs >= Math.max(15, everyS) * 1000)) void s.scan();
-      if (s.link.status === "idle" || now - s.link.atMs >= LINK_EVERY_MS) void s.refreshLink();
+      // A reading lands a little after the tick that asked for it: half a tick of slack keeps it at
+      // every 2 s rather than every 3.
+      if (s.link.status === "idle" || now - s.link.atMs >= LINK_EVERY_MS - 500) void s.refreshLink();
     };
     tick();
     const id = window.setInterval(tick, 1000);

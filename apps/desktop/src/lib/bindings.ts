@@ -166,6 +166,12 @@ export const commands = {
 	 * `false` if it couldn't be opened (the page then says where to find it).
 	 */
 	wifiOpenLocationSettings: (options?: InvokeOptions) => __TAURI_INVOKE<boolean>("wifi_open_location_settings", undefined, options),
+	/**
+	 * One ICMP echo request for the Traffic tab, to the default gateway or to the host the user
+	 * set in Settings (internet latency, off by default). Echo requests only: nothing is captured
+	 * or inspected. Waits up to 2 s for the reply.
+	 */
+	netPing: (target: PingTarget, options?: InvokeOptions) => __TAURI_INVOKE<PingResult>("net_ping", { target }, options),
 };
 
 /** Built-in Tauri events */
@@ -1274,6 +1280,24 @@ export type PackageFacts = {
 	signer: string,
 	files: number,
 };
+
+/**  One echo request's outcome. */
+export type PingResult = 
+/**  `address`: the IPv4 address that answered; `ms`: the round-trip time. */
+{ kind: "reply"; address: string; ms: number } | 
+/**  No answer within the time limit. */
+{ kind: "lost"; address: string } | 
+/**  This PC has no default route, so there is no gateway to ping. */
+{ kind: "noGateway" } | 
+/**  The host isn't an address or a valid name, or the name didn't resolve. */
+{ kind: "badHost"; reason: string } | { kind: "notSupported"; reason: string } | { kind: "failed"; reason: string };
+
+/**  What the Traffic tab pings. Echo requests only: no packets are captured or inspected. */
+export type PingTarget = 
+/**  This PC's default gateway, usually the Wi-Fi router. */
+{ kind: "gateway" } | 
+/**  A host the user can see and change in Settings (internet latency, off by default). */
+{ kind: "host"; host: string };
 
 export type PowerSource = "ac" | "battery" | "unknown";
 

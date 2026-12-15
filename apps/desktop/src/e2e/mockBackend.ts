@@ -267,6 +267,13 @@ function handle(cmd: string, args: Args): unknown {
       return { kind: "connected", link: mockLink() };
     case "wifi_open_location_settings":
       return true;
+    case "net_ping": {
+      // Made-up round trips: a router a few milliseconds away, an internet host further off.
+      const target = (args as { target: { kind: string; host?: string } }).target;
+      return target.kind === "gateway"
+        ? { kind: "reply", address: "192.168.1.1", ms: 2 + Math.random() * 2 }
+        : { kind: "reply", address: target.host ?? "", ms: 14 + Math.random() * 4 };
+    }
     case "reset_streams":
       timers.forEach((t) => window.clearTimeout(t));
       timers = [];

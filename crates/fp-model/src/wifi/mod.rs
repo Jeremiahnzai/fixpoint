@@ -245,6 +245,32 @@ pub enum WifiLinkState {
     Problem { problem: WifiProblem },
 }
 
+/// What the Traffic tab pings. Echo requests only: no packets are captured or inspected.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum PingTarget {
+    /// This PC's default gateway, usually the Wi-Fi router.
+    Gateway,
+    /// A host the user can see and change in Settings (internet latency, off by default).
+    Host { host: String },
+}
+
+/// One echo request's outcome.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Type)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum PingResult {
+    /// `address`: the IPv4 address that answered; `ms`: the round-trip time.
+    Reply { address: String, ms: f64 },
+    /// No answer within the time limit.
+    Lost { address: String },
+    /// This PC has no default route, so there is no gateway to ping.
+    NoGateway,
+    /// The host isn't an address or a valid name, or the name didn't resolve.
+    BadHost { reason: String },
+    NotSupported { reason: String },
+    Failed { reason: String },
+}
+
 #[cfg(test)]
 #[path = "parse_tests.rs"]
 mod parse_tests;

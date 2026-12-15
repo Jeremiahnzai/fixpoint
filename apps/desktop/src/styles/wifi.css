@@ -353,6 +353,76 @@
   .fp-signal-tip svg {
     color: var(--radar);
   }
+  /* Traffic tab (§5). */
+  .fp-live-chart {
+    padding: 4px 0 0;
+    touch-action: none;
+  }
+  .fp-live-tip {
+    position: absolute;
+    top: 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 150px;
+    padding: 6px 8px;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-md);
+    background: var(--surface-2);
+    box-shadow: var(--shadow-2);
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+    pointer-events: none;
+  }
+  .fp-icon-tip,
+  .fp-th-tip {
+    display: inline-flex;
+    align-items: center;
+    border-radius: 999px;
+    color: var(--text-muted);
+  }
+  .fp-icon-tip {
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+  }
+  .fp-icon-tip:hover,
+  .fp-th-tip:hover {
+    color: var(--text);
+  }
+  .fp-th-tip {
+    text-decoration: underline dotted;
+    text-underline-offset: 3px;
+  }
+  .fp-latency-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: var(--text-sm);
+    font-variant-numeric: tabular-nums;
+  }
+  .fp-latency-table th,
+  .fp-latency-table td {
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--border);
+    text-align: right;
+    vertical-align: top;
+  }
+  .fp-latency-table thead th {
+    color: var(--text-muted);
+    font-size: var(--text-xs);
+    font-weight: 500;
+  }
+  .fp-latency-table th:first-child {
+    padding-left: 0;
+    text-align: left;
+  }
+  .fp-latency-table tbody th {
+    font-weight: 500;
+  }
+  .fp-latency-table td {
+    color: var(--text);
+    font-weight: 600;
+  }
   .fp-signal-empty {
     padding: 28px 8px;
     color: var(--text-muted);

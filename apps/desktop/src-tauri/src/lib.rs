@@ -101,6 +101,7 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             wifi_cmds::wifi_scan,
             wifi_cmds::wifi_link,
             wifi_cmds::wifi_open_location_settings,
+            wifi_cmds::net_ping,
         ])
         // Model types the UI already renders, exported ahead of the commands that use them.
         .typ::<fp_model::Finding>()

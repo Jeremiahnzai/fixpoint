@@ -9,8 +9,8 @@ use std::sync::{Arc, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use fp_engine::wifi::WifiTracker;
-use fp_model::{WifiLinkState, WifiView};
-use fp_platform::{Platform, WifiProbe};
+use fp_model::{PingResult, PingTarget, WifiLinkState, WifiView};
+use fp_platform::{Pinger, Platform, WifiProbe};
 use tauri::{AppHandle, Manager, State};
 
 use crate::cleanup_cmds::lock;
@@ -22,6 +22,9 @@ pub struct Wifi {
     scanner: Mutex<Box<dyn WifiProbe>>,
     linker: Mutex<Box<dyn WifiProbe>>,
     tracker: Mutex<WifiTracker>,
+    /// One for the gateway and one for the internet host, so neither waits for the other.
+    gateway_pinger: Mutex<Pinger>,
+    host_pinger: Mutex<Pinger>,
 }
 
 impl Wifi {
@@ -30,6 +33,8 @@ impl Wifi {
             scanner: Mutex::new(platform.wifi_probe()),
             linker: Mutex::new(platform.wifi_probe()),
             tracker: Mutex::new(WifiTracker::new()),
+            gateway_pinger: Mutex::new(Pinger::new()),
+            host_pinger: Mutex::new(Pinger::new()),
             platform,
         }
     }
@@ -96,4 +101,22 @@ pub async fn wifi_open_location_settings(app: AppHandle) -> bool {
     })
     .await
     .unwrap_or(false)
+}
+
+/// One ICMP echo request for the Traffic tab, to the default gateway or to the host the user
+/// set in Settings (internet latency, off by default). Echo requests only: nothing is captured
+/// or inspected. Waits up to 2 s for the reply.
+#[tauri::command]
+pub async fn net_ping(app: AppHandle, target: PingTarget) -> PingResult {
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<AppState>();
+        let pinger = match target {
+            PingTarget::Gateway => &state.wifi.gateway_pinger,
+            PingTarget::Host { .. } => &state.wifi.host_pinger,
+        };
+        let mut pinger = lock(pinger);
+        pinger.ping(&target)
+    })
+    .await
+    .unwrap_or_else(|_| PingResult::Failed { reason: "The ping was interrupted".to_owned() })
 }

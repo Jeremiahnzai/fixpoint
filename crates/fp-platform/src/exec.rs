@@ -39,6 +39,13 @@ pub(crate) enum Tool {
     /// Never `connect`, `disconnect`, `radio wifi on|off`, `connection` or `--show-secrets`.
     #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
     Nmcli,
+    /// `ping -n -c 1 <IPv4 address>` (Linux, macOS): one echo request for the Traffic tab's
+    /// latency. Always a numeric address FixPoint resolved and checked; never `-f`, `-s` or `-i`.
+    Ping,
+    /// `route -n get default` (macOS): the default gateway. Never `add`, `delete`, `change`
+    /// or `flush`.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    Route,
 }
 
 impl Tool {
@@ -52,6 +59,8 @@ impl Tool {
             Self::Smartctl => &["/usr/sbin/smartctl", "/usr/bin/smartctl", "/sbin/smartctl"],
             Self::Fwupdmgr => &["/usr/bin/fwupdmgr", "/bin/fwupdmgr"],
             Self::Nmcli => &["/usr/bin/nmcli", "/bin/nmcli"],
+            Self::Ping => &["/usr/bin/ping", "/bin/ping", "/sbin/ping"],
+            Self::Route => &["/sbin/route"],
         }
     }
 
@@ -157,7 +166,7 @@ mod tests {
 
     #[test]
     fn only_absolute_paths() {
-        for t in [Tool::Systemctl, Tool::Sysctl, Tool::Pmset, Tool::Ioreg, Tool::SystemProfiler, Tool::Smartctl, Tool::Fwupdmgr, Tool::Nmcli] {
+        for t in [Tool::Systemctl, Tool::Sysctl, Tool::Pmset, Tool::Ioreg, Tool::SystemProfiler, Tool::Smartctl, Tool::Fwupdmgr, Tool::Nmcli, Tool::Ping, Tool::Route] {
             assert!(t.paths().iter().all(|p| p.starts_with('/')), "{t:?}");
         }
     }

@@ -12,6 +12,15 @@ export interface WifiAlerts {
   weakening: boolean;
 }
 
+/** The internet latency host until the person changes it (Settings → Network). */
+export const DEFAULT_LATENCY_HOST = "1.1.1.1";
+
+/** Traffic tab: also ping a host on the internet. Off by default; the host is shown and editable. */
+export interface InternetLatency {
+  enabled: boolean;
+  host: string;
+}
+
 export const RETENTION_DAYS = [7, 14, 30] as const;
 
 /** Screen-time choices (H9): off by default; memory only unless `persist` is on. */
@@ -41,6 +50,7 @@ interface SettingsState {
   lowResource: boolean;
   /** Wi-Fi Radar toasts: "New network nearby" (at most one per scan) and "Connection is weakening". */
   wifiAlerts: WifiAlerts;
+  internetLatency: InternetLatency;
   setTheme: (theme: ThemePref) => void;
   setPlainLanguage: (on: boolean) => void;
   toggleSidebar: () => void;
@@ -50,6 +60,7 @@ interface SettingsState {
   setWifiAutoScan: (s: WifiAutoScan) => void;
   setLowResource: (on: boolean) => void;
   setWifiAlerts: (patch: Partial<WifiAlerts>) => void;
+  setInternetLatency: (patch: Partial<InternetLatency>) => void;
 }
 
 /** Small UI preferences only (H1). Storage failures fall back to in-memory defaults. */
@@ -89,6 +100,7 @@ export const useSettings = create<SettingsState>()(
       wifiAutoScan: 30,
       lowResource: false,
       wifiAlerts: { newNetworks: true, weakening: true },
+      internetLatency: { enabled: false, host: DEFAULT_LATENCY_HOST },
       setTheme: (theme) => set({ theme }),
       setPlainLanguage: (plainLanguage) => set({ plainLanguage }),
       toggleSidebar: () => set((s) => ({ sidebarCollapsed: !s.sidebarCollapsed })),
@@ -98,11 +110,12 @@ export const useSettings = create<SettingsState>()(
       setWifiAutoScan: (wifiAutoScan) => set({ wifiAutoScan }),
       setLowResource: (lowResource) => set({ lowResource }),
       setWifiAlerts: (patch) => set((s) => ({ wifiAlerts: { ...s.wifiAlerts, ...patch } })),
+      setInternetLatency: (patch) => set((s) => ({ internetLatency: { ...s.internetLatency, ...patch } })),
     }),
     {
       name: "fixpoint.settings.v1",
       storage: createJSONStorage(() => safeStorage),
-      partialize: ({ theme, plainLanguage, sidebarCollapsed, screenTime, logs, driverLookups, wifiAutoScan, lowResource, wifiAlerts }) => ({
+      partialize: ({ theme, plainLanguage, sidebarCollapsed, screenTime, logs, driverLookups, wifiAutoScan, lowResource, wifiAlerts, internetLatency }) => ({
         theme,
         plainLanguage,
         sidebarCollapsed,
@@ -112,6 +125,7 @@ export const useSettings = create<SettingsState>()(
         wifiAutoScan,
         lowResource,
         wifiAlerts,
+        internetLatency,
       }),
     },
   ),

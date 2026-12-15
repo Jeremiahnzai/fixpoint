@@ -67,6 +67,11 @@ for (const scheme of ["light", "dark"] as const) {
         } else {
           await expect(page.getByRole("group", { name: /^Radar of nearby Wi-Fi/ })).toBeVisible();
         }
+        // Traffic: throughput from the live stream, router pings every 2 s.
+        await page.getByRole("tab", { name: "Traffic" }).click();
+        await expect(page.getByRole("img", { name: /^Throughput over the last 2 minutes\. Now / })).toBeVisible();
+        await expect(page.getByRole("img", { name: /^Latency over the last 2 minutes\. Router: average / })).toBeVisible();
+        await audit(page, `Wi-Fi Radar, Traffic (${scheme})`);
       }
     }
   });
@@ -74,6 +79,8 @@ for (const scheme of ["light", "dark"] as const) {
 
 test("keyboard walk-through: skip link, every nav item, visible focus", async ({ page }) => {
   await page.goto("/");
+  // The first Tab must land after the app has rendered, or it focuses nothing.
+  await expect(page.getByRole("heading", { level: 1, name: "Overview" })).toBeVisible();
   await page.keyboard.press("Tab");
   const skip = page.getByRole("link", { name: "Skip to content" });
   await expect(skip).toBeFocused();

@@ -53,6 +53,9 @@
   --radar-soft: oklch(0.78 0.15 162 / 0.14);
   --radar-glow: oklch(0.78 0.15 162 / 0.35);
   --radar-mesh: oklch(0.72 0.14 162 / 0.2);
+  /* Two chart series (download/upload, router/internet), checked for colour-blind separation on this surface. */
+  --series-a: oklch(0.7 0.15 162);
+  --series-b: oklch(0.68 0.15 295);
 }
 
 :root[data-theme="light"] {
@@ -93,6 +96,8 @@
   --radar-soft: oklch(0.5 0.12 162 / 0.1);
   --radar-glow: oklch(0.5 0.12 162 / 0.28);
   --radar-mesh: oklch(0.82 0.1 162 / 0.3);
+  --series-a: oklch(0.5 0.12 162);
+  --series-b: oklch(0.55 0.17 295);
 }
 
 :root {

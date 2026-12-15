@@ -20,6 +20,7 @@ mod health_parse;
 mod hwmon;
 pub mod mock;
 mod mock_devices;
+mod ping;
 mod processes;
 mod scan;
 mod wifi;
@@ -75,6 +76,7 @@ pub use scan::{
     VolumeInfo,
 };
 pub use wifi::{NoWifi, WifiProbe};
+pub use ping::{check_host, Pinger, ECHO_TIMEOUT};
 
 /// Identity of the machine the app is running on.
 pub trait SystemIdentity: Send + Sync {

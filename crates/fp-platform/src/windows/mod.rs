@@ -18,6 +18,7 @@ mod known;
 mod launches;
 mod net;
 mod pdh;
+pub(crate) mod ping;
 mod power;
 mod power_mode;
 mod procs;

@@ -27,6 +27,7 @@ const { default: WifiPage } = await import("./WifiPage");
 const { useWifi } = await import("./wifiStore");
 const { useWifiBadge } = await import("./wifiBadge");
 const { useSettings } = await import("../../app/stores/settings");
+const { resetGpuProbe } = await import("./radarMode");
 
 const initial = useWifi.getState();
 
@@ -45,7 +46,8 @@ afterEach(() => {
   view = mockView();
   link = { kind: "connected", link: mockLink() };
   useWifiBadge.setState({ count: null });
-  useSettings.setState({ wifiAutoScan: 30 });
+  useSettings.setState({ wifiAutoScan: 30, lowResource: false });
+  resetGpuProbe();
 });
 
 describe("WifiPage", () => {
@@ -252,5 +254,36 @@ describe("WifiPage", () => {
       expect(within(r).queryAllByRole("button")).toHaveLength(0);
       expect(within(r).getByText("No access points match these filters")).toBeTruthy();
     });
+  });
+
+  describe("3D or 2D", () => {
+    it("shows the 2D radar with the reason when WebGL 2 isn't there, with no way to force 3D", async () => {
+      render(<WifiPage />);
+      expect(await screen.findByRole("group", { name: /^Radar of nearby Wi-Fi/ })).toBeTruthy();
+      expect(screen.getByText("2D view: 3D graphics (WebGL 2) aren't available here.")).toBeTruthy();
+      expect(screen.queryByRole("button", { name: "Use 3D anyway" })).toBeNull();
+    });
+
+    it("has a Low-resource switch on the page that is the Settings one, and holds the 2D sweep still", async () => {
+      render(<WifiPage />);
+      const radar = await screen.findByRole("group", { name: /^Radar of nearby Wi-Fi/ });
+      const toggle = screen.getByRole("switch", { name: "Low-resource mode" });
+      expect(toggle.getAttribute("aria-checked")).toBe("false");
+      fireEvent.click(toggle);
+      expect(useSettings.getState().lowResource).toBe(true);
+      expect(screen.getByText("2D view: Low-resource mode is on.")).toBeTruthy();
+      expect(radar.closest(".fp-radar")?.className).toContain("fp-radar-still");
+    });
+
+    it("offers 3D anyway on software graphics, and falls back to 2D for the session when 3D can't start", async () => {
+      resetGpuProbe({ webgl2: true, weak: true, renderer: "Google SwiftShader" });
+      render(<WifiPage />);
+      expect(await screen.findByText("2D view: this PC seems to draw graphics in software, so 3D would be slow.")).toBeTruthy();
+      fireEvent.click(screen.getByRole("button", { name: "Use 3D anyway" }));
+      // The test DOM has no WebGL: the renderer can't be made, so the 3D view reports it and 2D returns.
+      expect(await screen.findByText("2D view: the 3D view stopped working, so FixPoint switched to 2D.", undefined, { timeout: 10_000 })).toBeTruthy();
+      expect(screen.getByRole("group", { name: /^Radar of nearby Wi-Fi/ })).toBeTruthy();
+      expect(useWifi.getState().radar3dFailed).toBe(true);
+    }, 20_000);
   });
 });

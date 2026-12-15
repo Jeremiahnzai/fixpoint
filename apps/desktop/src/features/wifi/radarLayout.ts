@@ -147,3 +147,17 @@ export function linkBend(a: Marker, b: Marker): { x: number; y: number } {
   // A quadratic's midpoint is (P1 + 2C + P2) / 4: solve for C.
   return { x: 2 * m.x - straight.x, y: 2 * m.y - straight.y };
 }
+
+/** Markers that always carry a name: the connection and the few strongest. */
+const LABEL_STRONGEST = 3;
+
+/** Which markers carry a name: the connection, the strongest few, and whatever is pointed at. */
+export function labelKeys(markers: readonly Marker[], hovered: string | null, selected: string | null, focused: string | null): Set<string> {
+  const keys = new Set<string>();
+  const live = markers.filter((m) => !m.ap.gone).sort((a, b) => a.r - b.r);
+  for (const m of live.slice(0, LABEL_STRONGEST)) keys.add(m.key);
+  for (const m of markers) {
+    if (m.ap.ap.connected || m.key === hovered || m.key === selected || m.key === focused) keys.add(m.key);
+  }
+  return keys;
+}

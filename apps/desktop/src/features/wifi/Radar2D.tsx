@@ -1,7 +1,7 @@
 import { useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import type { WifiNetwork } from "../../lib/bindings";
 import { cx } from "../../lib/cx";
-import { RING_DBM, clockwise, layoutMarkers, linkBend, networkLinks, radiusFor, step, type Marker } from "./radarLayout";
+import { RING_DBM, clockwise, labelKeys, layoutMarkers, linkBend, networkLinks, radiusFor, step, type Marker } from "./radarLayout";
 import { useWifi } from "./wifiStore";
 import { QUALITY, apSummary, displayName, signalText } from "./wifiView";
 
@@ -12,8 +12,6 @@ const VIEW = 110;
 const SWEEP_R = radiusFor(-90) * S + 4;
 /** One turn of the sweep, in seconds; each marker pings as the sweep passes it. */
 export const SWEEP_S = 4;
-/** Markers that always carry a name: the connection and the few strongest. */
-const LABEL_STRONGEST = 3;
 
 interface RadarProps {
   networks: readonly WifiNetwork[];
@@ -22,6 +20,8 @@ interface RadarProps {
   filtered: boolean;
   /** The caption that explains what the radar shows (R3). */
   describedBy?: string;
+  /** Low-resource mode: no sweep and no pings. */
+  still?: boolean;
 }
 
 /**
@@ -30,7 +30,7 @@ interface RadarProps {
  * under reduced motion. Distance from the centre is signal in dBm (R1); the angle only comes from
  * the access point's address (R2).
  */
-export function Radar2D({ networks, namesHidden, filtered, describedBy }: RadarProps) {
+export function Radar2D({ networks, namesHidden, filtered, describedBy, still = false }: RadarProps) {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, "");
   const markers = useMemo(() => layoutMarkers(networks), [networks]);
   const links = useMemo(() => networkLinks(markers), [markers]);
@@ -93,7 +93,7 @@ export function Radar2D({ networks, namesHidden, filtered, describedBy }: RadarP
   };
 
   return (
-    <div className="fp-radar">
+    <div className={cx("fp-radar", still && "fp-radar-still")}>
       <svg aria-hidden viewBox={`${-VIEW} ${-VIEW} ${VIEW * 2} ${VIEW * 2}`} focusable="false">
         <defs>
           <radialGradient id={`${uid}glow`}>
@@ -195,17 +195,6 @@ export function Radar2D({ networks, namesHidden, filtered, describedBy }: RadarP
       </svg>
     </div>
   );
-}
-
-/** Which markers carry a name: the connection, the strongest few, and whatever is pointed at. */
-export function labelKeys(markers: readonly Marker[], hovered: string | null, selected: string | null, focused: string | null): Set<string> {
-  const keys = new Set<string>();
-  const live = markers.filter((m) => !m.ap.gone).sort((a, b) => a.r - b.r);
-  for (const m of live.slice(0, LABEL_STRONGEST)) keys.add(m.key);
-  for (const m of markers) {
-    if (m.ap.ap.connected || m.key === hovered || m.key === selected || m.key === focused) keys.add(m.key);
-  }
-  return keys;
 }
 
 function MarkerShape({ marker: m, selected }: { marker: Marker; selected: boolean }) {

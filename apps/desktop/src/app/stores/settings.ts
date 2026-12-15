@@ -32,6 +32,8 @@ interface SettingsState {
   driverLookups: boolean;
   /** Wi-Fi Radar: scan every N seconds while the page is in front (0 = only when asked). */
   wifiAutoScan: WifiAutoScan;
+  /** Low-resource mode: the Wi-Fi Radar uses the flat 2D view and stops its sweep. Off by default. */
+  lowResource: boolean;
   setTheme: (theme: ThemePref) => void;
   setPlainLanguage: (on: boolean) => void;
   toggleSidebar: () => void;
@@ -39,6 +41,7 @@ interface SettingsState {
   setLogs: (patch: Partial<LogPrefs>) => void;
   setDriverLookups: (on: boolean) => void;
   setWifiAutoScan: (s: WifiAutoScan) => void;
+  setLowResource: (on: boolean) => void;
 }
 
 /** Small UI preferences only (H1). Storage failures fall back to in-memory defaults. */
@@ -76,6 +79,7 @@ export const useSettings = create<SettingsState>()(
       logs: { enabled: false, retentionDays: 14 },
       driverLookups: false,
       wifiAutoScan: 30,
+      lowResource: false,
       setTheme: (theme) => set({ theme }),
       setPlainLanguage: (plainLanguage) => set({ plainLanguage }),
       toggleSidebar: () => set((s) => ({ sidebarCollapsed: !s.sidebarCollapsed })),
@@ -83,11 +87,12 @@ export const useSettings = create<SettingsState>()(
       setLogs: (patch) => set((s) => ({ logs: { ...s.logs, ...patch } })),
       setDriverLookups: (driverLookups) => set({ driverLookups }),
       setWifiAutoScan: (wifiAutoScan) => set({ wifiAutoScan }),
+      setLowResource: (lowResource) => set({ lowResource }),
     }),
     {
       name: "fixpoint.settings.v1",
       storage: createJSONStorage(() => safeStorage),
-      partialize: ({ theme, plainLanguage, sidebarCollapsed, screenTime, logs, driverLookups, wifiAutoScan }) => ({
+      partialize: ({ theme, plainLanguage, sidebarCollapsed, screenTime, logs, driverLookups, wifiAutoScan, lowResource }) => ({
         theme,
         plainLanguage,
         sidebarCollapsed,
@@ -95,6 +100,7 @@ export const useSettings = create<SettingsState>()(
         logs,
         driverLookups,
         wifiAutoScan,
+        lowResource,
       }),
     },
   ),

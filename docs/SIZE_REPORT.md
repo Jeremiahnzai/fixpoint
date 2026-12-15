@@ -2,6 +2,33 @@
 
 Budgets from spec §8. CI fails if the installer or the initial JS bundle goes over budget.
 
+## Wi-Fi Radar 3D (step C, 2026-12-15)
+
+New dependencies: three 0.187 and @react-three/fiber 9.8 (both MIT), loaded only when the 3D radar shows. R3F's `Canvas` registers all of three.js, which tree-shaking can't remove; the radar uses R3F's `createRoot` and registers only `Group`, `Mesh` and `Sprite`. `vite build` + `pnpm run size:bundle` (which now fails CI if the 3D chunk passes 220 KB or loads at startup):
+
+| Metric | Budget | Measured | Result |
+|---|---|---|---|
+| Initial JS (gzip) | ≤ 250 KB | **103.5 KB** (unchanged; three.js isn't in it) | ✅ |
+| Wi-Fi Radar 3D chunk (gzip) | ≤ 220 KB | **192.3 KB** | ✅ |
+| Wi-Fi page chunk (gzip) | — | 14.9 KB | |
+
+Frame pacing and main-thread cost: production build (`vite build --mode e2e`, the mock backend's 9 access points), headless Edge on this PC's Intel UHD Graphics 620 (ANGLE, Direct3D 11), 1440 × 900, DPR 1. Frames are counted at WebGL's `clear`; main thread from DevTools' Performance metrics. GPU time isn't in these figures.
+
+| State | Budget (§3) | Frames/s | Main thread |
+|---|---|---|---|
+| Sweep, camera still (the default) | 30 fps | ≈ 29 | ≈ 8 % of one core |
+| Sweep with auto-rotate on | 30 fps | ≈ 29 | ≈ 15 % |
+| Dragging or zooming | 60 fps | ≈ 57 | ≈ 30 % |
+| Window unfocused or idle 45 s (ambient off), hidden, or scrolled away | 0 | **0** | ≈ 1 % (the rest of the page) |
+
+What the measurements changed:
+
+- **Frames now come only from the radar's own pacing loop** (R3F's `frameloop: "never"`), capped at 60 a second: displays at 120 Hz or more would otherwise have drawn at their own rate while dragging. (A first measurement showed 96 a second; that was the headless browser's input-driven frames plus a measuring mistake, but the cap stays.)
+- **Labels are written only when they move.** With the camera still, the sweep redraws the canvas and not the page. Moving labels are why auto-rotate costs twice as much, so it starts off.
+- Each R3F root gets its own canvas: R3F frees a root's renderer half a second after unmounting, and reusing the canvas (React's development double mount) warned and risked a blank view.
+
+Still to do: the same figures inside the installed app (WebView2) on a real display, and whole-app CPU and RAM with the radar open.
+
 ## Overview redesign (2026-12-13/14)
 
 A hero card, a 196 px health ring that fills as a scan runs, colour-coded metric cards and illustrated empty states (commits `a4b85a1` to `8fa8539`). Still no new dependency. `vite build` + `pnpm run size:bundle`:

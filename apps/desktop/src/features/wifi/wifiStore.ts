@@ -37,6 +37,10 @@ interface WifiStore {
   hovered: string | null;
   /** The access point whose details the side panel shows. */
   selected: string | null;
+  /** The person asked for 3D despite software graphics or Reduce motion. This session only. */
+  force3d: boolean;
+  /** The 3D view failed (no context, lost context, an error): 2D for the rest of the session. */
+  radar3dFailed: boolean;
   init: () => Promise<void>;
   scan: () => Promise<void>;
   refreshLink: () => Promise<void>;
@@ -47,6 +51,8 @@ interface WifiStore {
   setReveal: (on: boolean) => void;
   setHovered: (key: string | null) => void;
   select: (key: string | null) => void;
+  setForce3d: (on: boolean) => void;
+  fail3d: () => void;
 }
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -88,6 +94,8 @@ export const useWifi = create<WifiStore>((set, get) => ({
   reveal: false,
   hovered: null,
   selected: null,
+  force3d: false,
+  radar3dFailed: false,
   init: async () => {
     const { mode } = get();
     if (mode === "preview") return;
@@ -154,6 +162,8 @@ export const useWifi = create<WifiStore>((set, get) => ({
   setReveal: (reveal) => set({ reveal }),
   setHovered: (hovered) => set((s) => (s.hovered === hovered ? s : { hovered })),
   select: (selected) => set({ selected }),
+  setForce3d: (force3d) => set({ force3d }),
+  fail3d: () => set({ radar3dFailed: true }),
 }));
 
 /** True while the page can be seen and the window has focus: the only time FixPoint scans. */

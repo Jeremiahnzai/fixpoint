@@ -199,6 +199,84 @@
     font-size: 5.4px;
   }
 
+  /* The 3D radar: a canvas with HTML on top for every word. Labels start hidden; the scene places
+     them on the first frame. */
+  .fp-radar3d {
+    border-radius: var(--radius-lg);
+  }
+  .fp-radar3d:has(.fp-radar3d-marker:focus-visible) {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  .fp-radar3d-labels {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+  }
+  .fp-radar3d-labels > span {
+    position: absolute;
+    top: 0;
+    left: 0;
+    opacity: 0;
+    white-space: nowrap;
+    will-change: transform;
+  }
+  .fp-radar3d-ring {
+    margin: 0.15em 0 0 0.3em;
+    color: var(--text-faint);
+    font-size: 10px;
+    font-variant-numeric: tabular-nums;
+    text-shadow: 0 0 3px var(--surface-1), 0 0 3px var(--surface-1);
+  }
+  .fp-radar3d-centre {
+    translate: -50% -100%;
+    color: var(--text-muted);
+    font-size: 10px;
+  }
+  .fp-radar3d-label {
+    display: flex;
+    flex-direction: column;
+    translate: -50% -100%;
+    align-items: center;
+    padding: 1px 6px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: color-mix(in oklch, var(--surface-1) 82%, transparent);
+    line-height: 1.25;
+  }
+  .fp-radar3d-label-name {
+    color: var(--text);
+    font-size: 11px;
+    font-weight: 600;
+  }
+  .fp-radar3d-label-value {
+    color: var(--text-muted);
+    font-size: 10px;
+    font-variant-numeric: tabular-nums;
+  }
+  .fp-radar3d .fp-radar3d-labels > .fp-radar3d-empty {
+    top: 58%;
+    left: 50%;
+    translate: -50% 0;
+    opacity: 1;
+    color: var(--text-muted);
+    font-size: 12px;
+  }
+  .fp-radar3d-tools {
+    position: absolute;
+    right: 4px;
+    bottom: 4px;
+    display: flex;
+    gap: 4px;
+  }
+
+  /* Low-resource mode: the 2D radar holds still. */
+  .fp-radar-still .fp-radar-sweep,
+  .fp-radar-still .fp-radar-ping {
+    display: none;
+  }
+
   /* The glass panel beside the radar: the list, or one access point's details. */
   .fp-wifi-panel {
     border: 1px solid var(--border);

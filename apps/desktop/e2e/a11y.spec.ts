@@ -43,13 +43,20 @@ for (const scheme of ["light", "dark"] as const) {
       if (title === "Apps & Screen Time") await expect(page.getByRole("button", { name: /^End task: / }).first()).toBeVisible();
       await audit(page, `${title} (${scheme})`);
       if (title === "Wi-Fi Radar") {
-        // The radar is one tab stop; Enter opens the access point's details beside it.
-        const marker = page.getByRole("group", { name: /^Radar of nearby Wi-Fi/ }).locator('[role=button][tabindex="0"]');
+        // The radar (3D or 2D, whichever this browser's graphics get) is one tab stop; Enter opens the
+        // access point's details beside it.
+        const marker = page.getByRole("group", { name: /radar of nearby Wi-Fi/i }).getByRole("button").and(page.locator('[tabindex="0"]'));
         await marker.focus();
         await page.keyboard.press("Enter");
         await expect(page.getByRole("region", { name: /^Access point details: / })).toBeVisible();
         await audit(page, `Wi-Fi Radar details (${scheme})`);
         await page.keyboard.press("Escape");
+        // Low-resource mode: always the 2D radar, whatever the graphics.
+        const lowResource = page.getByRole("switch", { name: "Low-resource mode" });
+        await lowResource.click();
+        await expect(page.getByRole("group", { name: /^Radar of nearby Wi-Fi/ })).toBeVisible();
+        await audit(page, `Wi-Fi Radar, Low-resource mode (${scheme})`);
+        await lowResource.click();
       }
     }
   });

@@ -17,6 +17,8 @@ Sizes for UI packages are approximate gzip contributions to the shipped JS; the 
 | @radix-ui/react-switch | ≈ 2 KB | MIT | Settings and redaction toggles. |
 | @radix-ui/react-progress | ≈ 1 KB | MIT | `ProgressRow` with correct progressbar semantics. |
 | lucide-react | ≈ 0.3 KB per icon | ISC | Icons, named imports only so only used icons ship. |
+| three 0.187 | ≈ 150 KB | MIT | The Wi-Fi Radar's 3D view (spec §3). Only in the lazy 3D chunk (192 KB gzip with R3F, budget 220 KB), loaded when the 3D radar shows. Named imports; R3F is told about `Group`, `Mesh` and `Sprite` only, so the rest of three.js is tree-shaken. |
+| @react-three/fiber 9.8 | ≈ 40 KB | MIT | React renderer for three.js (spec §3). Used through `createRoot` rather than `Canvas`, which would register (and ship) all of three.js. Brings its-fine, suspend-react, react-use-measure, scheduler, use-sync-external-store, buffer, base64-js, @babel/runtime (MIT) and ieee754 (BSD-3-Clause). No drei, no postprocessing. |
 
 ## Shipped in the app — Rust
 
@@ -63,7 +65,7 @@ M8 adds no crates to the Windows or Linux app. On Linux `systemctl`, and on macO
 | eslint 10, @eslint/js, typescript-eslint, eslint-plugin-react-hooks, globals | MIT | Linting. |
 | vitest 5, @testing-library/react, @testing-library/dom, @testing-library/user-event | MIT | Unit and component tests (spec §3). |
 | happy-dom 21 | MIT | DOM for Vitest. Chosen over jsdom 31, which needs Node ≥ 22.22. |
-| @types/react, @types/react-dom, @types/node | MIT | Type definitions. |
+| @types/react, @types/react-dom, @types/node, @types/three | MIT | Type definitions. |
 | @playwright/test 1.65 | Apache-2.0 | Smoke test and keyboard walk-through in Chromium against the mocked backend (§11). The browser is downloaded in CI only. |
 | @axe-core/playwright 4.14 (pulls in axe-core) | MPL-2.0 | WCAG 2.2 AA audit of every page in both themes (M8). |
 | cargo-deny (CI action) | MIT / Apache-2.0 | Advisories, licences, bans and sources for every Rust crate (`deny.toml`). |

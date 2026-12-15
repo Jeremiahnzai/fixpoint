@@ -31,6 +31,19 @@ CI (PR #2, run for 18b6164): `cargo check`, `clippy -D warnings` and the binding
 | Keyboard: the radar is one tab stop; arrow keys move round it clockwise, Home/End, Enter opens, Escape closes; every marker has a spoken summary | Implemented; axe passes on the radar and the details |
 
 Checked locally (2026-12-15): typecheck, lint and `pnpm test` pass (42 files, 333 tests; new: the radar maths, and the page's radar, details, sync, keyboard and filters). Playwright: smoke, keyboard and axe pass in both themes, now with Wi-Fi data in the e2e backend and an audit of the open detail panel. That audit found a step A problem: with a count showing, the sidebar link's spoken name didn't start with its visible text (WCAG 2.5.3). Fixed. Page chunk 13.5 KB gzip (was 8.0); initial JS unchanged at 103.4 KB. The 2D radar is also what step C will fall back to.
+CI (PR #2, run for 47fd041) passed, except the macOS x64 installer: twice it waited about 15 minutes for a runner and was cancelled without running a step (macOS arm64 passed). Installed on the same Windows PC; the page worked there.
+
+| Step C item (3D radar, frontend only) | All platforms |
+|---|---|
+| 3D radar with React Three Fiber and three.js, no drei, no postprocessing, no model files, loaded only when shown (192 KB gzip of 220) | Implemented |
+| Same honesty rules as 2D: rings at −40 … −90 dBm on the disc, angle from the BSSID, the R3 caption; each access point floats on a stem over the spot that shows its signal; links within a network | Implemented |
+| Sweep (40°, every 4 s) with a ping on the disc as it passes each marker; markers by quality with connected, hidden-name, not-seen-recently and new states | Implemented |
+| Orbit (drag), zoom (wheel), no panning; buttons to turn, zoom, reset and auto-rotate (off by default); hover and click; the same details panel, list sync and filters as 2D | Implemented |
+| Keyboard: one tab stop with the same arrow-key order, Enter and Escape; a visible ring on the focused marker; every word is HTML (labels, buttons); the radar has a spoken summary | Implemented; axe passes on it (locally, where Edge gets the GPU) |
+| DPR ≤ 1.5; 30 fps for the sweep, 60 while the camera moves, nothing while hidden, scrolled away, unfocused or idle | Implemented; measured in a browser ([SIZE_REPORT](SIZE_REPORT.md#wi-fi-radar-3d-step-c-2026-12-15)), **not yet in the app** |
+| Falls back to 2D, with the reason, for: Low-resource mode (a switch on the page and in Settings → Appearance; it also holds the 2D sweep still), no WebGL 2, software graphics, Reduce motion, or a 3D view that fails or loses its context. "Use 3D anyway" for software graphics and Reduce motion (3D then holds still) | Implemented, unit-tested |
+
+Checked locally (2026-12-15): typecheck, lint and `pnpm test` pass (44 files, 346 tests; new: the 3D/2D choice, the scene maths and frame pacing, and on the page the 2D reasons, the Low-resource switch, "Use 3D anyway" and the fall-back when 3D can't start). Playwright: smoke, keyboard and axe pass in both themes; axe now also audits the radar in Low-resource mode, so 2D is checked wherever 3D runs. New npm dependencies are all MIT (one BSD-3-Clause, `ieee754` through `buffer`). **Not yet done:** the radar's CPU, GPU and RAM inside the installed app on a real display.
 
 ## Cleanup & Unused Apps (in progress, 2026-12-14)
 

@@ -1284,7 +1284,7 @@ export type PackageFacts = {
 /**  One echo request's outcome. */
 export type PingResult = 
 /**  `address`: the IPv4 address that answered; `ms`: the round-trip time. */
-{ kind: "reply"; address: string; ms: number } | 
+{ kind: "reply"; address: string; ms: number | null } | 
 /**  No answer within the time limit. */
 { kind: "lost"; address: string } | 
 /**  This PC has no default route, so there is no gateway to ping. */

@@ -27,7 +27,22 @@ What the measurements changed:
 - **Labels are written only when they move.** With the camera still, the sweep redraws the canvas and not the page. Moving labels are why auto-rotate costs twice as much, so it starts off.
 - Each R3F root gets its own canvas: R3F frees a root's renderer half a second after unmounting, and reusing the canvas (React's development double mount) warned and risked a blank view.
 
-Still to do: the same figures inside the installed app (WebView2) on a real display, and whole-app CPU and RAM with the radar open.
+### In the installed app
+
+The CI Windows x64 installer (run for 91baf55) on the same PC: 8 logical cores, Intel UHD Graphics 620, display scale 125 % (so DPR 1.25), window 1600 × 1025, Wi-Fi page on real scan data (5 networks). Whole app: `fixpoint.exe` and its 6 WebView2 processes. CPU from process times over about 20 s; GPU is the 3D engine's utilisation (Windows "GPU Engine" counters for those processes); memory is private bytes. To keep ambient motion on, a small mouse move every 4 s went to the page heading, which costs a little itself.
+
+| State | CPU (% of one core) | GPU (3D engine) | Memory |
+|---|---|---|---|
+| Overview page (for comparison) | 3 % | 0.4 % | 211 MB |
+| Wi-Fi, 3D, ambient off (idle 45 s) | 3 % | 0.7 % | 262 MB |
+| Wi-Fi, 3D, sweep running (the default) | 22 % | 8.4 % | 277 MB |
+| Wi-Fi, 3D, sweep and "Turn slowly" | 23 % | 7.4 % | 270 MB |
+| Wi-Fi, 3D, dragging | 27 % | 7.1 % | 263 MB |
+| Wi-Fi, 2D, Low-resource mode (sweep still) | 3 % | 0.4 % | 233 MB |
+
+Across all 8 cores the sweep is under 3 % and dragging about 3.3 %. The 3D view adds about 50 MB to the page. Idle and Low-resource mode cost the same as the Overview page.
+
+Found while measuring: turning Low-resource mode on and off again left the page in 2D saying "the 3D view stopped working". R3F drops the WebGL context on purpose after unmounting, and the radar treated that context loss as a failure (leaving the Wi-Fi page and coming back did the same). Fixed: context loss counts only while the view is open. The Playwright audit now checks that the earlier view comes back after Low-resource mode is turned off; it failed without the fix.
 
 ## Overview redesign (2026-12-13/14)
 

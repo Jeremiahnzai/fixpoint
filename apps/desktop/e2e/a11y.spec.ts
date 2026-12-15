@@ -45,7 +45,9 @@ for (const scheme of ["light", "dark"] as const) {
       if (title === "Wi-Fi Radar") {
         // The radar (3D or 2D, whichever this browser's graphics get) is one tab stop; Enter opens the
         // access point's details beside it.
-        const marker = page.getByRole("group", { name: /radar of nearby Wi-Fi/i }).getByRole("button").and(page.locator('[tabindex="0"]'));
+        const radar = page.getByRole("group", { name: /radar of nearby Wi-Fi/i });
+        const view = (await radar.getAttribute("aria-label"))?.startsWith("3D") ? "3D" : "2D";
+        const marker = radar.getByRole("button").and(page.locator('[tabindex="0"]'));
         await marker.focus();
         await page.keyboard.press("Enter");
         await expect(page.getByRole("region", { name: /^Access point details: / })).toBeVisible();
@@ -56,7 +58,15 @@ for (const scheme of ["light", "dark"] as const) {
         await lowResource.click();
         await expect(page.getByRole("group", { name: /^Radar of nearby Wi-Fi/ })).toBeVisible();
         await audit(page, `Wi-Fi Radar, Low-resource mode (${scheme})`);
+        // Switching it off brings back the view from before: closing the 3D view is not a failure.
         await lowResource.click();
+        if (view === "3D") {
+          // The 3D group only holds screen-reader buttons (no box of its own): look for its toolbar.
+          await expect(page.getByRole("toolbar", { name: "3D view" })).toBeVisible();
+          await expect(page.getByText(/the 3D view stopped working/)).toHaveCount(0);
+        } else {
+          await expect(page.getByRole("group", { name: /^Radar of nearby Wi-Fi/ })).toBeVisible();
+        }
       }
     }
   });

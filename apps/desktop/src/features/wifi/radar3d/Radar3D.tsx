@@ -139,7 +139,9 @@ export default function Radar3D({ networks, namesHidden, filtered, describedBy, 
         state.gl.setClearColor(0x000000, 0);
         state.gl.domElement.addEventListener("webglcontextlost", (e) => {
           e.preventDefault();
-          failRef.current();
+          // R3F drops the context itself after unmounting (leaving the page, Low-resource mode on):
+          // that is a normal goodbye, not a failure.
+          if (alive) failRef.current();
         });
       },
     });

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { create } from "zustand";
 import { commands, type MetricsSample, type PingResult, type PingTarget } from "../../lib/bindings";
+import type { LinkLoad } from "./wifiStore";
 import { useLive } from "../overview/liveStore";
 import { NO_TOTALS, PING_MS, addPing, addTotals, addTraffic, type PingPoint, type Totals, type TrafficPoint } from "./trafficHistory";
 import { useWifi } from "./wifiStore";
@@ -120,6 +121,34 @@ export function useTrafficFeed(mock: boolean) {
       if (s.latest && s.latest !== prev.latest) add(s.latest);
     });
   }, [mock]);
+}
+
+export interface TrafficTick {
+  now: number;
+  points: TrafficPoint[];
+  totals: Totals;
+  gateway: PingLine;
+  internet: PingLine;
+  link: LinkLoad;
+}
+
+function readTick(): TrafficTick {
+  const { points, totals, gateway, internet } = useTraffic.getState();
+  return { now: Date.now(), points, totals, gateway, internet, link: useWifi.getState().link };
+}
+
+/**
+ * The Traffic tab's one clock: once a second, the time and the readings as they stand. The tab
+ * redraws once per tick however many readings and answers arrived in between (they arrive on their
+ * own schedules: throughput at 1 Hz, pings every 2 s, the Wi-Fi link every 2 s).
+ */
+export function useTrafficTick(): TrafficTick {
+  const [tick, setTick] = useState(readTick);
+  useEffect(() => {
+    const id = window.setInterval(() => setTick(readTick()), 1000);
+    return () => window.clearInterval(id);
+  }, []);
+  return tick;
 }
 
 /** True while this window's content can be seen (not minimised, not a hidden tab). */

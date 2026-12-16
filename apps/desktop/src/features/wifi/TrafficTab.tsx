@@ -9,7 +9,6 @@ import { bitRate, duration, linkSpeed } from "../../lib/format";
 import { useLiveSubscription } from "../overview/liveStore";
 import { shownInfo, useDevice } from "../overview/deviceStore";
 import { ChartLegend, LiveChart, type ChartSeries } from "./LiveChart";
-import { useNow } from "./SignalParts";
 import {
   PING_GAP_MS,
   TRAFFIC_GAP_MS,
@@ -27,7 +26,7 @@ import {
   type LatencyStats,
   type PingPoint,
 } from "./trafficHistory";
-import { useDocumentVisible, usePinging, useTraffic, useTrafficFeed, type PingLine } from "./trafficStore";
+import { useDocumentVisible, usePinging, useTrafficFeed, useTrafficTick, type PingLine, type TrafficTick } from "./trafficStore";
 import { useWifi } from "./wifiStore";
 
 const DOWN = "var(--series-a)";
@@ -50,21 +49,19 @@ export function TrafficTab() {
   useLiveSubscription();
   useTrafficFeed(mode === "mock");
   usePinging(visible, latency.enabled ? latency.host : null);
+  const tick = useTrafficTick();
   return (
     <div className="flex flex-col gap-6">
-      <Throughput />
-      <Latency />
+      <Throughput tick={tick} />
+      <Latency tick={tick} />
     </div>
   );
 }
 
-function Throughput() {
-  const points = useTraffic((s) => s.points);
-  const totals = useTraffic((s) => s.totals);
-  const link = useWifi((s) => s.link);
+function Throughput({ tick }: { tick: TrafficTick }) {
+  const { now, points, totals, link } = tick;
   const device = useDevice((s) => s.device);
   const loadDevice = useDevice((s) => s.load);
-  const now = useNow(1000);
   useEffect(() => {
     if (device.status === "idle") void loadDevice();
   }, [device.status, loadDevice]);
@@ -144,12 +141,10 @@ function Throughput() {
   );
 }
 
-function Latency() {
-  const gateway = useTraffic((s) => s.gateway);
-  const internet = useTraffic((s) => s.internet);
+function Latency({ tick }: { tick: TrafficTick }) {
+  const { now, gateway, internet } = tick;
   const latency = useSettings((s) => s.internetLatency);
   const setLatency = useSettings((s) => s.setInternetLatency);
-  const now = useNow(1000);
   const start = now - TRAFFIC_WINDOW_MS;
   const inWindow = (pts: readonly PingPoint[]) => pts.filter((p) => p.t > start);
   const router = latencyStats(inWindow(gateway.points));

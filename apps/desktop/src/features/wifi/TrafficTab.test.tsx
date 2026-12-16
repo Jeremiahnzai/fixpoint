@@ -46,12 +46,13 @@ const adapter = (kind: NetworkAdapter["kind"], connected: boolean): NetworkAdapt
 const withAdapters = (adapters: NetworkAdapter[]) =>
   useDevice.setState({ device: { status: "ready", info: { networkAdapters: { kind: "value", data: adapters } } as unknown as DeviceInfo } });
 
-/** Feed live readings once a second, like the 1 Hz stream. */
+/** Feed live readings once a second, like the 1 Hz stream; each shows on the tab's next tick. */
 function stream(readings: [number, number][]) {
   for (const [rx, tx] of readings) {
     act(() => {
-      vi.advanceTimersByTime(1000);
       useLive.setState({ latest: sample(Date.now(), rx, tx) });
+      // The tab redraws on its next 1 s tick.
+      vi.advanceTimersByTime(1000);
     });
   }
 }
@@ -144,8 +145,9 @@ describe("Traffic tab", () => {
     let n = 0;
     answer = () => (n++ % 2 ? { kind: "lost", address: "192.168.1.1" } : { kind: "reply", address: "192.168.1.1", ms: 4 });
     render(<TrafficTab />);
+    // Requests at 0, 2, 4 and 6 s; the 7 s tick shows all four.
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(6_000);
+      await vi.advanceTimersByTimeAsync(7_000);
     });
     const row = screen.getByRole("rowheader", { name: /Router/ }).closest("tr");
     expect(row?.textContent).toMatch(/50% \(2 of 4\)/);
@@ -155,7 +157,7 @@ describe("Traffic tab", () => {
     answer = () => ({ kind: "noGateway" });
     render(<TrafficTab />);
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(100);
+      await vi.advanceTimersByTimeAsync(1_000);
     });
     expect(screen.getByText(/this PC has no default gateway/)).toBeTruthy();
   });

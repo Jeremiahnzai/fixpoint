@@ -2,6 +2,23 @@
 
 Budgets from spec §8. CI fails if the installer or the initial JS bundle goes over budget.
 
+## Wi-Fi Radar traffic (step E, 2026-12-16)
+
+Initial JS 104.1 KB gzip (+0.1 KB: the internet-latency setting); Wi-Fi page chunk 22.7 KB (was 18.8); 3D chunk unchanged (192.8 KB). Windows x64 installer 2.23 MB (CI run for ac9d19e).
+
+The installed CI builds on the same PC (8 logical cores, Intel UHD 620), Wi-Fi page open on the Traffic tab, real connection, router pings every 2 s (60 requests in the 2-minute window, as intended), internet latency off. Whole app, CPU as a share of all 8 cores, 30 s runs:
+
+| State | CPU (all cores) | CPU (one core) | Memory |
+|---|---|---|---|
+| Before the redraw fix (507e3fb): Traffic tab, window focused, runs after the first | 1.4–1.7 % | 11–14 % | about 320 MB |
+| The same moment, Signal tab | 1.0 % | 8 % | 309 MB |
+| After the fix (ac9d19e): Traffic tab, window visible, not focused (3D sweep paused) | 0.3 % | 2 % | 281 MB |
+| After the fix: Traffic tab, page focused (focus emulated over the debugging connection), after the first run | 1.4 % | 11 % | 307 MB |
+| After the fix: Signal tab, the same | 0.9 % | 7 % | 315 MB |
+| Window minimised, Traffic tab open (no pings, no redraws) | 0.0–0.1 % | under 1 % | — |
+
+The first 30 s after the window gains focus costs more (2.3–4.6 % of all cores) while the 3D radar wakes up; that happens on any tab. Before the fix the Traffic tab redrew about 2.6 times a second (throughput, each ping and its answer, the Wi-Fi link, and two clocks, each on its own schedule); after it, once a second (10 DOM updates in 10 s, was 26). That cut the cost with the window unfocused, but with focus the Traffic tab still costs about half a point of all cores (4 % of one core) more than the Signal tab: two charts that shift every second, against one every 2 s. Turning off the panel's backdrop blur changed CPU by nothing measurable (GPU 3.8 → 1.4 %). Memory is private bytes, not the private working set the idle budget uses (see step D).
+
 ## Wi-Fi Radar signal monitor (step D, 2026-12-15)
 
 Initial JS 104.0 KB gzip (+0.5 KB: the new toaster, on every page); Wi-Fi page chunk 18.8 KB (was 14.9); 3D chunk unchanged (192.8 KB).

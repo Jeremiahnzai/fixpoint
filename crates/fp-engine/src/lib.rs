@@ -26,6 +26,7 @@ pub mod stats;
 pub mod stream;
 pub mod timed;
 pub mod usage;
+pub mod wifi;
 
 pub use config::EngineConfig;
 pub use scan::{ScanPlan, Scanner};

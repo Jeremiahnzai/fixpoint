@@ -2,6 +2,79 @@
 
 Budgets from spec §8. CI fails if the installer or the initial JS bundle goes over budget.
 
+## Wi-Fi Radar traffic (step E, 2026-12-16)
+
+Initial JS 104.1 KB gzip (+0.1 KB: the internet-latency setting); Wi-Fi page chunk 22.7 KB (was 18.8); 3D chunk unchanged (192.8 KB). Windows x64 installer 2.23 MB (CI run for ac9d19e).
+
+The installed CI builds on the same PC (8 logical cores, Intel UHD 620), Wi-Fi page open on the Traffic tab, real connection, router pings every 2 s (60 requests in the 2-minute window, as intended), internet latency off. Whole app, CPU as a share of all 8 cores, 30 s runs:
+
+| State | CPU (all cores) | CPU (one core) | Memory |
+|---|---|---|---|
+| Before the redraw fix (507e3fb): Traffic tab, window focused, runs after the first | 1.4–1.7 % | 11–14 % | about 320 MB |
+| The same moment, Signal tab | 1.0 % | 8 % | 309 MB |
+| After the fix (ac9d19e): Traffic tab, window visible, not focused (3D sweep paused) | 0.3 % | 2 % | 281 MB |
+| After the fix: Traffic tab, page focused (focus emulated over the debugging connection), after the first run | 1.4 % | 11 % | 307 MB |
+| After the fix: Signal tab, the same | 0.9 % | 7 % | 315 MB |
+| Window minimised, Traffic tab open (no pings, no redraws) | 0.0–0.1 % | under 1 % | — |
+
+The first 30 s after the window gains focus costs more (2.3–4.6 % of all cores) while the 3D radar wakes up; that happens on any tab. Before the fix the Traffic tab redrew about 2.6 times a second (throughput, each ping and its answer, the Wi-Fi link, and two clocks, each on its own schedule); after it, once a second (10 DOM updates in 10 s, was 26). That cut the cost with the window unfocused, but with focus the Traffic tab still costs about half a point of all cores (4 % of one core) more than the Signal tab: two charts that shift every second, against one every 2 s. Turning off the panel's backdrop blur changed CPU by nothing measurable (GPU 3.8 → 1.4 %). Memory is private bytes, not the private working set the idle budget uses (see step D).
+
+## Wi-Fi Radar signal monitor (step D, 2026-12-15)
+
+Initial JS 104.0 KB gzip (+0.5 KB: the new toaster, on every page); Wi-Fi page chunk 18.8 KB (was 14.9); 3D chunk unchanged (192.8 KB).
+
+The installed CI build (run for ea3e592) on the same PC (8 logical cores, Intel UHD 620), Wi-Fi page open on real data. The app window was behind another, so the page was told it had focus over the debugging connection: the same code path, but the 3D canvas, which draws nothing while hidden, wasn't measured here (see step C). Whole app (`fixpoint.exe` and its WebView2 processes), CPU as a share of all 8 cores:
+
+| State | CPU (all cores) | CPU (one core) | Memory |
+|---|---|---|---|
+| Wi-Fi page, readings every 2 s, sweep paused (idle 45 s), run 1 | 0.8 % | 6 % | 244 MB |
+| The same, run 2 | 0.4 % | 3 % | 245 MB |
+| Window in the background (no readings, no scans) | 0.1 % | 1 % | 179 MB |
+
+Per process, readings on: `fixpoint.exe` 0–0.1 % of one core between scans (3.6 % over a window that included the 30 s auto-scan); the WebView's renderer and GPU processes about 3 % of one core each, for the page's repaints (the chart every 2 s, "Updated … ago" every second). Hiding the Signal panel or turning off backdrop blur changed the WebView figures by under 0.5 points, so neither is the cost. Memory here is private bytes (commit), not the private working set the 150 MB idle budget uses (M6 measured 113 MB working set against 167 MB commit), so it isn't compared with the budget; in step C the Overview page measured 211 MB the same way.
+
+## Wi-Fi Radar 3D (step C, 2026-12-15)
+
+New dependencies: three 0.187 and @react-three/fiber 9.8 (both MIT), loaded only when the 3D radar shows. R3F's `Canvas` registers all of three.js, which tree-shaking can't remove; the radar uses R3F's `createRoot` and registers only `Group`, `Mesh` and `Sprite`. `vite build` + `pnpm run size:bundle` (which now fails CI if the 3D chunk passes 220 KB or loads at startup):
+
+| Metric | Budget | Measured | Result |
+|---|---|---|---|
+| Initial JS (gzip) | ≤ 250 KB | **103.5 KB** (unchanged; three.js isn't in it) | ✅ |
+| Wi-Fi Radar 3D chunk (gzip) | ≤ 220 KB | **192.9 KB** (192.3 before label layout) | ✅ |
+| Wi-Fi page chunk (gzip) | — | 14.9 KB | |
+
+Frame pacing and main-thread cost: production build (`vite build --mode e2e`, the mock backend's 9 access points), headless Edge on this PC's Intel UHD Graphics 620 (ANGLE, Direct3D 11), 1440 × 900, DPR 1. Frames are counted at WebGL's `clear`; main thread from DevTools' Performance metrics. GPU time isn't in these figures.
+
+| State | Budget (§3) | Frames/s | Main thread |
+|---|---|---|---|
+| Sweep, camera still (the default) | 30 fps | ≈ 29 | ≈ 8 % of one core |
+| Sweep with auto-rotate on | 30 fps | ≈ 29 | ≈ 15 % |
+| Dragging or zooming | 60 fps | ≈ 57 | ≈ 30 % |
+| Window unfocused or idle 45 s (ambient off), hidden, or scrolled away | 0 | **0** | ≈ 1 % (the rest of the page) |
+
+What the measurements changed:
+
+- **Frames now come only from the radar's own pacing loop** (R3F's `frameloop: "never"`), capped at 60 a second: displays at 120 Hz or more would otherwise have drawn at their own rate while dragging. (A first measurement showed 96 a second; that was the headless browser's input-driven frames plus a measuring mistake, but the cap stays.)
+- **Labels are written only when they move.** With the camera still, the sweep redraws the canvas and not the page. Moving labels are why auto-rotate costs twice as much, so it starts off.
+- Each R3F root gets its own canvas: R3F frees a root's renderer half a second after unmounting, and reusing the canvas (React's development double mount) warned and risked a blank view.
+
+### In the installed app
+
+The CI Windows x64 installer (run for 91baf55) on the same PC: 8 logical cores, Intel UHD Graphics 620, display scale 125 % (so DPR 1.25), window 1600 × 1025, Wi-Fi page on real scan data (5 networks). Whole app: `fixpoint.exe` and its 6 WebView2 processes. CPU from process times over about 20 s; GPU is the 3D engine's utilisation (Windows "GPU Engine" counters for those processes); memory is private bytes. To keep ambient motion on, a small mouse move every 4 s went to the page heading, which costs a little itself.
+
+| State | CPU (% of one core) | GPU (3D engine) | Memory |
+|---|---|---|---|
+| Overview page (for comparison) | 3 % | 0.4 % | 211 MB |
+| Wi-Fi, 3D, ambient off (idle 45 s) | 3 % | 0.7 % | 262 MB |
+| Wi-Fi, 3D, sweep running (the default) | 22 % | 8.4 % | 277 MB |
+| Wi-Fi, 3D, sweep and "Turn slowly" | 23 % | 7.4 % | 270 MB |
+| Wi-Fi, 3D, dragging | 27 % | 7.1 % | 263 MB |
+| Wi-Fi, 2D, Low-resource mode (sweep still) | 3 % | 0.4 % | 233 MB |
+
+Across all 8 cores the sweep is under 3 % and dragging about 3.3 %. The 3D view adds about 50 MB to the page. Idle and Low-resource mode cost the same as the Overview page.
+
+Found while measuring: turning Low-resource mode on and off again left the page in 2D saying "the 3D view stopped working". R3F drops the WebGL context on purpose after unmounting, and the radar treated that context loss as a failure (leaving the Wi-Fi page and coming back did the same). Fixed: context loss counts only while the view is open. The Playwright audit now checks that the earlier view comes back after Low-resource mode is turned off; it failed without the fix.
+
 ## Overview redesign (2026-12-13/14)
 
 A hero card, a 196 px health ring that fills as a scan runs, colour-coded metric cards and illustrated empty states (commits `a4b85a1` to `8fa8539`). Still no new dependency. `vite build` + `pnpm run size:bundle`:

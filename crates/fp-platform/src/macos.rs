@@ -90,6 +90,10 @@ impl Platform for MacPlatform {
     fn device_probe(&self) -> Box<dyn crate::DeviceProbe> {
         Box::new(crate::macos_devices::MacDeviceProbe::default())
     }
+
+    fn wifi_probe(&self) -> Box<dyn crate::WifiProbe> {
+        Box::new(crate::macos_wifi::MacWifi::default())
+    }
 }
 
 /// `pmset -g batt`, cached for 30 s: the live view samples every second, and starting a

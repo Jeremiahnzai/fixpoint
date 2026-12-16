@@ -1,0 +1,471 @@
+/* Wi-Fi Radar: the page's emerald accent, the 2D radar, the glass side panel and the mock-data ribbon.
+   The accent swap is scoped to `.fp-wifi`, so every shared component on this page (buttons, chips,
+   tabs, the hero mesh) turns emerald and nothing outside it changes. */
+
+@layer components {
+  .fp-wifi {
+    --accent: var(--radar);
+    --accent-soft: var(--radar-soft);
+    --accent-glow: var(--radar-glow);
+    --mesh-a: var(--radar-mesh);
+  }
+
+  /* Dev builds with ?mock=wifi only (R4). Static, never animated. */
+  .fp-mock-ribbon {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    align-self: center;
+    padding: 2px 14px;
+    border: 1px solid color-mix(in oklch, var(--warn) 55%, transparent);
+    border-radius: 999px;
+    background: color-mix(in oklch, var(--warn) 18%, var(--bg));
+    color: var(--text);
+    font-size: var(--text-xs);
+    font-weight: 600;
+    letter-spacing: 0.12em;
+  }
+
+  /* The 2D radar. Two stacked SVGs (grid below, markers above) with the sweep and the pings between
+     them as HTML, so they animate on the compositor. The view box is 240 units wide. */
+  .fp-radar {
+    position: relative;
+    width: 100%;
+    max-width: 640px;
+    aspect-ratio: 1;
+    margin-inline: auto;
+    container-type: inline-size;
+  }
+  .fp-radar > svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+  }
+  .fp-radar-axis {
+    stroke: var(--border);
+    stroke-width: 0.4;
+  }
+  .fp-radar-ring {
+    fill: none;
+    stroke: var(--border-strong);
+    stroke-width: 0.45;
+    stroke-dasharray: 1.4 1.8;
+  }
+  .fp-radar-ring-outer {
+    stroke: color-mix(in oklch, var(--radar) 45%, var(--border-strong));
+    stroke-width: 0.7;
+    stroke-dasharray: none;
+  }
+  .fp-radar-ring-label {
+    paint-order: stroke;
+    stroke: var(--surface-1);
+    stroke-width: 2px;
+    stroke-linejoin: round;
+    fill: var(--text-faint);
+    font-size: 4.2px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* The sweep: a 40° wedge that fades behind its leading edge, one turn every 4 s. Its inset (set
+     inline) fits it to the outer ring. */
+  .fp-radar-sweep {
+    position: absolute;
+    border-radius: 50%;
+    pointer-events: none;
+    background: conic-gradient(
+      from 0deg,
+      transparent 0deg 320deg,
+      color-mix(in oklch, var(--radar) 22%, transparent) 356deg,
+      color-mix(in oklch, var(--radar) 60%, transparent) 360deg
+    );
+    animation: fp-spin 4s linear infinite;
+  }
+  .fp-radar-pings {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+  /* Margins in % follow the box's width on both axes; the box is square. */
+  .fp-radar-ping {
+    position: absolute;
+    width: 3.2%;
+    aspect-ratio: 1;
+    margin: -1.6% 0 0 -1.6%;
+    border: 1.5px solid currentColor;
+    border-radius: 50%;
+    opacity: 0;
+    animation: fp-radar-ping 4s ease-out infinite;
+  }
+
+  .fp-radar-marker {
+    cursor: pointer;
+    outline: none;
+  }
+  .fp-radar-hit {
+    fill: transparent;
+  }
+  .fp-radar-dot {
+    stroke-width: 1.3;
+    transition: transform var(--dur-1) var(--ease);
+  }
+  .fp-radar-hot .fp-radar-dot,
+  .fp-radar-marker[aria-pressed="true"] .fp-radar-dot {
+    transform: scale(1.3);
+  }
+  .fp-radar-gone {
+    opacity: 0.5;
+  }
+  .fp-radar-connected {
+    fill: none;
+    stroke: var(--radar);
+    stroke-width: 1.2;
+  }
+  .fp-radar-selected {
+    fill: color-mix(in oklch, var(--radar) 14%, transparent);
+    stroke: var(--text);
+    stroke-width: 0.8;
+  }
+  .fp-radar-focus {
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 1.4;
+    opacity: 0;
+  }
+  .fp-radar-marker:focus-visible .fp-radar-focus {
+    opacity: 1;
+  }
+  /* A new access point announces itself with a few halos, then stops. */
+  .fp-radar-new {
+    transform-box: fill-box;
+    transform-origin: center;
+    opacity: 0;
+    animation: fp-halo 1.4s var(--ease) 3;
+  }
+  .fp-radar-label {
+    paint-order: stroke;
+    stroke: var(--surface-1);
+    stroke-width: 2.2px;
+    stroke-linejoin: round;
+    pointer-events: none;
+  }
+  .fp-radar-label-name {
+    fill: var(--text);
+    font-size: 5.4px;
+    font-weight: 600;
+  }
+  .fp-radar-label-value {
+    fill: var(--text-muted);
+    font-size: 4.6px;
+    font-variant-numeric: tabular-nums;
+  }
+  .fp-radar-link {
+    fill: none;
+    stroke: var(--radar);
+    stroke-width: 0.6;
+    stroke-dasharray: 2 1.6;
+    opacity: 0.35;
+  }
+  .fp-radar-link-hot {
+    opacity: 0.9;
+  }
+  .fp-radar-chosen circle {
+    fill: none;
+    stroke: var(--radar);
+    stroke-width: 0.6;
+    stroke-dasharray: 1 1.4;
+    opacity: 0.7;
+  }
+  .fp-radar-chosen line {
+    stroke: var(--radar);
+    stroke-width: 0.6;
+    opacity: 0.6;
+  }
+  .fp-radar-centre {
+    fill: var(--text-muted);
+  }
+  .fp-radar-centre-disc {
+    fill: var(--surface-2);
+    stroke: color-mix(in oklch, var(--radar) 55%, transparent);
+    stroke-width: 0.8;
+  }
+  .fp-radar-centre-label {
+    fill: var(--text-muted);
+    font-size: 4.2px;
+  }
+  .fp-radar-empty {
+    fill: var(--text-muted);
+    font-size: 5.4px;
+  }
+
+  /* The 3D radar: a canvas with HTML on top for every word. Labels start hidden; the scene places
+     them on the first frame. */
+  .fp-radar3d {
+    border-radius: var(--radius-lg);
+  }
+  .fp-radar3d:has(.fp-radar3d-marker:focus-visible) {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  .fp-radar3d-labels {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+  }
+  .fp-radar3d-labels > span {
+    position: absolute;
+    top: 0;
+    left: 0;
+    opacity: 0;
+    white-space: nowrap;
+    will-change: transform;
+  }
+  .fp-radar3d-ring {
+    margin: 0.15em 0 0 0.3em;
+    transition: opacity 0.15s;
+    color: var(--text-faint);
+    font-size: 10px;
+    font-variant-numeric: tabular-nums;
+    text-shadow: 0 0 3px var(--surface-1), 0 0 3px var(--surface-1);
+  }
+  .fp-radar3d-centre {
+    translate: -50% -100%;
+    color: var(--text-muted);
+    font-size: 10px;
+  }
+  .fp-radar3d-label {
+    display: flex;
+    flex-direction: column;
+    translate: -50% -100%;
+    align-items: center;
+    padding: 1px 6px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: color-mix(in oklch, var(--surface-1) 82%, transparent);
+    line-height: 1.25;
+  }
+  /* A label moved up out of another's way keeps a line down to its marker, under every label. */
+  .fp-radar3d-labels > .fp-radar3d-lead {
+    z-index: 0;
+    width: 1px;
+    height: 0;
+    margin-left: -0.5px;
+    background: color-mix(in oklch, var(--text-muted) 75%, transparent);
+  }
+  .fp-radar3d-labels > .fp-radar3d-label {
+    z-index: 1;
+  }
+  .fp-radar3d-label-name {
+    color: var(--text);
+    font-size: 11px;
+    font-weight: 600;
+  }
+  .fp-radar3d-label-value {
+    color: var(--text-muted);
+    font-size: 10px;
+    font-variant-numeric: tabular-nums;
+  }
+  .fp-radar3d .fp-radar3d-labels > .fp-radar3d-empty {
+    top: 58%;
+    left: 50%;
+    translate: -50% 0;
+    opacity: 1;
+    color: var(--text-muted);
+    font-size: 12px;
+  }
+  .fp-radar3d-tools {
+    position: absolute;
+    right: 4px;
+    bottom: 4px;
+    display: flex;
+    gap: 4px;
+  }
+
+  /* Low-resource mode: the 2D radar holds still. */
+  .fp-radar-still .fp-radar-sweep,
+  .fp-radar-still .fp-radar-ping {
+    display: none;
+  }
+
+  /* The glass panel beside the radar: the list, or one access point's details. */
+  .fp-wifi-panel {
+    border: 1px solid var(--border);
+    border-radius: var(--radius-xl);
+    background-color: var(--surface-1);
+    background-image: linear-gradient(180deg, var(--sheen), transparent 120px);
+    box-shadow: var(--shadow-1);
+  }
+  @supports (backdrop-filter: blur(1px)) {
+    .fp-wifi-panel {
+      background-color: color-mix(in oklch, var(--surface-1) 74%, transparent);
+      backdrop-filter: blur(14px) saturate(140%);
+    }
+  }
+  /* Signal tab (§4). */
+  .fp-signal-chart {
+    padding: 4px 0 0;
+  }
+  .fp-signal-flag {
+    position: absolute;
+    top: 4px;
+    padding: 1px 6px;
+    border-radius: var(--radius-sm);
+    background: color-mix(in oklch, var(--surface-1) 85%, transparent);
+    font-size: 10px;
+    white-space: nowrap;
+    translate: 4px 0;
+  }
+  .fp-signal-flag-roam {
+    border: 1px solid color-mix(in oklch, var(--sig-good) 55%, transparent);
+    color: var(--text);
+  }
+  .fp-signal-flag-drop {
+    top: auto;
+    bottom: 4px;
+    border: 1px solid color-mix(in oklch, var(--sig-weak) 55%, transparent);
+    color: var(--text);
+  }
+  .fp-signal-chip {
+    display: inline-flex;
+    gap: 6px;
+    align-items: center;
+    height: 28px;
+    padding: 0 10px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--surface-2);
+    color: var(--text);
+    font-size: var(--text-xs);
+    font-weight: 500;
+  }
+  .fp-signal-tip {
+    display: flex;
+    gap: 8px;
+    padding: 10px 12px;
+    border: 1px solid color-mix(in oklch, var(--radar) 30%, var(--border));
+    border-radius: var(--radius-md);
+    background: color-mix(in oklch, var(--radar) 7%, transparent);
+    color: var(--text);
+    font-size: var(--text-sm);
+  }
+  .fp-signal-tip svg {
+    color: var(--radar);
+  }
+  /* Traffic tab (§5). */
+  .fp-live-chart {
+    padding: 4px 0 0;
+    touch-action: none;
+  }
+  .fp-live-tip {
+    position: absolute;
+    top: 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 150px;
+    padding: 6px 8px;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-md);
+    background: var(--surface-2);
+    box-shadow: var(--shadow-2);
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+    pointer-events: none;
+  }
+  .fp-icon-tip,
+  .fp-th-tip {
+    display: inline-flex;
+    align-items: center;
+    border-radius: 999px;
+    color: var(--text-muted);
+  }
+  .fp-icon-tip {
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+  }
+  .fp-icon-tip:hover,
+  .fp-th-tip:hover {
+    color: var(--text);
+  }
+  .fp-th-tip {
+    text-decoration: underline dotted;
+    text-underline-offset: 3px;
+  }
+  .fp-latency-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: var(--text-sm);
+    font-variant-numeric: tabular-nums;
+  }
+  .fp-latency-table th,
+  .fp-latency-table td {
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--border);
+    text-align: right;
+    vertical-align: top;
+  }
+  .fp-latency-table thead th {
+    color: var(--text-muted);
+    font-size: var(--text-xs);
+    font-weight: 500;
+  }
+  .fp-latency-table th:first-child {
+    padding-left: 0;
+    text-align: left;
+  }
+  .fp-latency-table tbody th {
+    font-weight: 500;
+  }
+  .fp-latency-table td {
+    color: var(--text);
+    font-weight: 600;
+  }
+  .fp-signal-empty {
+    padding: 28px 8px;
+    color: var(--text-muted);
+    font-size: var(--text-sm);
+    text-align: center;
+  }
+
+  /* Switching between list and details: a short spring (a little overshoot), transform and opacity only. */
+  .fp-panel-in {
+    animation: fp-panel-in 420ms cubic-bezier(0.34, 1.36, 0.64, 1) backwards;
+  }
+}
+
+@keyframes fp-radar-ping {
+  0% {
+    opacity: 0.8;
+    transform: scale(0.7);
+  }
+  24%,
+  100% {
+    opacity: 0;
+    transform: scale(2.6);
+  }
+}
+
+@keyframes fp-panel-in {
+  from {
+    opacity: 0;
+    transform: translateX(16px) scale(0.985);
+  }
+}
+
+/* The sweep never stops on its own, so it is ambient motion: it waits while the window is hidden,
+   unfocused or untouched for a while (src/app/ambient.ts), and the pings wait with it. */
+:root[data-ambient="off"] .fp-radar-sweep,
+:root[data-ambient="off"] .fp-radar-ping {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fp-radar-sweep,
+  .fp-radar-ping,
+  .fp-radar-new {
+    display: none;
+  }
+}

@@ -15,13 +15,16 @@ sysinfo = { version = "0.40", default-features = false, features = ["system", "d
 png = "0.18"
 wmi = { version = "0.18", default-features = false }
 # Same version sysinfo already pulls in: the IP Helper bindings, and the Store package
-# manager (WinRT `Windows.Management.Deployment`) for listing and removing Store apps.
+# manager (WinRT `Windows.Management.Deployment`) for listing and removing Store apps, and
+# `Windows.System.Launcher` to open the Location settings page for Wi-Fi Radar.
 windows = { version = "0.62", features = [
     "Win32_Foundation",
     "Win32_NetworkManagement_IpHelper",
     "Win32_NetworkManagement_Ndis",
     "ApplicationModel",
+    "Foundation",
     "Management_Deployment",
+    "System",
 ] }
 serde.workspace = true
 

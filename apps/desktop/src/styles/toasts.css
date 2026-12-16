@@ -1,0 +1,38 @@
+/* Toasts: bottom right, glass, rising in (transform and opacity only, §7.6). Reduced motion is
+   handled globally in index.css. */
+
+@layer components {
+  .fp-toaster {
+    position: fixed;
+    right: 20px;
+    bottom: 20px;
+    z-index: 60;
+    width: min(360px, calc(100vw - 40px));
+    pointer-events: none;
+  }
+  .fp-toast {
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+    padding: 10px 12px;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-lg);
+    background-color: var(--surface-2);
+    background-image: linear-gradient(180deg, var(--sheen), transparent 60px);
+    box-shadow: var(--shadow-2);
+    pointer-events: auto;
+    animation: fp-rise 200ms var(--ease) backwards;
+  }
+  @supports (backdrop-filter: blur(1px)) {
+    .fp-toast {
+      background-color: color-mix(in oklch, var(--surface-2) 80%, transparent);
+      backdrop-filter: blur(16px) saturate(140%);
+    }
+  }
+  .fp-toast-icon {
+    color: var(--accent);
+  }
+  .fp-toast-warn .fp-toast-icon {
+    color: var(--sig-fair);
+  }
+}

@@ -18,6 +18,7 @@ mod known;
 mod launches;
 mod net;
 mod pdh;
+pub(crate) mod ping;
 mod power;
 mod power_mode;
 mod procs;
@@ -28,6 +29,7 @@ mod shell;
 mod startup;
 mod store;
 mod wifi;
+mod wlan;
 mod wmi_info;
 
 pub use self::connectivity::connectivity as current_connectivity;
@@ -103,5 +105,9 @@ impl Platform for WindowsPlatform {
 
     fn cleanup_probe(&self) -> Box<dyn CleanupProbe> {
         Box::new(cleanup::WinCleanup)
+    }
+
+    fn wifi_probe(&self) -> Box<dyn crate::WifiProbe> {
+        Box::new(wlan::WinWifi)
     }
 }

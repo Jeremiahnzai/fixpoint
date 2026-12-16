@@ -7,6 +7,7 @@ import { DEV_ROUTES, NAV_ROUTES, type RouteDef } from "./routes";
 import { hrefFor } from "./router";
 import { useSettings } from "./stores/settings";
 import { useSystem } from "./stores/system";
+import { useWifiBadge } from "../features/wifi/wifiBadge";
 
 export function Sidebar({ activePath }: { activePath: string }) {
   const collapsed = useSettings((s) => s.sidebarCollapsed);
@@ -49,11 +50,15 @@ export function Sidebar({ activePath }: { activePath: string }) {
 
 function NavItem({ route, active, collapsed }: { route: RouteDef; active: boolean; collapsed: boolean }) {
   const Icon = route.icon;
+  const count = useWifiBadge((s) => (route.badge === "wifi" ? s.count : null));
+  const label = count === null ? route.title : `${route.title}, ${count} ${count === 1 ? "network" : "networks"}`;
   const link = (
     <a
       href={hrefFor(route.path)}
       aria-current={active ? "page" : undefined}
-      aria-label={collapsed ? route.title : undefined}
+      // Collapsed, the name is all a screen reader gets; open, the visible text (and the badge's
+      // hidden words) make the name, so what's read starts with what's seen (WCAG 2.5.3).
+      aria-label={collapsed ? label : undefined}
       className={cx(
         "fp-btn flex h-9 items-center gap-3 rounded-sm text-sm",
         collapsed ? "justify-center" : "px-3",
@@ -65,6 +70,19 @@ function NavItem({ route, active, collapsed }: { route: RouteDef; active: boolea
       {active && <span aria-hidden className="absolute inset-y-1.5 left-0 w-[3px] rounded-r-full bg-accent shadow-[0_0_12px_var(--accent),0_0_4px_var(--accent)]" />}
       <Icon aria-hidden className={cx("size-4 shrink-0", active && "text-accent")} />
       {!collapsed && <span className="truncate">{route.title}</span>}
+      {count !== null && (
+        <span
+          aria-hidden={collapsed || undefined}
+          className={cx(
+            "rounded-full border border-border bg-surface-2 px-1.5 text-[11px] leading-4 text-text-muted tabular-nums",
+            collapsed ? "absolute top-0.5 right-0.5 px-1 text-[10px]" : "ml-auto",
+          )}
+        >
+          <span className="sr-only">, </span>
+          {count}
+          <span className="sr-only">{count === 1 ? " network" : " networks"}</span>
+        </span>
+      )}
     </a>
   );
   return <li>{collapsed ? <Tooltip content={route.title} side="right">{link}</Tooltip> : link}</li>;

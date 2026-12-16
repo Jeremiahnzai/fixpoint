@@ -20,8 +20,12 @@ mod health_parse;
 mod hwmon;
 pub mod mock;
 mod mock_devices;
+mod ping;
 mod processes;
 mod scan;
+mod wifi;
+#[cfg(any(target_os = "linux", target_os = "macos", test))]
+mod wifi_parse;
 
 #[cfg(target_os = "linux")]
 mod linux;
@@ -35,6 +39,8 @@ mod linux_health;
 mod linux_scan;
 #[cfg(target_os = "linux")]
 mod linux_services;
+#[cfg(target_os = "linux")]
+mod linux_wifi;
 #[cfg(target_os = "macos")]
 mod macos;
 #[cfg(target_os = "macos")]
@@ -45,6 +51,8 @@ mod macos_devices;
 mod macos_parse;
 #[cfg(target_os = "macos")]
 mod macos_scan;
+#[cfg(target_os = "macos")]
+mod macos_wifi;
 #[cfg(not(any(windows, target_os = "linux", target_os = "macos")))]
 mod other;
 #[cfg(windows)]
@@ -67,6 +75,8 @@ pub use scan::{
     Connectivity, PowerMode, PowerProfile, PowerState, RestartSignal, ScanProbe, StartupItem, StartupList, StartupSwitch,
     VolumeInfo,
 };
+pub use wifi::{NoWifi, WifiProbe};
+pub use ping::{check_host, Pinger, ECHO_TIMEOUT};
 
 /// Identity of the machine the app is running on.
 pub trait SystemIdentity: Send + Sync {
@@ -111,6 +121,10 @@ pub trait Platform: Send + Sync {
     /// Apps). Cheap until a method runs. Windows only for now; elsewhere it says so (H8).
     fn cleanup_probe(&self) -> Box<dyn CleanupProbe> {
         Box::new(NoCleanup)
+    }
+    /// Nearby Wi-Fi access points and this PC's own connection (Wi-Fi Radar). Read-only.
+    fn wifi_probe(&self) -> Box<dyn WifiProbe> {
+        Box::new(NoWifi)
     }
 }
 

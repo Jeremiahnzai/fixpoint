@@ -62,6 +62,28 @@ describe.each(Object.entries(themes))("%s theme tokens", (_name, theme) => {
   it("--accent-fg on --accent (primary buttons) meets AA", () => {
     expect(contrastRatio(solid(theme, "accent-fg"), solid(theme, "accent"))).toBeGreaterThanOrEqual(AA);
   });
+
+  // Wi-Fi Radar swaps --accent for --radar, so it must pass everything --accent passes.
+  it.each(BACKGROUNDS)("--radar on --%s meets AA", (bg) => {
+    expect(contrastRatio(solid(theme, "radar"), solid(theme, bg))).toBeGreaterThanOrEqual(AA);
+  });
+  it("--accent-fg on --radar (primary buttons on Wi-Fi Radar) meets AA", () => {
+    expect(contrastRatio(solid(theme, "accent-fg"), solid(theme, "radar"))).toBeGreaterThanOrEqual(AA);
+  });
+  it.each(["text", "text-muted", "radar"])("--%s on --radar-soft meets AA", (fg) => {
+    for (const base of ["sidebar", "surface-1"]) {
+      expect(contrastRatio(solid(theme, fg), translucentOver(theme, "radar-soft", base))).toBeGreaterThanOrEqual(AA);
+    }
+  });
+
+  // Signal colours are graphics (bars, dots), always next to a text label: WCAG 1.4.11 asks 3:1.
+  const SIGNALS = ["sig-excellent", "sig-good", "sig-fair", "sig-weak"];
+  it.each(SIGNALS.flatMap((sig) => ["surface-1", "surface-2"].map((bg): [string, string] => [sig, bg])))(
+    "--%s on --%s meets 3:1 for graphics",
+    (sig, bg) => {
+      expect(contrastRatio(solid(theme, sig), solid(theme, bg))).toBeGreaterThanOrEqual(3);
+    },
+  );
 });
 
 describe("contrast maths", () => {

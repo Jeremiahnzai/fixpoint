@@ -6,6 +6,8 @@
  *   --text-faint  L 0.55 → 0.66   (was 3.3:1 on surface-2)
  *   --na          L 0.60 → 0.67   (was 4.05:1 on surface-2)
  *   --bg / --surface-*  ~0.01 L darker and a touch cooler (hue 255) for deeper layering; contrast only improves.
+ * Wi-Fi Radar: --sig-* use the spec's dark values; the light values are darker so the bars
+ *   stay visible on white. --radar (emerald) replaces --accent on that page only.
  * Added (no spec value): --sidebar, --border-strong, --accent-glow, --sheen, --atmosphere-*, --scrim,
  *   --violet / --blue (metric identities: icons and charts only, never text), --mesh-*.
  *   Card radius 16 px (--radius-xl) instead of 14, by request (2026-12-13).
@@ -42,6 +44,18 @@
   --mesh-a: oklch(0.74 0.13 200 / 0.2);
   --mesh-b: oklch(0.45 0.12 260 / 0.35);
   --mesh-dot: oklch(1 0 0 / 0.07);
+  /* Wi-Fi signal bands (spec values) and the Wi-Fi Radar page's emerald accent. */
+  --sig-excellent: oklch(0.78 0.17 155);
+  --sig-good: oklch(0.72 0.14 240);
+  --sig-fair: oklch(0.82 0.15 85);
+  --sig-weak: oklch(0.68 0.19 25);
+  --radar: oklch(0.78 0.15 162);
+  --radar-soft: oklch(0.78 0.15 162 / 0.14);
+  --radar-glow: oklch(0.78 0.15 162 / 0.35);
+  --radar-mesh: oklch(0.72 0.14 162 / 0.2);
+  /* Two chart series (download/upload, router/internet), checked for colour-blind separation on this surface. */
+  --series-a: oklch(0.7 0.15 162);
+  --series-b: oklch(0.68 0.15 295);
 }
 
 :root[data-theme="light"] {
@@ -74,6 +88,16 @@
   --mesh-a: oklch(0.8 0.1 200 / 0.3);
   --mesh-b: oklch(0.82 0.07 260 / 0.35);
   --mesh-dot: oklch(0.3 0.02 250 / 0.07);
+  --sig-excellent: oklch(0.55 0.15 155);
+  --sig-good: oklch(0.52 0.14 245);
+  --sig-fair: oklch(0.62 0.14 75);
+  --sig-weak: oklch(0.55 0.2 25);
+  --radar: oklch(0.5 0.12 162);
+  --radar-soft: oklch(0.5 0.12 162 / 0.1);
+  --radar-glow: oklch(0.5 0.12 162 / 0.28);
+  --radar-mesh: oklch(0.82 0.1 162 / 0.3);
+  --series-a: oklch(0.5 0.12 162);
+  --series-b: oklch(0.55 0.17 295);
 }
 
 :root {
@@ -104,6 +128,7 @@
   --color-na: var(--na);
   --color-violet: var(--violet);
   --color-blue: var(--blue);
+  --color-radar: var(--radar);
   /* Cards: inner top highlight + a tight contact shadow + a soft ambient one. */
   --shadow-1: inset 0 1px 0 var(--highlight), 0 1px 2px var(--shadow-color), 0 8px 24px -16px var(--shadow-color);
   /* Raised: popovers, dialogs, hovered cards. */

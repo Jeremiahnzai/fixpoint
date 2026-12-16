@@ -79,6 +79,10 @@ impl Platform for LinuxPlatform {
     fn device_probe(&self) -> Box<dyn crate::DeviceProbe> {
         Box::new(crate::linux_devices::LinuxDeviceProbe)
     }
+
+    fn wifi_probe(&self) -> Box<dyn crate::WifiProbe> {
+        Box::new(crate::linux_wifi::NmWifi)
+    }
 }
 
 fn power_supplies() -> Vec<PathBuf> {

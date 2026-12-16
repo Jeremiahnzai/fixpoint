@@ -152,6 +152,26 @@ export const commands = {
 	 */
 	scanLargeFiles: (onMessage: Channel<LargeScanMessage_Serialize>, options?: InvokeOptions) => __TAURI_INVOKE<boolean>("scan_large_files", { onMessage }, options),
 	cancelLargeScan: (options?: InvokeOptions) => __TAURI_INVOKE<boolean>("cancel_large_scan", undefined, options),
+	/** Nearby networks as last scanned, without scanning. */
+	wifiView: (options?: InvokeOptions) => __TAURI_INVOKE<WifiView_Serialize>("wifi_view", undefined, options),
+	/**
+	 * Scan for nearby networks and return the updated view. At most one scan runs per 15 s;
+	 * asking sooner returns the current view. Takes a few seconds.
+	 */
+	wifiScan: (options?: InvokeOptions) => __TAURI_INVOKE<WifiView_Serialize>("wifi_scan", undefined, options),
+	/** This PC's own Wi-Fi connection, without scanning. */
+	wifiLink: (options?: InvokeOptions) => __TAURI_INVOKE<WifiLinkState_Serialize>("wifi_link", undefined, options),
+	/**
+	 * Open Windows' Location privacy settings, where the user can let apps see nearby Wi-Fi.
+	 * `false` if it couldn't be opened (the page then says where to find it).
+	 */
+	wifiOpenLocationSettings: (options?: InvokeOptions) => __TAURI_INVOKE<boolean>("wifi_open_location_settings", undefined, options),
+	/**
+	 * One ICMP echo request for the Traffic tab, to the default gateway or to the host the user
+	 * set in Settings (internet latency, off by default). Echo requests only: nothing is captured
+	 * or inspected. Waits up to 2 s for the reply.
+	 */
+	netPing: (target: PingTarget, options?: InvokeOptions) => __TAURI_INVOKE<PingResult>("net_ping", { target }, options),
 };
 
 /** Built-in Tauri events */
@@ -191,6 +211,45 @@ export const tauriEvents = {
 };
 
 /* Types */
+/**  One access point (BSSID) heard in a scan. */
+export type AccessPoint = AccessPoint_Serialize | AccessPoint_Deserialize;
+
+/**  One access point (BSSID) heard in a scan. */
+export type AccessPoint_Deserialize = {
+	/**  Lower-case `aa:bb:cc:dd:ee:ff`; `None` when the OS hides it. */
+	bssid?: string | null,
+	/**  As broadcast: lossy UTF-8 with control characters removed. Empty when hidden. */
+	ssid: string,
+	hidden: boolean,
+	signal: WifiSignal_Deserialize,
+	frequencyMhz?: number | null,
+	band?: WifiBand | null,
+	channel?: number | null,
+	widthMhz?: number | null,
+	security: WifiSecurity,
+	standard?: WifiStandard | null,
+	/**  This PC is connected through it. */
+	connected: boolean,
+};
+
+/**  One access point (BSSID) heard in a scan. */
+export type AccessPoint_Serialize = {
+	/**  Lower-case `aa:bb:cc:dd:ee:ff`; `None` when the OS hides it. */
+	bssid: string | null,
+	/**  As broadcast: lossy UTF-8 with control characters removed. Empty when hidden. */
+	ssid: string,
+	hidden: boolean,
+	signal: WifiSignal_Serialize,
+	frequencyMhz: number | null,
+	band: WifiBand | null,
+	channel: number | null,
+	widthMhz: number | null,
+	security: WifiSecurity,
+	standard: WifiStandard | null,
+	/**  This PC is connected through it. */
+	connected: boolean,
+};
+
 export type ActionKind = "automatic" | "confirm" | "manual";
 
 /**
@@ -1222,6 +1281,24 @@ export type PackageFacts = {
 	files: number,
 };
 
+/**  One echo request's outcome. */
+export type PingResult = 
+/**  `address`: the IPv4 address that answered; `ms`: the round-trip time. */
+{ kind: "reply"; address: string; ms: number | null } | 
+/**  No answer within the time limit. */
+{ kind: "lost"; address: string } | 
+/**  This PC has no default route, so there is no gateway to ping. */
+{ kind: "noGateway" } | 
+/**  The host isn't an address or a valid name, or the name didn't resolve. */
+{ kind: "badHost"; reason: string } | { kind: "notSupported"; reason: string } | { kind: "failed"; reason: string };
+
+/**  What the Traffic tab pings. Echo requests only: no packets are captured or inspected. */
+export type PingTarget = 
+/**  This PC's default gateway, usually the Wi-Fi router. */
+{ kind: "gateway" } | 
+/**  A host the user can see and change in Settings (internet latency, off by default). */
+{ kind: "host"; host: string };
+
 export type PowerSource = "ac" | "battery" | "unknown";
 
 /**  What the main app is allowed to do. It never runs elevated (H2). */
@@ -1585,6 +1662,13 @@ export type SearchOutcome_Serialize = { kind: "done"; search: DriverSearch_Seria
 
 export type Severity = "info" | "low" | "medium" | "high" | "critical";
 
+/**  The four bands of the signal model; each has its own colour token and a text label. */
+export type SignalQuality = "weak" | "fair" | "good" | "excellent";
+
+export type SignalTrend = "improving" | "steady" | "weakening" | 
+/**  Too few scans to tell. */
+"unknown";
+
 export type SizeSource = 
 /**  FixPoint added up the files in the app's folder. */
 "measured" | 
@@ -1612,6 +1696,45 @@ export type StorageReading = {
 	mount: string,
 	totalBytes: number | null,
 	availableBytes: number | null,
+};
+
+/**  An access point as the radar tracks it across scans. */
+export type TrackedAp = TrackedAp_Serialize | TrackedAp_Deserialize;
+
+/**  An access point as the radar tracks it across scans. */
+export type TrackedAp_Deserialize = {
+	/**  The BSSID, or a stand-in when the OS hides it. */
+	key: string,
+	ap: AccessPoint_Deserialize,
+	/**  0–360 from a hash of `key`: stable between scans. Not a direction. */
+	angle: number | null,
+	firstSeenMs: number | null,
+	lastSeenMs: number | null,
+	/**  Appeared in the last 10 s (never on the first scan). */
+	isNew: boolean,
+	/**  Missing from the last 2 or more scans. */
+	gone: boolean,
+	trend: SignalTrend,
+	/**  Signal level for up to the last 20 scans, oldest first; `None` where it wasn't heard. */
+	history: (number | null)[],
+};
+
+/**  An access point as the radar tracks it across scans. */
+export type TrackedAp_Serialize = {
+	/**  The BSSID, or a stand-in when the OS hides it. */
+	key: string,
+	ap: AccessPoint_Serialize,
+	/**  0–360 from a hash of `key`: stable between scans. Not a direction. */
+	angle: number | null,
+	firstSeenMs: number | null,
+	lastSeenMs: number | null,
+	/**  Appeared in the last 10 s (never on the first scan). */
+	isNew: boolean,
+	/**  Missing from the last 2 or more scans. */
+	gone: boolean,
+	trend: SignalTrend,
+	/**  Signal level for up to the last 20 scans, oldest first; `None` where it wasn't heard. */
+	history: (number | null)[],
 };
 
 /**  Whether foreground tracking can work in this session. */
@@ -1744,6 +1867,157 @@ export type UserFolder = "downloads" | "desktop" | "videos" | "documents";
 export type VerificationSpec = {
 	diagnosticId: string,
 	expectation: string,
+};
+
+export type WifiBand = "ghz24" | "ghz5" | "ghz6";
+
+/**  This PC's own connection. */
+export type WifiLink = WifiLink_Serialize | WifiLink_Deserialize;
+
+/**  This PC's own Wi-Fi connection. */
+export type WifiLinkState = WifiLinkState_Serialize | WifiLinkState_Deserialize;
+
+/**  This PC's own Wi-Fi connection. */
+export type WifiLinkState_Deserialize = { kind: "connected"; link: WifiLink_Deserialize } | { kind: "disconnected" } | { kind: "problem"; problem: WifiProblem };
+
+/**  This PC's own Wi-Fi connection. */
+export type WifiLinkState_Serialize = { kind: "connected"; link: WifiLink_Serialize } | { kind: "disconnected" } | { kind: "problem"; problem: WifiProblem };
+
+/**  This PC's own connection. */
+export type WifiLink_Deserialize = {
+	adapter: string,
+	ssid: string,
+	hidden: boolean,
+	bssid?: string | null,
+	signal?: WifiSignal_Deserialize | null,
+	frequencyMhz?: number | null,
+	band?: WifiBand | null,
+	channel?: number | null,
+	widthMhz?: number | null,
+	security?: WifiSecurity | null,
+	/**  e.g. "CCMP". */
+	cipher?: string | null,
+	standard?: WifiStandard | null,
+	/**  The radio's negotiated rate, not internet speed. */
+	rxMbps?: number | null,
+	txMbps?: number | null,
+};
+
+/**  This PC's own connection. */
+export type WifiLink_Serialize = {
+	adapter: string,
+	ssid: string,
+	hidden: boolean,
+	bssid: string | null,
+	signal: WifiSignal_Serialize | null,
+	frequencyMhz: number | null,
+	band: WifiBand | null,
+	channel: number | null,
+	widthMhz: number | null,
+	security: WifiSecurity | null,
+	/**  e.g. "CCMP". */
+	cipher: string | null,
+	standard: WifiStandard | null,
+	/**  The radio's negotiated rate, not internet speed. */
+	rxMbps: number | null,
+	txMbps: number | null,
+};
+
+/**  Access points that share a name (mesh or dual-band routers). A hidden one is its own network. */
+export type WifiNetwork = WifiNetwork_Serialize | WifiNetwork_Deserialize;
+
+/**  Access points that share a name (mesh or dual-band routers). A hidden one is its own network. */
+export type WifiNetwork_Deserialize = {
+	key: string,
+	ssid: string,
+	hidden: boolean,
+	/**  Strongest first. */
+	aps: TrackedAp_Deserialize[],
+};
+
+/**  Access points that share a name (mesh or dual-band routers). A hidden one is its own network. */
+export type WifiNetwork_Serialize = {
+	key: string,
+	ssid: string,
+	hidden: boolean,
+	/**  Strongest first. */
+	aps: TrackedAp_Serialize[],
+};
+
+/**  Why there is no list of nearby networks. */
+export type WifiProblem = { kind: "noAdapter" } | { kind: "radioOff" } | 
+/**
+ *  The OS hides nearby networks until Location access is on. `settings`: FixPoint can open
+ *  the right settings page.
+ */
+{ kind: "locationRequired"; settings: boolean } | { kind: "notSupported"; reason: string } | { kind: "failed"; reason: string };
+
+/**  How a network protects its traffic, as it advertises it. */
+export type WifiSecurity = "open" | 
+/**  Open but encrypted (Opportunistic Wireless Encryption, "Enhanced Open"). */
+"owe" | "wep" | "wpaPersonal" | "wpa2Personal" | 
+/**  WPA3-Personal (SAE). */
+"wpa3Personal" | 
+/**  WPA2/WPA3 transition mode: both are accepted. */
+"wpa2Wpa3Personal" | 
+/**  802.1X: a username or certificate, usually at work or school. */
+"enterprise" | "unknown";
+
+export type WifiSignal = WifiSignal_Serialize | WifiSignal_Deserialize;
+
+export type WifiSignal_Deserialize = {
+	/**  Received signal strength, when the OS reports it. */
+	dbm?: number | null,
+	/**  0–100. */
+	percent: number | null,
+	/**  `percent` is the OS's own figure rather than computed from dBm. */
+	reported: boolean,
+	quality: SignalQuality,
+};
+
+export type WifiSignal_Serialize = {
+	/**  Received signal strength, when the OS reports it. */
+	dbm: number | null,
+	/**  0–100. */
+	percent: number | null,
+	/**  `percent` is the OS's own figure rather than computed from dBm. */
+	reported: boolean,
+	quality: SignalQuality,
+};
+
+export type WifiStandard = 
+/**  802.11a/b/g. */
+"legacy" | "wifi4" | "wifi5" | "wifi6" | "wifi6e" | "wifi7";
+
+/**  Everything the Wi-Fi Radar page shows about nearby networks. */
+export type WifiView = WifiView_Serialize | WifiView_Deserialize;
+
+/**  Everything the Wi-Fi Radar page shows about nearby networks. */
+export type WifiView_Deserialize = {
+	adapter?: string | null,
+	/**  Strongest first. */
+	networks: WifiNetwork_Deserialize[],
+	problem?: WifiProblem | null,
+	namesHidden: boolean,
+	note?: string | null,
+	scannedMs?: number | null,
+	/**  When the next scan will really run; asking sooner returns this view (Windows throttles scans). */
+	nextScanMs?: number | null,
+	scans: number,
+};
+
+/**  Everything the Wi-Fi Radar page shows about nearby networks. */
+export type WifiView_Serialize = {
+	adapter: string | null,
+	/**  Strongest first. */
+	networks: WifiNetwork_Serialize[],
+	problem: WifiProblem | null,
+	namesHidden: boolean,
+	note: string | null,
+	scannedMs: number | null,
+	/**  When the next scan will really run; asking sooner returns this view (Windows throttles scans). */
+	nextScanMs: number | null,
+	scans: number,
 };
 
 /* Tauri Specta runtime */

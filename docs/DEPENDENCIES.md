@@ -17,6 +17,8 @@ Sizes for UI packages are approximate gzip contributions to the shipped JS; the 
 | @radix-ui/react-switch | ≈ 2 KB | MIT | Settings and redaction toggles. |
 | @radix-ui/react-progress | ≈ 1 KB | MIT | `ProgressRow` with correct progressbar semantics. |
 | lucide-react | ≈ 0.3 KB per icon | ISC | Icons, named imports only so only used icons ship. |
+| three 0.187 | ≈ 150 KB | MIT | The Wi-Fi Radar's 3D view (spec §3). Only in the lazy 3D chunk (192 KB gzip with R3F, budget 220 KB), loaded when the 3D radar shows. Named imports; R3F is told about `Group`, `Mesh` and `Sprite` only, so the rest of three.js is tree-shaken. |
+| @react-three/fiber 9.8 | ≈ 40 KB | MIT | React renderer for three.js (spec §3). Used through `createRoot` rather than `Canvas`, which would register (and ship) all of three.js. Brings its-fine, suspend-react, react-use-measure, scheduler, use-sync-external-store, buffer, base64-js, @babel/runtime (MIT) and ieee754 (BSD-3-Clause). No drei, no postprocessing. |
 
 ## Shipped in the app — Rust
 
@@ -47,6 +49,8 @@ No new crates in M7. `fp-drivers` uses `fp-model` and, on Windows, the `windows`
 
 Cleanup & Unused Apps adds no crates. `fp-platform` turns on two more features of the `windows` 0.62 crate it already uses: `ApplicationModel` and `Management_Deployment` (WinRT `PackageManager`, to list and remove the current user's Store apps). Other Windows APIs are declared directly: `RegEnumKeyExW` / `RegGetValueW` (Uninstall keys, UserAssist), `SHGetKnownFolderPath`, `SHFileOperationW` (Recycle Bin), `SHQueryRecycleBinW` / `SHEmptyRecycleBinW`, `SHOpenFolderAndSelectItems`, `GetDiskFreeSpaceExW`; in the helper, job objects (`CreateJobObjectW`, `AssignProcessToJobObject`, `SetInformationJobObject`, `QueryInformationJobObject`) and `CreateToolhelp32Snapshot` / `ResumeThread` to wait for an uninstaller and its children, and `cleanmgr.exe` (System32) for temporary files.
 
+Wi-Fi Radar step A adds no crates and no npm packages. `fp-platform` turns on two more features of the `windows` 0.62 crate: `Foundation` and `System` (WinRT `Launcher.LaunchUriAsync`, to open the fixed `ms-settings:privacy-location` page). The WLAN API is declared by hand in `windows/wlan.rs` and loaded from `System32` on first use. Linux reads NetworkManager through `nmcli` on the exec allowlist rather than a D-Bus crate (the CI Linux job has no libdbus, and the project policy is no D-Bus linking); macOS reads `system_profiler SPAirPortDataType` rather than CoreWLAN bindings. The 3D radar (step C) will add `three` and `@react-three/fiber` in a lazily loaded chunk; their size goes in SIZE_REPORT.md then.
+
 M8 adds no crates to the Windows or Linux app. On Linux `systemctl`, and on macOS `sysctl`, `pmset`, `ioreg` and `system_profiler`, are run through the fixed allowlist in `fp-platform/src/exec.rs` (see SECURITY.md) rather than linking D-Bus, IOKit or plist crates.
 
 ## Build and test only (not shipped)
@@ -61,7 +65,7 @@ M8 adds no crates to the Windows or Linux app. On Linux `systemctl`, and on macO
 | eslint 10, @eslint/js, typescript-eslint, eslint-plugin-react-hooks, globals | MIT | Linting. |
 | vitest 5, @testing-library/react, @testing-library/dom, @testing-library/user-event | MIT | Unit and component tests (spec §3). |
 | happy-dom 21 | MIT | DOM for Vitest. Chosen over jsdom 31, which needs Node ≥ 22.22. |
-| @types/react, @types/react-dom, @types/node | MIT | Type definitions. |
+| @types/react, @types/react-dom, @types/node, @types/three | MIT | Type definitions. |
 | @playwright/test 1.65 | Apache-2.0 | Smoke test and keyboard walk-through in Chromium against the mocked backend (§11). The browser is downloaded in CI only. |
 | @axe-core/playwright 4.14 (pulls in axe-core) | MPL-2.0 | WCAG 2.2 AA audit of every page in both themes (M8). |
 | cargo-deny (CI action) | MIT / Apache-2.0 | Advisories, licences, bans and sources for every Rust crate (`deny.toml`). |

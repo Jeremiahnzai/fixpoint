@@ -2109,7 +2109,8 @@ export type WifiView_Deserialize = {
 	scannedMs?: number | null,
 	/**  When the next scan will really run; asking sooner returns this view (Windows throttles scans). */
 	nextScanMs?: number | null,
-	scans: number,	/**  The Channels tab: how crowded each channel is here, and advice about this PC's own. */
+	scans: number,
+	/**  The Channels tab: how crowded each channel is here, and advice about this PC's own. */
 	channels: ChannelSurvey_Deserialize,
 };
 
@@ -2124,7 +2125,8 @@ export type WifiView_Serialize = {
 	scannedMs: number | null,
 	/**  When the next scan will really run; asking sooner returns this view (Windows throttles scans). */
 	nextScanMs: number | null,
-	scans: number,	/**  The Channels tab: how crowded each channel is here, and advice about this PC's own. */
+	scans: number,
+	/**  The Channels tab: how crowded each channel is here, and advice about this PC's own. */
 	channels: ChannelSurvey_Serialize,
 };
 

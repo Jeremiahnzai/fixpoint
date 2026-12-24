@@ -72,6 +72,11 @@ for (const scheme of ["light", "dark"] as const) {
         await expect(page.getByRole("img", { name: /^Throughput over the last 2 minutes\. Now / })).toBeVisible();
         await expect(page.getByRole("img", { name: /^Latency over the last 2 minutes\. Router: average / })).toBeVisible();
         await audit(page, `Wi-Fi Radar, Traffic (${scheme})`);
+        // Channels: the spectrum by band with its strip and the advice card, all from the last scan.
+        await page.getByRole("tab", { name: "Channels" }).click();
+        await expect(page.getByRole("region", { name: "5 GHz channels" })).toBeVisible();
+        await expect(page.getByRole("heading", { name: /^Channel 36 is clear here/ })).toBeVisible();
+        await audit(page, `Wi-Fi Radar, Channels (${scheme})`);
       }
     }
   });

@@ -62,7 +62,8 @@ pub use usage::{
     RETENTION_CHOICES,
 };
 pub use wifi::{
-    AccessPoint, PingResult, PingTarget, SignalQuality, SignalTrend, TrackedAp, WifiBand, WifiLink, WifiLinkState,
+    AccessPoint, ApChannel, BandSurvey, ChannelAdvice, ChannelLoad, ChannelSpan, ChannelSurvey, Congestion, OtherBand,
+    PingResult, PingTarget, SignalQuality, SignalTrend, TrackedAp, WifiBand, WifiLink, WifiLinkState,
     WifiNetwork, WifiProblem, WifiScan,
     WifiSecurity, WifiSignal, WifiStandard, WifiView,
 };

@@ -104,16 +104,15 @@ describe("SignalTab", () => {
 });
 
 describe("Signal tab on the page", () => {
-  it("sits under the radar beside Traffic, with Channels marked Soon, and shows even when Location hides nearby networks", async () => {
+  it("sits under the radar beside Traffic and Channels, and shows even when Location hides nearby networks", async () => {
     view = mockView({ networks: [], problem: { kind: "locationRequired", settings: true } });
     render(<WifiPage />);
     const tabs = await screen.findByRole("tablist", { name: "Connection views" });
     expect(within(tabs).getByRole("tab", { name: "Signal", selected: true })).toBeTruthy();
     const traffic = within(tabs).getByRole("tab", { name: "Traffic" });
     expect((traffic as HTMLButtonElement).disabled).toBe(false);
-    const channels = within(tabs).getByRole("tab", { name: /Channels/ });
-    expect(channels.textContent).toContain("Soon");
-    expect((channels as HTMLButtonElement).disabled).toBe(true);
+    const channels = within(tabs).getByRole("tab", { name: "Channels" });
+    expect((channels as HTMLButtonElement).disabled).toBe(false);
     // The first connection reading arrives and is charted.
     await screen.findByText("Now");
     expect(useWifi.getState().samples).toHaveLength(1);

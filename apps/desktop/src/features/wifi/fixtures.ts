@@ -1,4 +1,5 @@
 import type { SignalQuality, TrackedAp, WifiBand, WifiLink, WifiNetwork, WifiSecurity, WifiStandard, WifiView } from "../../lib/bindings";
+import { surveyOf } from "./mockChannels";
 
 /**
  * Made-up networks for tests and for `?mock=wifi` in dev builds (shown under a MOCK DATA
@@ -88,16 +89,19 @@ export function mockNetworks(): WifiNetwork[] {
   ];
 }
 
+/** The channel survey follows the networks given, unless one is given too. */
 export function mockView(over: Partial<WifiView> = {}): WifiView {
+  const networks = over.networks ?? mockNetworks();
   return {
     adapter: "Wi-Fi 6E AX211 (mock)",
-    networks: mockNetworks(),
+    networks,
     problem: null,
     namesHidden: false,
     note: null,
     scannedMs: MOCK_NOW - 3_000,
     nextScanMs: MOCK_NOW + 12_000,
     scans: 6,
+    channels: surveyOf(networks),
     ...over,
   };
 }

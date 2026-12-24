@@ -275,6 +275,15 @@ export type Advice = { kind: "noAction" } |
 /**  Nothing failed that FixPoint can see; a short manual check settles it. */
 { kind: "followGuidedCheck" };
 
+/**  Where an access point sits on the spectrum (the key is the tracked access point's). */
+export type ApChannel = {
+	key: string,
+	band: WifiBand,
+	span: ChannelSpan,
+	/**  This PC's access point, or another network its router broadcasts (guest, the other band). */
+	ownRouter: boolean,
+};
+
 /**  Where an app's icon comes from. */
 export type AppIconSource = 
 /**  A program or icon file; the UI asks for it with `app_icon` while the row is visible. */
@@ -338,6 +347,12 @@ export type AppUsage = {
 export type Availability<T> = { kind: "value"; data: T } | { kind: "notSupported"; data: {
 	reason: string,
 } } | { kind: "permissionRequired" } | { kind: "error"; data: string };
+
+/**  One band's channels, lowest frequency first. */
+export type BandSurvey = {
+	band: WifiBand,
+	channels: ChannelLoad[],
+};
 
 export type BatteryHealth = BatteryHealth_Serialize | BatteryHealth_Deserialize;
 
@@ -414,6 +429,85 @@ export type CategoryResult = {
 /**  A category's grade, or why it has none. */
 export type CategoryStatus = { kind: "graded"; grade: Grade; reasons: string[] } | { kind: "notChecked"; reason: string };
 
+/**  What the scan says about this PC's own channel. Advice only: FixPoint never changes a router. */
+export type ChannelAdvice = ChannelAdvice_Serialize | ChannelAdvice_Deserialize;
+
+/**  What the scan says about this PC's own channel. Advice only: FixPoint never changes a router. */
+export type ChannelAdvice_Deserialize = {
+	band: WifiBand,
+	/**  The primary channel the router uses. */
+	channel: number,
+	widthMhz?: number | null,
+	span: ChannelSpan,
+	score: number | null,
+	congestion: Congestion,
+	/**  Nearby networks that overlap it. */
+	overlapping: number,
+	/**  Clearly quieter choices of the same width, quietest first (at most 2). */
+	quieter: ChannelSpan[],
+	/**  Set when the 2.4 GHz channel is busy and the router also broadcasts on 5 or 6 GHz. */
+	otherBand?: OtherBand | null,
+};
+
+/**  What the scan says about this PC's own channel. Advice only: FixPoint never changes a router. */
+export type ChannelAdvice_Serialize = {
+	band: WifiBand,
+	/**  The primary channel the router uses. */
+	channel: number,
+	widthMhz: number | null,
+	span: ChannelSpan,
+	score: number | null,
+	congestion: Congestion,
+	/**  Nearby networks that overlap it. */
+	overlapping: number,
+	/**  Clearly quieter choices of the same width, quietest first (at most 2). */
+	quieter: ChannelSpan[],
+	/**  Set when the 2.4 GHz channel is busy and the router also broadcasts on 5 or 6 GHz. */
+	otherBand: OtherBand | null,
+};
+
+/**  One 20 MHz channel's load from the networks heard on it or overlapping it. */
+export type ChannelLoad = {
+	channel: number,
+	centerMhz: number,
+	/**  Signal-weighted sum: a strong network right on the channel counts 1. */
+	score: number | null,
+	congestion: Congestion,
+	/**  Networks on it or overlapping it, other than this PC's own router's. */
+	networks: number,
+};
+
+/**  The 20 MHz channels a transmission covers, first to last, and its edges in MHz. */
+export type ChannelSpan = {
+	first: number,
+	last: number,
+	lowMhz: number,
+	highMhz: number,
+};
+
+/**  Channel intelligence from the last scan. Only networks this PC can hear count. */
+export type ChannelSurvey = ChannelSurvey_Serialize | ChannelSurvey_Deserialize;
+
+/**  Channel intelligence from the last scan. Only networks this PC can hear count. */
+export type ChannelSurvey_Deserialize = {
+	/**  2.4, 5 and 6 GHz, always all three. */
+	bands: BandSurvey[],
+	/**  Access points still heard whose band and channel are known. */
+	placed: ApChannel[],
+	/**  `None` when not connected, or this PC's access point isn't in the scan. */
+	own?: ChannelAdvice_Deserialize | null,
+};
+
+/**  Channel intelligence from the last scan. Only networks this PC can hear count. */
+export type ChannelSurvey_Serialize = {
+	/**  2.4, 5 and 6 GHz, always all three. */
+	bands: BandSurvey[],
+	/**  Access points still heard whose band and channel are known. */
+	placed: ApChannel[],
+	/**  `None` when not connected, or this PC's access point isn't in the scan. */
+	own: ChannelAdvice_Serialize | null,
+};
+
 /**  A precondition that must hold before a plan may run. */
 export type Check = {
 	id: string,
@@ -468,6 +562,9 @@ export type CleanResult_Serialize = {
 };
 
 export type CleanState = "waiting" | "running" | "done" | "failed" | "skipped";
+
+/**  How busy a channel is with other networks, as this PC hears them. */
+export type Congestion = "clear" | "busy" | "crowded";
 
 /**  One device, as shown in the Drivers & Devices tree. */
 export type Device = Device_Serialize | Device_Deserialize;
@@ -1263,6 +1360,13 @@ export type NodeStatus = { kind: "ok"; detail: string } | { kind: "failed"; deta
 
 export type Os = "windows" | "linux" | "macos" | "other";
 
+/**  The same router on another band (it broadcasts this name, or has a near-identical address). */
+export type OtherBand = {
+	band: WifiBand,
+	ssid: string,
+	hidden: boolean,
+};
+
 /**
  *  Honest outcome labels (§6.4). `VerifiedFixed` is only reachable through verification;
  *  that rule is enforced in `fp-repair` (M6).
@@ -2003,7 +2107,8 @@ export type WifiView_Deserialize = {
 	scannedMs?: number | null,
 	/**  When the next scan will really run; asking sooner returns this view (Windows throttles scans). */
 	nextScanMs?: number | null,
-	scans: number,
+	scans: number,	/**  The Channels tab: how crowded each channel is here, and advice about this PC's own. */
+	channels: ChannelSurvey_Deserialize,
 };
 
 /**  Everything the Wi-Fi Radar page shows about nearby networks. */
@@ -2017,7 +2122,8 @@ export type WifiView_Serialize = {
 	scannedMs: number | null,
 	/**  When the next scan will really run; asking sooner returns this view (Windows throttles scans). */
 	nextScanMs: number | null,
-	scans: number,
+	scans: number,	/**  The Channels tab: how crowded each channel is here, and advice about this PC's own. */
+	channels: ChannelSurvey_Serialize,
 };
 
 /* Tauri Specta runtime */

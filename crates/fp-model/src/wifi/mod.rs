@@ -234,6 +234,99 @@ pub struct WifiView {
     /// When the next scan will really run; asking sooner returns this view (Windows throttles scans).
     pub next_scan_ms: Option<f64>,
     pub scans: u32,
+    /// The Channels tab: how crowded each channel is here, and advice about this PC's own.
+    pub channels: ChannelSurvey,
+}
+
+/// How busy a channel is with other networks, as this PC hears them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub enum Congestion {
+    Clear,
+    Busy,
+    Crowded,
+}
+
+/// The 20 MHz channels a transmission covers, first to last, and its edges in MHz.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct ChannelSpan {
+    pub first: u32,
+    pub last: u32,
+    pub low_mhz: u32,
+    pub high_mhz: u32,
+}
+
+/// One 20 MHz channel's load from the networks heard on it or overlapping it.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct ChannelLoad {
+    pub channel: u32,
+    pub center_mhz: u32,
+    /// Signal-weighted sum: a strong network right on the channel counts 1.
+    pub score: f64,
+    pub congestion: Congestion,
+    /// Networks on it or overlapping it, other than this PC's own router's.
+    pub networks: u32,
+}
+
+/// One band's channels, lowest frequency first.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct BandSurvey {
+    pub band: WifiBand,
+    pub channels: Vec<ChannelLoad>,
+}
+
+/// Where an access point sits on the spectrum (the key is the tracked access point's).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct ApChannel {
+    pub key: String,
+    pub band: WifiBand,
+    pub span: ChannelSpan,
+    /// This PC's access point, or another network its router broadcasts (guest, the other band).
+    pub own_router: bool,
+}
+
+/// The same router on another band (it broadcasts this name, or has a near-identical address).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct OtherBand {
+    pub band: WifiBand,
+    pub ssid: String,
+    pub hidden: bool,
+}
+
+/// What the scan says about this PC's own channel. Advice only: FixPoint never changes a router.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct ChannelAdvice {
+    pub band: WifiBand,
+    /// The primary channel the router uses.
+    pub channel: u32,
+    pub width_mhz: Option<u32>,
+    pub span: ChannelSpan,
+    pub score: f64,
+    pub congestion: Congestion,
+    /// Nearby networks that overlap it.
+    pub overlapping: u32,
+    /// Clearly quieter choices of the same width, quietest first (at most 2).
+    pub quieter: Vec<ChannelSpan>,
+    /// Set when the 2.4 GHz channel is busy and the router also broadcasts on 5 or 6 GHz.
+    pub other_band: Option<OtherBand>,
+}
+
+/// Channel intelligence from the last scan. Only networks this PC can hear count.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct ChannelSurvey {
+    /// 2.4, 5 and 6 GHz, always all three.
+    pub bands: Vec<BandSurvey>,
+    /// Access points still heard whose band and channel are known.
+    pub placed: Vec<ApChannel>,
+    /// `None` when not connected, or this PC's access point isn't in the scan.
+    pub own: Option<ChannelAdvice>,
 }
 
 /// This PC's own Wi-Fi connection.

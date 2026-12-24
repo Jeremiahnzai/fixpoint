@@ -2,6 +2,10 @@
 
 Budgets from spec §8. CI fails if the installer or the initial JS bundle goes over budget.
 
+## Wi-Fi Radar channels (step F, 2026-12-24)
+
+Built locally, measured with `scripts/check-bundle.mjs` against the step E commit built the same way: initial JS unchanged at 104.1 KB gzip; initial CSS 16.2 KB (was 15.6: the tab's styles); Wi-Fi page chunk 26.9 KB (was 22.8); 3D chunk unchanged (192.8 KB). The tab samples nothing: it redraws only when a scan lands (every 15–60 s, or never with auto-scan off), plus hover and focus. Not yet measured in the installed app.
+
 ## Wi-Fi Radar traffic (step E, 2026-12-16)
 
 Initial JS 104.1 KB gzip (+0.1 KB: the internet-latency setting); Wi-Fi page chunk 22.7 KB (was 18.8); 3D chunk unchanged (192.8 KB). Windows x64 installer 2.23 MB (CI run for ac9d19e).

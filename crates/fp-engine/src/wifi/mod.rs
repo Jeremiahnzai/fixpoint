@@ -2,6 +2,8 @@
 //! heard, whether it's gone, its signal trend, and a stable angle for the radar. Access points
 //! that share a name are grouped into one network.
 
+pub mod channels;
+
 use std::collections::{HashMap, HashSet, VecDeque};
 
 use fp_model::{AccessPoint, SignalTrend, TrackedAp, WifiNetwork, WifiProblem, WifiScan, WifiView};
@@ -202,6 +204,7 @@ impl WifiTracker {
         }
         let best = |g: &WifiNetwork| g.aps.first().map_or((true, 0.0), rank);
         groups.sort_by(|a, b| best(a).partial_cmp(&best(b)).unwrap_or(std::cmp::Ordering::Equal).then_with(|| a.key.cmp(&b.key)));
+        let channels = channels::survey(&groups);
         WifiView {
             adapter: self.adapter.clone(),
             networks: groups,
@@ -211,6 +214,7 @@ impl WifiTracker {
             scanned_ms: self.scanned_ms,
             next_scan_ms: self.scanned_ms.map(|t| t + MIN_SCAN_GAP_MS),
             scans: self.scans,
+            channels,
         }
     }
 }

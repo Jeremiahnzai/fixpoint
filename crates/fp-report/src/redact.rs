@@ -294,7 +294,7 @@ mod tests {
     #[test]
     fn switching_redaction_off_keeps_values() {
         let secrets = Secrets { host_name: Some("DESKTOP-ABC1".into()), user_name: Some("sam".into()) };
-        let off = Redaction { names: false, serials: false, paths: false, network: false };
+        let off = Redaction { names: false, serials: false, paths: false, network: false, nearby_wifi: false };
         let text = r"DESKTOP-ABC1 C:\Users\sam\x 10.0.0.1 PCI\VEN_8086&DEV_9DF0";
         assert_eq!(Redactor::new(off, &secrets).apply(text), text);
         assert_eq!(

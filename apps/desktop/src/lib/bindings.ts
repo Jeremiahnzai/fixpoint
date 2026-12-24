@@ -1535,8 +1535,10 @@ export type Redaction = {
 	serials: boolean,
 	/**  File and folder paths. */
 	paths: boolean,
-	/**  Network adapter names, IP and MAC addresses. */
+	/**  Network adapter names, Wi-Fi network names, IP and MAC addresses. */
 	network: boolean,
+	/**  Nearby Wi-Fi networks (other people's): left out of the report altogether. */
+	nearbyWifi: boolean,
 };
 
 /**  How a run ended. `Completed` always carries an outcome that came from verification. */

@@ -175,13 +175,15 @@ pub struct Redaction {
     pub serials: bool,
     /// File and folder paths.
     pub paths: bool,
-    /// Network adapter names, IP and MAC addresses.
+    /// Network adapter names, Wi-Fi network names, IP and MAC addresses.
     pub network: bool,
+    /// Nearby Wi-Fi networks (other people's): left out of the report altogether.
+    pub nearby_wifi: bool,
 }
 
 impl Default for Redaction {
     fn default() -> Self {
-        Self { names: true, serials: true, paths: true, network: true }
+        Self { names: true, serials: true, paths: true, network: true, nearby_wifi: true }
     }
 }
 

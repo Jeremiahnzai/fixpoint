@@ -6,11 +6,12 @@
 //! only while the page is visible and the window focused.
 
 use std::sync::{Arc, Mutex};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use fp_engine::wifi::WifiTracker;
 use fp_model::{PingResult, PingTarget, WifiLinkState, WifiView};
 use fp_platform::{Pinger, Platform, WifiProbe};
+use fp_report::{Aged, WifiInput};
 use tauri::{AppHandle, Manager, State};
 
 use crate::cleanup_cmds::lock;
@@ -25,6 +26,8 @@ pub struct Wifi {
     /// One for the gateway and one for the internet host, so neither waits for the other.
     gateway_pinger: Mutex<Pinger>,
     host_pinger: Mutex<Pinger>,
+    /// The last reading of this PC's connection and when it was taken, for the report.
+    last_link: Mutex<Option<(WifiLinkState, f64)>>,
 }
 
 impl Wifi {
@@ -35,8 +38,24 @@ impl Wifi {
             tracker: Mutex::new(WifiTracker::new()),
             gateway_pinger: Mutex::new(Pinger::new()),
             host_pinger: Mutex::new(Pinger::new()),
+            last_link: Mutex::new(None),
             platform,
         }
+    }
+
+    /// What the report's Wi-Fi section is built from: the last readings, never a new one.
+    pub fn report_input(&self) -> WifiInput {
+        let now = now_ms();
+        let age = |t: f64| Duration::from_secs_f64(((now - t) / 1000.0).max(0.0)).as_secs();
+        let link = lock(&self.last_link).clone().map(|(value, at)| Aged { value, age_s: age(at) });
+        let view = lock(&self.tracker).view(now);
+        let view = if view.scans > 0 || view.problem.is_some() {
+            let at = view.scanned_ms.unwrap_or(now);
+            Some(Aged { value: view, age_s: age(at) })
+        } else {
+            None
+        };
+        WifiInput { link, view }
     }
 }
 
@@ -82,11 +101,13 @@ pub async fn wifi_link(app: AppHandle) -> WifiLinkState {
     tauri::async_runtime::spawn_blocking(move || {
         let state = app.state::<AppState>();
         let result = lock(&state.wifi.linker).link();
-        match result {
+        let link = match result {
             Ok(Some(link)) => WifiLinkState::Connected { link },
             Ok(None) => WifiLinkState::Disconnected,
             Err(problem) => WifiLinkState::Problem { problem },
-        }
+        };
+        *lock(&state.wifi.last_link) = Some((link.clone(), now_ms()));
+        link
     })
     .await
     .unwrap_or(WifiLinkState::Disconnected)

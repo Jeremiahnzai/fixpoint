@@ -4,7 +4,18 @@ Budgets from spec §8. CI fails if the installer or the initial JS bundle goes o
 
 ## Wi-Fi Radar channels (step F, 2026-12-24)
 
-Built locally, measured with `scripts/check-bundle.mjs` against the step E commit built the same way: initial JS unchanged at 104.1 KB gzip; initial CSS 16.2 KB (was 15.6: the tab's styles); Wi-Fi page chunk 26.9 KB (was 22.8); 3D chunk unchanged (192.8 KB). The tab samples nothing: it redraws only when a scan lands (every 15–60 s, or never with auto-scan off), plus hover and focus. Not yet measured in the installed app.
+Built locally, measured with `scripts/check-bundle.mjs` against the step E commit built the same way: initial JS unchanged at 104.1 KB gzip; initial CSS 16.2 KB (was 15.6: the tab's styles); Wi-Fi page chunk 26.9 KB (was 22.8); 3D chunk unchanged (192.8 KB). The tab samples nothing: it redraws only when a scan lands (every 15–60 s, or never with auto-scan off), plus hover and focus.
+
+Measured on 2026-12-26 with the installed CI build (run for 4b635a3) on the same PC (8 logical cores, Intel UHD 620): real connection, the scans heard 2 to 4 access points, all on 2.4 GHz ("Channel 5 is clear here"). Auto-scan every 30 s, internet latency off. The window was behind another, so the page was told it had focus over the debugging connection. Each tab had a 40 s warm-up, then two 30 s runs. Whole app (`fixpoint.exe` and its WebView2 processes), CPU as a share of all 8 cores:
+
+| State | CPU (all cores) | CPU (one core) | Memory |
+|---|---|---|---|
+| Channels tab, page focused | 0.53–0.66 % | 4–5 % | 225–235 MB |
+| Signal tab, the same | 0.46–0.64 % | 4–5 % | 241 MB |
+| Traffic tab, the same | 0.63–0.68 % | 5 % | 245 MB |
+| Window minimised, Channels tab open | 0.01–0.03 % | under 1 % | 246 MB |
+
+The Channels tab costs no more than the other two. Counting DOM changes by where they happen confirmed that the tab changes only when a scan lands: the hills, the strip cells and the labels, together, once per auto-scan. The other changes in those 40 s came from the page header, the same on every tab: the Refresh button turning busy on each 2 s link reading (40 attribute changes), the "scanned … ago" clock and the connection values. Without focus the whole page made 1 change in 35 s. Memory is private bytes; the differences between tabs are within what one tab varies between runs. No screenshot from the installed app: the window was behind another and drew no frames (the Playwright screenshots cover the look).
 
 ## Wi-Fi Radar traffic (step E, 2026-12-16)
 

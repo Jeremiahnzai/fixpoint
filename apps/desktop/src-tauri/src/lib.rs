@@ -13,6 +13,7 @@ mod live;
 mod repair_cmds;
 mod scan_cmds;
 mod usage_cmds;
+mod wifi_cmds;
 
 use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
@@ -41,6 +42,7 @@ pub struct AppState {
     pub scanner: Scanner,
     pub repairs: repair_cmds::Repairs,
     pub cleanup: cleanup_cmds::Cleanup,
+    pub wifi: wifi_cmds::Wifi,
     pub minimized: AtomicBool,
 }
 
@@ -95,6 +97,11 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             files_cmds::empty_recycle_bin,
             files_cmds::scan_large_files,
             files_cmds::cancel_large_scan,
+            wifi_cmds::wifi_view,
+            wifi_cmds::wifi_scan,
+            wifi_cmds::wifi_link,
+            wifi_cmds::wifi_open_location_settings,
+            wifi_cmds::net_ping,
         ])
         // Model types the UI already renders, exported ahead of the commands that use them.
         .typ::<fp_model::Finding>()
@@ -149,6 +156,7 @@ pub fn run() {
         scanner: Scanner::new(Arc::clone(&platform), EngineConfig::embedded()),
         repairs: repair_cmds::Repairs::new(Arc::clone(&platform)),
         cleanup: cleanup_cmds::Cleanup::new(Arc::clone(&platform)),
+        wifi: wifi_cmds::Wifi::new(Arc::clone(&platform)),
         platform,
         minimized: AtomicBool::new(false),
     };
@@ -225,6 +233,10 @@ mod tests {
             "emptyRecycleBin",
             "scanLargeFiles",
             "cancelLargeScan",
+            "wifiView",
+            "wifiScan",
+            "wifiLink",
+            "wifiOpenLocationSettings",
         ] {
             assert!(text.contains(command), "{command} must be exported");
         }

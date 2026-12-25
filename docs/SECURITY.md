@@ -39,7 +39,7 @@
 - **Install and rollback** are Medium-risk repairs: consent in the ConfirmSheet, a restore point first (H5), then `pnputil` from `System32` with an argument array (H3). Removing goes through the same path and only ever names the package FixPoint's own install added. FixPoint never restarts the PC.
 ## Read-only tools on Linux and macOS (M8)
 
-`fp-platform/src/exec.rs` runs only these programs, each from fixed absolute paths, with an argument array, a cleared environment (`LC_ALL=C`, a fixed `PATH`), no stdin, a time limit (5 s; 10 s for `smartctl`; 30 s for `system_profiler`; 60 s for `fwupdmgr`, which may start its service) and a 4 MB output cap. Every call site passes query arguments only; none of these can change the system.
+`fp-platform/src/exec.rs` runs only these programs, each from fixed absolute paths, with an argument array, a cleared environment (`LC_ALL=C`, a fixed `PATH`), no stdin, a time limit (5 s; 3 s for `route`; 4 s for `ping`; 10 s for `smartctl`; 20 s for `nmcli … --rescan yes`, which waits for the scan; 30 s for `system_profiler`; 60 s for `fwupdmgr`, which may start its service) and a 4 MB output cap. Every call site passes query arguments only; none of these can change the system.
 
 | Tool | Paths | Used for |
 |---|---|---|
@@ -48,10 +48,21 @@
 | `pmset -g batt`, `pmset -g` | `/usr/bin/pmset` | macOS battery, power source, Low Power Mode |
 | `ioreg -r -c AppleSmartBattery` | `/usr/sbin/ioreg` | macOS battery capacity and cycles |
 | `system_profiler -json -detailLevel mini <types>` | `/usr/sbin/system_profiler` | macOS devices, network services and drives' SMART status |
+| `system_profiler -json SPAirPortDataType` | `/usr/sbin/system_profiler` | macOS Wi-Fi Radar: the current network and the nearby networks macOS last heard |
+| `nmcli -t -f <fields> device`, `… radio`, `… device wifi list ifname <dev> --rescan yes\|no`, `nmcli -g CAPABILITIES.SPEED device show <dev>` | `/usr/bin/nmcli`, `/bin/nmcli` | Linux Wi-Fi Radar, optional (NetworkManager): Wi-Fi devices, whether the radio is on, nearby access points and the link rate. The device name comes from nmcli's own output. Never `connect`, `disconnect`, `radio wifi on\|off`, `connection …` or `--show-secrets` |
+| `ping -n -c 1 -W 2 <IPv4>` (Linux), `ping -n -c 1 -t 2 <IPv4>` (macOS) | `/usr/bin/ping`, `/bin/ping`, `/sbin/ping` | Wi-Fi Radar → Traffic: one echo request to the default gateway, or to the internet host the person set (off by default). Always a numeric IPv4 address FixPoint resolved itself from a checked host (an IP address or a DNS name of letters, digits, hyphens and dots); never `-f`, `-s`, `-i` or a count above 1 |
+| `route -n get default` | `/sbin/route` | macOS Wi-Fi Radar → Traffic: the default gateway. Never `add`, `delete`, `change` or `flush` |
 | `fwupdmgr get-updates --json --no-unreported-check --no-metadata-check` | `/usr/bin/fwupdmgr`, `/bin/fwupdmgr` | Linux firmware updates the fwupd service already knows of, optional, only while driver lookups are allowed. The two flags stop it from asking questions. Never `refresh`, `update`, `install` or `downgrade` |
 | `smartctl --json=c --info --health /dev/<disk>` | `/usr/sbin/smartctl`, `/usr/bin/smartctl`, `/sbin/smartctl` | Linux drive health, optional (smartmontools). Disk names come from `/sys/block` and must be letters and digits only. Never `--smart=on`, `--test` or `--set` |
 
-`systemctl --user` keeps only `XDG_RUNTIME_DIR` and `DBUS_SESSION_BUS_ADDRESS` so it can reach the user's own service manager.
+`systemctl --user` keeps only `XDG_RUNTIME_DIR` and `DBUS_SESSION_BUS_ADDRESS` so it can reach the user's own service manager. `nmcli` keeps only `DBUS_SYSTEM_BUS_ADDRESS`, set in unusual setups only.
+
+## Wi-Fi Radar (Windows)
+
+- **Read-only WLAN API.** `fp-platform/src/windows/wlan.rs` loads `wlanapi.dll` from `System32` only (`LoadLibraryExW` with `LOAD_LIBRARY_SEARCH_SYSTEM32`) on first use, so FixPoint still starts where the DLL is missing. It calls `WlanScan`, `WlanGetNetworkBssList`, `WlanGetAvailableNetworkList` and `WlanQueryInterface` (radio state, current connection, RSSI, channel). It never connects, disconnects, reads or writes profiles, or reads keys. The notification callback only records "scan finished" for the adapter being waited on. Every buffer the API returns is freed, and information elements are read only inside the list's reported size.
+- **Location access (Windows 11 24H2+).** When Windows answers "access denied", the page explains and offers **Open settings**: `Windows.System.Launcher.LaunchUriAsync` with the fixed URI `ms-settings:privacy-location`. Windows opens its own Settings app; FixPoint starts no process (H3) and never asks for administrator rights to get around the requirement.
+- **Latency (Traffic tab).** `fp-platform/src/windows/ping.rs` asks the IP Helper API for the best route to 0.0.0.0 (`GetBestRoute`, read-only) and sends one 32-byte echo request at a time with `IcmpSendEcho` (no raw sockets, no administrator rights). Requests run only while the Traffic tab is open and visible, every 2 s, never two at once per target. The internet host is checked twice (UI and `fp_platform::check_host`) and resolved to IPv4; the backend accepts nothing else.
+- **No traffic capture.** No packet capture, sniffing or monitor mode on any OS: the Traffic tab reads byte counters and sends echo requests only. Nothing changes the router or the adapter.
 
 ## Dependencies and licences (M8)
 

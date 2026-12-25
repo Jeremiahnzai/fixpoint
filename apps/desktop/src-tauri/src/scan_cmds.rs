@@ -36,12 +36,14 @@ fn user_name() -> Option<String> {
     std::env::var(if cfg!(windows) { "USERNAME" } else { "USER" }).ok()
 }
 
-fn render(report: &ScanReport, format: ReportFormat, redaction: Redaction, generated_at: &str) -> String {
+fn render(state: &AppState, report: &ScanReport, format: ReportFormat, redaction: Redaction, generated_at: &str) -> String {
     let input = ReportInput {
         report,
         app_version: env!("CARGO_PKG_VERSION"),
         generated_at,
         secrets: Secrets { host_name: report.device.host_name.value().cloned(), user_name: user_name() },
+        // Wi-Fi Radar's last readings (memory only); nothing new is read for a report.
+        wifi: state.wifi.report_input(),
     };
     fp_report::render(&input, format, redaction)
 }
@@ -55,7 +57,7 @@ pub fn report_preview(
     redaction: Redaction,
     generated_at: String,
 ) -> Option<String> {
-    state.scanner.last_report().map(|r| render(&r, format, redaction, &generated_at))
+    state.scanner.last_report().map(|r| render(&state, &r, format, redaction, &generated_at))
 }
 
 /// Ask where to save, then write the report there. Nothing is written without the dialog.
@@ -66,10 +68,13 @@ pub async fn export_report(
     redaction: Redaction,
     generated_at: String,
 ) -> ExportOutcome {
-    let Some(report) = app.state::<AppState>().scanner.last_report() else {
-        return ExportOutcome::NoReport;
+    let content = {
+        let state = app.state::<AppState>();
+        let Some(report) = state.scanner.last_report() else {
+            return ExportOutcome::NoReport;
+        };
+        render(&state, &report, format, redaction, &generated_at)
     };
-    let content = render(&report, format, redaction, &generated_at);
     tauri::async_runtime::spawn_blocking(move || save(&app, format, &content))
         .await
         .unwrap_or_else(|e| ExportOutcome::Failed { reason: format!("The save dialog failed: {e}") })

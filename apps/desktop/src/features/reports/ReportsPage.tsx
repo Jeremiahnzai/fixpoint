@@ -18,6 +18,8 @@ const REDACTIONS: { id: keyof Redaction; label: string; disabledReason?: string 
   { id: "serials", label: "Hide serial numbers and hardware IDs" },
   { id: "paths", label: "Hide file paths" },
   { id: "network", label: "Hide network names and addresses" },
+  // Other people's networks, from Wi-Fi Radar's last scan. Their names stay hidden while the switch above is on.
+  { id: "nearbyWifi", label: "Leave out nearby Wi-Fi networks" },
 ];
 
 async function exportAs(format: ReportFormat) {

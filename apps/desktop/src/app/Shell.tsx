@@ -6,6 +6,7 @@ import { RestartBanner } from "./RestartBanner";
 import { findRoute } from "./routes";
 import { useRouter } from "./router";
 import { Sidebar } from "./Sidebar";
+import { Toaster } from "./Toaster";
 import { TopBar } from "./TopBar";
 
 export function Shell() {
@@ -48,6 +49,7 @@ export function Shell() {
           </div>
         </main>
       </div>
+      <Toaster />
     </div>
   );
 }

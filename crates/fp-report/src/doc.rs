@@ -17,26 +17,26 @@ pub(crate) enum Block {
     Table { headers: Vec<&'static str>, rows: Vec<Vec<String>> },
 }
 
-struct Builder<'a> {
+pub(crate) struct Builder<'a> {
     r: &'a Redactor,
     blocks: Vec<Block>,
 }
 
 impl Builder<'_> {
-    fn h(&mut self, level: u8, text: &str) {
+    pub(crate) fn h(&mut self, level: u8, text: &str) {
         self.blocks.push(Block::Heading(level, self.r.apply(text)));
     }
-    fn p(&mut self, text: &str) {
+    pub(crate) fn p(&mut self, text: &str) {
         self.blocks.push(Block::Para(self.r.apply(text)));
     }
-    fn facts(&mut self, facts: Vec<(&str, String)>) {
+    pub(crate) fn facts(&mut self, facts: Vec<(&str, String)>) {
         let facts = facts.into_iter().map(|(k, v)| (k.to_owned(), self.r.apply(&v))).collect();
         self.blocks.push(Block::Facts(facts));
     }
-    fn list(&mut self, items: &[String]) {
+    pub(crate) fn list(&mut self, items: &[String]) {
         self.blocks.push(Block::List(items.iter().map(|i| self.r.apply(i)).collect()));
     }
-    fn table(&mut self, headers: Vec<&'static str>, rows: Vec<Vec<String>>) {
+    pub(crate) fn table(&mut self, headers: Vec<&'static str>, rows: Vec<Vec<String>>) {
         let rows = rows.into_iter().map(|row| row.iter().map(|c| self.r.apply(c)).collect()).collect();
         self.blocks.push(Block::Table { headers, rows });
     }
@@ -201,6 +201,8 @@ pub(crate) fn build(input: &ReportInput<'_>, redaction: Redaction, r: &Redactor)
         .collect();
     b.table(vec!["Check", "Category", "Result"], rows);
 
+    crate::wifi::section(&mut b, &input.wifi, redaction);
+
     let mut hidden = Vec::new();
     if redaction.names {
         hidden.push("computer and user names");
@@ -210,6 +212,9 @@ pub(crate) fn build(input: &ReportInput<'_>, redaction: Redaction, r: &Redactor)
     }
     if redaction.network {
         hidden.push("network names and addresses");
+    }
+    if redaction.nearby_wifi {
+        hidden.push("nearby Wi-Fi networks");
     }
     let hidden = if hidden.is_empty() { "Nothing was hidden.".to_owned() } else { format!("Hidden: {}.", hidden.join(", ")) };
     b.p(&format!("Created on this PC by FixPoint. Nothing was uploaded. {hidden} This report contains no serial numbers or hardware IDs."));

@@ -2,7 +2,7 @@ import { create } from "zustand";
 import type { ExportOutcome, Redaction, ReportFormat } from "../../lib/bindings";
 
 /** Everything hidden by default (§7.5). Kept for this session only, never saved. */
-export const DEFAULT_REDACTION: Redaction = { names: true, serials: true, paths: true, network: true };
+export const DEFAULT_REDACTION: Redaction = { names: true, serials: true, paths: true, network: true, nearbyWifi: true };
 
 interface ReportUi {
   redaction: Redaction;

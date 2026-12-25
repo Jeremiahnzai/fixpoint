@@ -6,8 +6,9 @@
 mod doc;
 mod redact;
 mod render;
+mod wifi;
 
-use fp_model::{Redaction, ReportFormat, ScanReport};
+use fp_model::{Redaction, ReportFormat, ScanReport, WifiLinkState, WifiView};
 
 pub use redact::Secrets;
 
@@ -18,6 +19,24 @@ pub struct ReportInput<'a> {
     /// Local date and time, formatted by the UI in the user's locale.
     pub generated_at: &'a str,
     pub secrets: Secrets,
+    pub wifi: WifiInput,
+}
+
+/// A reading and how long before the report it was taken.
+#[derive(Debug, Clone)]
+pub struct Aged<T> {
+    pub value: T,
+    pub age_s: u64,
+}
+
+/// What Wi-Fi Radar holds in memory this session, for the report's Wi-Fi section. Nothing is
+/// read for the report itself: without a visit to Wi-Fi Radar the section says so.
+#[derive(Debug, Clone, Default)]
+pub struct WifiInput {
+    /// This PC's connection as last read.
+    pub link: Option<Aged<WifiLinkState>>,
+    /// The last scan of nearby networks, with its channel survey.
+    pub view: Option<Aged<WifiView>>,
 }
 
 pub fn render(input: &ReportInput<'_>, format: ReportFormat, redaction: Redaction) -> String {
